@@ -422,8 +422,12 @@ function renderWeightChart(ws, goal) {
   const span = Math.max(...vals) - Math.min(...vals);
   const step = span > 12 ? 5 : span > 5 ? 2 : 1;
   const lo = Math.floor((Math.min(...vals) - 0.5) / step) * step, hi = Math.ceil((Math.max(...vals) + 0.5) / step) * step;
-  const W = 600, H = 260, L = 44, R = 14, T = 40, B = 30;
-  const t0 = Date.parse(from), t1 = Date.parse(localToday());
+  const W = 600, H = 260, L = 44, R = 44, T = 40, B = 30;
+  // Start the axis at the first weigh-in in the range, not the start of the range,
+  // so a few weeks of data fill the width instead of bunching up on the right.
+  const start = pts[0].date > from ? pts[0].date : from;
+  const t0 = Date.parse(start), t1 = Math.max(Date.parse(localToday()), t0 + 864e5);
+  const mid = new Date((t0 + t1) / 2).toISOString().slice(0, 10);
   const x = (d) => L + ((Date.parse(d) - t0) / (t1 - t0 || 1)) * (W - L - R);
   const y = (v) => T + ((hi - v) / (hi - lo || 1)) * (H - T - B);
   const ticks = []; for (let v = lo; v <= hi + 1e-9; v += step) ticks.push(v);
@@ -440,8 +444,10 @@ function renderWeightChart(ws, goal) {
     (goal ? `<line class="chart-goal" x1="${L}" x2="${W - R}" y1="${y(goal)}" y2="${y(goal)}"><title>Goal: ${goal} kg</title></line>` : "") +
     `<path class="chart-line" d="${line}" />` +
     pts.map((w) => `<circle class="chart-dot" cx="${x(w.date)}" cy="${y(w.kg)}" r="3.5"><title>${fmtDay(w.date)}: ${w.kg} kg</title></circle>`).join("") +
-    `<text class="chart-last" x="${Math.min(x(last.date), W - R)}" y="${y(last.kg) - 10}" text-anchor="end">${last.kg}</text>` +
-    `<text class="chart-axis" x="${L}" y="${H - 6}">${fmtDay(from, { month: "short", day: "numeric" })}</text><text class="chart-axis" x="${W - R}" y="${H - 6}" text-anchor="end">Today</text>`;
+    `<text class="chart-last" x="${x(last.date) + 8}" y="${y(last.kg) + 5}">${last.kg}</text>` +
+    `<text class="chart-axis" x="${L}" y="${H - 6}">${fmtDay(start, { month: "short", day: "numeric" })}</text>` +
+    `<text class="chart-axis" x="${x(mid)}" y="${H - 6}" text-anchor="middle">${fmtDay(mid, { month: "short", day: "numeric" })}</text>` +
+    `<text class="chart-axis" x="${W - R}" y="${H - 6}" text-anchor="end">Today</text>`;
 }
 
 function showTip(html, x, y) {
