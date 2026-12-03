@@ -12,7 +12,7 @@
 
 import { str } from "./shared-doc.mjs";
 
-const DEFAULT_MODEL = "gemini-2.5-flash";
+const DEFAULT_MODEL = "gemini-3.5-flash-lite";
 
 export const geminiEnabled = () => Boolean(process.env.GEMINI_API_KEY);
 
