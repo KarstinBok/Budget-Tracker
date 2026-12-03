@@ -77,6 +77,8 @@ function me() {
 
 const foodsOn = (d, p = who) => doc.foods.filter((f) => f.person === p && f.date === d);
 const exercisesOn = (d, p = who) => doc.exercises.filter((x) => x.person === p && x.date === d);
+const waterOn = (d, p = who) => doc.water.filter((x) => x.person === p && x.date === d);
+const waterGoal = (p = who) => doc.profiles[p]?.waterMl || 2000;
 const sum = (list, k) => list.reduce((s, x) => s + (Number(x[k]) || 0), 0);
 
 const weighIns = (p = who) => weighInsOf(doc, p);
@@ -160,11 +162,28 @@ function renderDiary() {
     <button type="button" class="icon-btn" data-del-ex="${esc(x.id)}" title="Delete" aria-label="Delete ${esc(x.name)}">🗑</button>
   </li>`).join("");
 
+  renderWater();
+
   const w = latestWeight(who, day);
   const goal = doc.profiles[who]?.goalKg;
   $("#weighNow").innerHTML = w
     ? `<b>${w.kg} kg</b> <span class="muted small">on ${fmtDay(w.date)}${goal ? ` · ${r1(Math.abs(w.kg - goal))} kg ${w.kg > goal ? "to lose" : w.kg < goal ? "to gain" : "— at goal 🎉"}` : ""}</span>`
     : `<span class="muted">No weigh-ins yet.</span>`;
+}
+
+function renderWater() {
+  const list = waterOn(day).sort((a, b) => a.t - b.t);
+  const drunk = sum(list, "ml");
+  const goal = waterGoal();
+  $("#waterTotal").textContent = `${fmt(drunk)} / ${fmt(goal)} ml`;
+  $("#waterMeter span").style.width = `${Math.min(100, (drunk / goal) * 100)}%`;
+  $("#waterMeter").classList.toggle("done", drunk >= goal);
+  $("#waterNote").textContent = drunk >= goal ? `🎉 ${who} reached the water goal` : `${fmt(goal - drunk)} ml to go · about ${Math.ceil((goal - drunk) / 250)} more glass${Math.ceil((goal - drunk) / 250) === 1 ? "" : "es"}`;
+  $("#waterList").innerHTML = list.map((x) => `<li>
+    <div class="item-main"><span class="item-note"><b>${fmt(x.ml)} ml</b></span>
+      <span class="item-meta">${new Date(x.t).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })} · added by ${esc(x.by)}</span></div>
+    <button type="button" class="icon-btn" data-del-water="${esc(x.id)}" title="Delete" aria-label="Delete ${fmt(x.ml)} ml of water">🗑</button>
+  </li>`).join("");
 }
 
 function foodRow(f) {
@@ -838,6 +857,19 @@ exForm.addEventListener("submit", async (e) => {
 });
 $("#exCancel").addEventListener("click", () => $("#exDlg").close());
 
+const addWater = (ml) => sync.runOp({ op: "addWater", person: who, date: day, ml }, `💧 Added ${fmt(ml)} ml`);
+$("#addWaterOther").addEventListener("click", () => {
+  $("#waterForm").reset();
+  $("#waterDlg").showModal();
+});
+$("#waterForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const ml = num(e.target.elements.ml.value);
+  if (!(ml > 0 && ml <= 5000)) return toast("Enter the amount in ml");
+  if (await addWater(ml)) $("#waterDlg").close();
+});
+$("#waterCancel").addEventListener("click", () => $("#waterDlg").close());
+
 $("#addWeight").addEventListener("click", () => {
   const f = $("#weightForm").elements;
   f.kg.value = latestWeight()?.kg ?? "";
@@ -892,6 +924,7 @@ function openGoals() {
   f.weeklyKg.value = String(pr.weeklyKg ?? -0.5);
   f.activity.value = pr.activity ?? "light";
   f.kcalTarget.value = pr.kcalTarget ?? "";
+  f.waterMl.value = pr.waterMl ?? "";
   f.addExercise.checked = pr.addExercise !== false;
   f.overAlert.checked = !!pr.overAlert;
   f.makeUp.checked = !!pr.makeUp;
@@ -910,7 +943,7 @@ goalsForm.addEventListener("submit", async (e) => {
   if (kg > 0 && kg !== latest?.kg && !(await sync.runOp({ op: "addWeight", person: who, date: localToday(), kg }))) return;
   if (await sync.runOp({
     op: "saveProfile", person: who, sex: f.sex.value, birthYear: f.birthYear.value, heightCm: f.heightCm.value,
-    goalKg: f.goalKg.value, weeklyKg: f.weeklyKg.value, activity: f.activity.value, kcalTarget: f.kcalTarget.value, addExercise: f.addExercise.checked, overAlert: f.overAlert.checked, makeUp: f.makeUp.checked,
+    goalKg: f.goalKg.value, weeklyKg: f.weeklyKg.value, activity: f.activity.value, kcalTarget: f.kcalTarget.value, waterMl: f.waterMl.value, addExercise: f.addExercise.checked, overAlert: f.overAlert.checked, makeUp: f.makeUp.checked,
     macros: { p: num(f.mp.value), c: num(f.mc.value), f: num(f.mf.value) },
   }, "Goals saved")) $("#goalsDlg").close();
 });
@@ -927,6 +960,10 @@ document.addEventListener("click", (e) => {
   if (row) return openEdit(doc.foods.find((f) => f.id === row.dataset.editFood));
   const ex = e.target.closest("[data-del-ex]");
   if (ex) return sync.runOp({ op: "deleteExercise", id: ex.dataset.delEx }, "Exercise removed");
+  const wa = e.target.closest("[data-add-water]");
+  if (wa) return addWater(Number(wa.dataset.addWater));
+  const dw = e.target.closest("[data-del-water]");
+  if (dw) return sync.runOp({ op: "deleteWater", id: dw.dataset.delWater }, "Water removed");
   const w = e.target.closest("[data-del-weight]");
   if (w) return sync.runOp({ op: "deleteWeight", id: w.dataset.delWeight }, "Weigh-in removed");
 });

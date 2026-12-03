@@ -691,6 +691,13 @@ dialog textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; 
 .food-list .item-amt { font-variant-numeric: tabular-nums; }
 .meal-macros { margin: 4px 0 0; text-align: right; }
 .meal-add { margin-top: 8px; width: 100%; justify-content: center; border-style: dashed; }
+.water-meter { height: 10px; border-radius: 5px; }
+.water-meter span { background: var(--series-1); }
+.water-meter.done span { background: var(--good); }
+#waterNote { margin: 6px 0 0; }
+.water-adds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
+.water-adds .btn { display: flex; flex-direction: column; align-items: center; min-width: 0; justify-content: center; gap: 0; padding: 8px 4px; line-height: 1.2; }
+.water-adds small { display: block; font-weight: 400; opacity: 0.7; font-size: 0.75rem; }
 .weigh-box { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
 .btn.danger { color: var(--accent); margin-right: auto; }
 .row.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }

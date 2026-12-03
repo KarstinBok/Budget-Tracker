@@ -4,7 +4,8 @@
 //  - profiles: body details and goals, which set the daily calorie and macro targets;
 //  - foods: what was eaten, by day and meal (breakfast, lunch, snacks, dinner);
 //  - weights: weigh-ins (one per person per day);
-//  - exercises: workouts and the calories they burned.
+//  - exercises: workouts and the calories they burned;
+//  - water: glasses and bottles drunk, against a daily goal (2,000 ml unless set).
 // Food can be added on the page (by hand, from foods logged before, or from a description
 // Claude works out via food-scan.mjs), or by Claude in the Claude app through the
 // connector (mcp.mjs), e.g. from a photo of a meal.
@@ -26,6 +27,7 @@ function defaultProfile() {
     addExercise: true, // add exercise calories back to the day's goal
     overAlert: false, // push a reminder to this person's phones when they go over for the day
     makeUp: false, // lower the rest of the week's goal (Mon-Sun) to make up for going over
+    waterMl: null, // daily water goal in ml (2,000 when not set)
   };
 }
 
@@ -46,6 +48,8 @@ export function defaultDoc() {
     exercises: [],
     // Toilet log: { id, person, date, time ("HH:MM"), type (Bristol stool scale 1-7), note, by, t }
     toilet: [],
+    // Water drunk: { id, person, date, ml, by, t }
+    water: [],
     // Saved foods and recipes, shared by everyone, to add to a diary in one tap:
     // { id, name, amount, kcal, p, c, f, …same as a food…, recipe?, by, t }
     library: [],
@@ -60,6 +64,7 @@ export function normalize(doc) {
   for (const p of doc.people) doc.profiles[p] ??= defaultProfile();
   doc.library ??= [];
   doc.toilet ??= [];
+  doc.water ??= [];
   doc.favourites ??= [];
   return doc;
 }
@@ -155,6 +160,7 @@ function readProfile(body, old) {
   if (body.addExercise !== undefined) p.addExercise = body.addExercise === true || body.addExercise === "on";
   if (body.makeUp !== undefined) p.makeUp = body.makeUp === true || body.makeUp === "on";
   if (body.overAlert !== undefined) p.overAlert = body.overAlert === true || body.overAlert === "on";
+  if (body.waterMl !== undefined) p.waterMl = num(body.waterMl, { min: 250, max: 10000, label: "water goal", optional: true });
   if (body.kcalTarget !== undefined) p.kcalTarget = num(body.kcalTarget, { min: 800, max: 6000, label: "calorie goal", optional: true });
   if (body.macros !== undefined) {
     const m = { p: num(body.macros?.p, { max: 100, label: "protein %" }), c: num(body.macros?.c, { max: 100, label: "carbs %" }), f: num(body.macros?.f, { max: 100, label: "fat %" }) };
@@ -251,6 +257,22 @@ export function applyOp(doc, body, by) {
       if (!x) return null;
       doc.toilet = doc.toilet.filter((e) => e !== x);
       return `removed ${x.person}'s toilet entry on ${prettyDate(x.date)}`;
+    }
+
+    case "addWater": {
+      const who = person(doc, body.person);
+      const d = date(body.date);
+      const ml = num(body.ml, { min: 1, max: 5000, label: "amount of water" });
+      if (doc.water.length >= MAX_ROWS * 5) fail("The water log is full");
+      doc.water.push({ id: randomUUID(), person: who, date: d, ml, by, t: Date.now() });
+      return `logged ${ml} ml of water for ${who} on ${prettyDate(d)}`;
+    }
+
+    case "deleteWater": {
+      const x = doc.water.find((e) => e.id === body.id);
+      if (!x) return null;
+      doc.water = doc.water.filter((e) => e !== x);
+      return `removed ${x.ml} ml of water from ${x.person}'s ${prettyDate(x.date)}`;
     }
 
     case "addFavourite": {

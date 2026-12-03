@@ -95,6 +95,7 @@ A separate tracker for Karstin and Lilin's day-to-day spending in Singapore doll
 A calorie and macro diary for Karstin and Lilin, in the same app as the everyday expenses (🍔 Food & fitness tab), built like the big calorie-counting apps. Each person has their own diary; you can switch to see the other's.
 
 - **📒 Diary:** each day in four meals (🌅 Breakfast, 🍱 Lunch, 🍎 Snacks, 🍲 Dinner), plus 🏃 Exercise and ⚖️ Weight. The top shows **Goal − Food + Exercise = Remaining** calories, and protein, carbs and fat against their goals. Tap a food to edit, move or delete it.
+- **💧 Water:** on the diary, under Exercise. Tap 🥛 Glass (250 ml) or 🧴 Bottle (500 ml), or ✏️ Other for any amount. A bar shows the day's water against the goal (2,000 ml unless set in 🎯 Goals), and each drink can be deleted with 🗑. Claude can log it too (`log_water`), and `get_food_diary` includes the day's water. It isn't on the home page and doesn't send notifications.
 - **Adding food in the app:** pick the meal, then
   - **🕒 Recent:** foods you logged before, one tap to add again. **✏️ Manual:** type the numbers in.
   - Everything lands in a **Check before logging** list first, where you can untick items, change the portion (× 0.5, × 2) or any number.
