@@ -18,13 +18,13 @@ const SERVER = { name: "our-food-diary", version: "1.0.0" };
 const PROTOCOLS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 const TZ = "Asia/Singapore";
 
-const INSTRUCTIONS = `Karstin and Lilin's food & fitness diary (calories, macros, weight, exercise), shown in their app at https://japan-trip-budget.netlify.app/fitness/.
+const INSTRUCTIONS = `Karstin and Lilin's food & fitness diary (calories, macros, water, weight, exercise), shown in their app at https://japan-trip-budget.netlify.app/fitness/.
 When someone sends a photo or description of food to log:
 0. Check find_saved_foods first: their saved foods and home recipes have exact numbers per portion.
 1. Identify each dish and break it into ingredients. Estimate each ingredient's weight in grams from the photo's scale cues (a dinner plate is ~26 cm, a hawker plate ~23 cm, a rice bowl ~250 ml, a dessert spoon ~15 cm), counting pieces where you can, and include cooking oil and sauces.
 2. Look up nutrition per 100 g and scale it to each weight: lookup_usda for whole foods and cooked staples; lookup_open_food_facts for packaged products (by barcode if visible); web search for restaurant and chain items (the brand's published nutrition facts) and local dishes (e.g. Singapore HPB). A dish's totals are the sum of its ingredients.
 3. Show the person the breakdown (ingredients, grams, kcal, protein, carbs, fat, sources) and the totals, then log it with log_food to the right person, meal and date. If whose diary or which meal isn't clear, ask or infer from the time of day (Singapore time). Mention calories left for the day from the result.
-Use get_food_diary to answer questions about the day, goals and what's left. Use delete_food to fix a mistake. When they ask to add a food or recipe to the database (without saying they ate it), use save_food.`;
+Use get_food_diary to answer questions about the day, goals and what's left. Use delete_food to fix a mistake. When they say they drank water, log it with log_water (a glass is 250 ml, a bottle 500 ml unless they say otherwise); delete_water fixes a mistake. When they ask to add a food or recipe to the database (without saying they ate it), use save_food.`;
 
 // ---------------------------------------------------------------- tools
 
@@ -110,6 +110,19 @@ const TOOLS = [
       properties: { person: PERSON, date: DATE, name: { type: "string" }, minutes: num("Minutes."), kcal: num("Calories burned."), note: { type: "string" } },
       required: ["person", "name", "minutes", "kcal"],
     },
+  },
+  {
+    name: "log_water",
+    title: "Log water",
+    description: "Record water drunk, in ml (a glass is about 250 ml, a bottle 500 ml). Returns the day's total against the person's water goal.",
+    inputSchema: { type: "object", properties: { person: PERSON, date: DATE, ml: num("Water drunk, ml.") }, required: ["person", "ml"] },
+  },
+  {
+    name: "delete_water",
+    title: "Delete logged water",
+    description: "Remove a water entry by its id (from get_food_diary).",
+    annotations: { destructiveHint: true },
+    inputSchema: { type: "object", properties: { id: { type: "string" } }, required: ["id"] },
   },
   {
     name: "find_saved_foods",
@@ -210,6 +223,7 @@ function diary(doc, p, d) {
       id: f.id, name: f.name, amount: f.amount, grams: f.grams, kcal: f.kcal, protein_g: f.p, carbs_g: f.c, fat_g: f.f,
     }))])),
     exercise: ex.map((x) => ({ id: x.id, name: x.name, minutes: x.minutes, kcal: x.kcal })),
+    water: water(doc, p, d),
     week: (() => {
       const w = weekBalance(doc, p, d);
       return { from: w.start, to: w.end, budget_kcal: w.weekly, over_budget_kcal: Math.round(w.surplus), aim_kcal_per_day_for_rest_of_week: w.surplus > 0 ? w.perDay : null, reminder: weekNote(w, new Date(`${d}T00:00:00Z`).toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" })) };
@@ -218,6 +232,13 @@ function diary(doc, p, d) {
     goal_weight_kg: doc.profiles[p]?.goalKg ?? null,
     app: "https://japan-trip-budget.netlify.app/fitness/",
   };
+}
+
+function water(doc, p, d) {
+  const list = (doc.water ?? []).filter((x) => x.person === p && x.date === d);
+  const drunk = list.reduce((s, x) => s + x.ml, 0);
+  const goal = doc.profiles[p]?.waterMl || 2000;
+  return { drunk_ml: drunk, goal_ml: goal, left_ml: Math.max(0, goal - drunk), entries: list.map((x) => ({ id: x.id, ml: x.ml })) };
 }
 
 // Applies one diary change as the page would, signed "Claude".
@@ -283,6 +304,20 @@ async function callTool(name, args = {}) {
       const d = dayOf(args.date);
       const doc = await change({ op: "addExercise", person: p, date: d, name: args.name, minutes: args.minutes, kcal: Math.round(Number(args.kcal) || 0), note: args.note ?? "" });
       return { saved: true, day: diary(doc, p, d) };
+    }
+    case "log_water": {
+      const pre = await readDoc();
+      const p = personOf(pre, args.person);
+      const d = dayOf(args.date);
+      const doc = await change({ op: "addWater", person: p, date: d, ml: Math.round(Number(args.ml) || 0) });
+      return { saved: true, person: p, date: d, ...water(doc, p, d) };
+    }
+    case "delete_water": {
+      const pre = await readDoc();
+      const x = (pre.water ?? []).find((w) => w.id === args.id);
+      if (!x) throw new ToolError("No water entry with that id");
+      const doc = await change({ op: "deleteWater", id: x.id });
+      return { deleted_ml: x.ml, ...water(doc, x.person, x.date) };
     }
     case "find_saved_foods": {
       const doc = await readDoc();

@@ -19,7 +19,7 @@
       <span class="sun" aria-hidden="true"></span>
       <div>
         <h1>Food &amp; fitness</h1>
-        <p class="muted" id="subtitle">Calories, macros, weight and exercise</p>
+        <p class="muted" id="subtitle">Calories, macros, water, weight and exercise</p>
       </div>
     </div>
     <div class="top-actions">
@@ -67,6 +67,21 @@
       </div>
       <ul class="items-list food-list" id="exerciseList"></ul>
       <button type="button" class="btn ghost meal-add" id="addExercise">＋ Add exercise</button>
+    </section>
+
+    <section class="panel" data-only="diary" id="waterPanel">
+      <div class="meal-head">
+        <h2>💧 Water</h2>
+        <span class="meal-kcal" id="waterTotal"></span>
+      </div>
+      <div class="meter water-meter" id="waterMeter"><span></span></div>
+      <p class="muted small" id="waterNote"></p>
+      <div class="water-adds">
+        <button type="button" class="btn ghost" data-add-water="250">🥛 Glass<small>250 ml</small></button>
+        <button type="button" class="btn ghost" data-add-water="500">🧴 Bottle<small>500 ml</small></button>
+        <button type="button" class="btn ghost" id="addWaterOther">✏️ Other<small>any amount</small></button>
+      </div>
+      <ul class="items-list food-list water-list" id="waterList"></ul>
     </section>
 
     <section class="panel weigh-box" data-only="diary">
@@ -234,6 +249,17 @@
     </form>
   </dialog>
 
+  <dialog id="waterDlg">
+    <form id="waterForm">
+      <h2>💧 Log water</h2>
+      <label>Amount (ml) <input name="ml" inputmode="numeric" required placeholder="e.g. 330" /></label>
+      <div class="dlg-actions">
+        <button class="btn ghost" type="button" id="waterCancel">Cancel</button>
+        <button class="btn" type="submit">Add</button>
+      </div>
+    </form>
+  </dialog>
+
   <dialog id="weightDlg">
     <form id="weightForm">
       <h2>Log weight</h2>
@@ -287,6 +313,7 @@
       <label class="check-row"><input type="checkbox" name="addExercise" /> Add exercise calories back to my daily goal</label>
       <label class="check-row"><input type="checkbox" name="overAlert" /> Notify me when I go over my calories for the day</label>
       <label class="check-row"><input type="checkbox" name="makeUp" /> When I go over, lower my goal on the following days to make up for it (spread evenly over the rest of the week; from Sunday, over the next week)</label>
+      <label>Water goal (ml a day) <input name="waterMl" inputmode="numeric" placeholder="2000" /></label>
       <label>Calorie goal override (optional) <input name="kcalTarget" inputmode="numeric" placeholder="Leave blank to use the calculated goal" /></label>
       <fieldset class="pay-edit">
         <legend>Macros (% of calories)</legend>
