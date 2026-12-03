@@ -112,9 +112,7 @@ A calorie and macro diary for Karstin and Lilin, in the same app as the everyday
 - **Setting up the Telegram bot (once):**
   1. In Telegram, message **@BotFather**, send `/newbot` and follow the steps. It gives you the bot's token.
   2. On Netlify, add `TELEGRAM_BOT_TOKEN` (that token), `TELEGRAM_WEBHOOK_SECRET` (any long random password, letters, digits, `_` and `-` only) and `GEMINI_API_KEY` (above). Redeploy.
-  3. Point Telegram at the site: open this in a browser, with your token and secret filled in:
-     `https://api.telegram.org/bot<TOKEN>/setWebhook?url=https://japan-trip-budget.netlify.app/api/telegram&secret_token=<SECRET>&allowed_updates=["message","callback_query"]`
-     It should answer `"ok":true`.
+  3. Connect the bot to the site: open https://japan-trip-budget.netlify.app/api/telegram in a browser. It uses the token and secret saved on Netlify and should answer `"connected": true` with the bot's name.
   4. Each of you sends the bot any message. It replies with your Telegram id. Add `TELEGRAM_USERS` on Netlify, e.g. `123456789:Karstin,987654321:Lilin`, and redeploy. Messages from anyone else are ignored.
 
 ## How it works

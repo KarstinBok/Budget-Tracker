@@ -44,7 +44,25 @@ async function startBackground(siteUrl, update) {
   if (!res.ok) throw new Error(`Couldn't start the background job (${res.status})`);
 }
 
+// GET /api/telegram connects the bot to this site (Telegram's setWebhook) using the token and
+// secret already saved on Netlify, so they never need typing into a link. It always points
+// the bot at the live site with the right secret, so it is safe for anyone to open.
+async function connect() {
+  if (!telegramConfigured()) return json({ ok: false, error: "Add TELEGRAM_BOT_TOKEN and TELEGRAM_WEBHOOK_SECRET on Netlify, then redeploy." }, 503);
+  const site = process.env.URL || "https://japan-trip-budget.netlify.app";
+  try {
+    await tg("setWebhook", { url: `${site}/api/telegram`, secret_token: process.env.TELEGRAM_WEBHOOK_SECRET, allowed_updates: ["message", "callback_query"] });
+    const info = await tg("getWebhookInfo", {});
+    const me = await tg("getMe", {});
+    return json({ ok: true, connected: info.url === `${site}/api/telegram`, bot: `@${me.username}`, url: info.url, waiting: info.pending_update_count, lastError: info.last_error_message ?? null,
+      next: `Open Telegram, message @${me.username} and send a photo of your meal.` });
+  } catch (err) {
+    return json({ ok: false, error: err.message }, 502);
+  }
+}
+
 export default async (req) => {
+  if (req.method === "GET") return connect();
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
   if (!telegramConfigured() || !sameSecret(req.headers.get("x-telegram-bot-api-secret-token"), process.env.TELEGRAM_WEBHOOK_SECRET)) {
     return new Response("Not found", { status: 404 });
