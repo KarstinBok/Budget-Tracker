@@ -51,6 +51,20 @@ function cleanItem(it) {
   };
 }
 
+// Which Gemini limit a 429 hit, from its error details: per minute or per day, how many it
+// allows, and when to try again. A limit of 0 means the key has no free quota for this model.
+async function quotaMessage(res) {
+  const err = (await res.json().catch(() => ({})))?.error ?? {};
+  const details = err.details ?? [];
+  const v = details.flatMap((d) => d.violations ?? []).find((x) => x.quotaId) ?? {};
+  const wait = details.find((d) => d.retryDelay)?.retryDelay;
+  const limit = String(err.message ?? "").match(/limit: (\d+)/)?.[1];
+  const id = v.quotaId ?? "";
+  const span = /PerDay/i.test(id) ? "daily" : /PerMinute/i.test(id) ? "per-minute" : "";
+  if (limit === "0") return `Gemini's free tier doesn't include this model for your key (limit 0, ${id || "no quota"}). Set GEMINI_MODEL on Netlify to another model, or turn on billing in Google AI Studio`;
+  return `Gemini's ${span ? `${span} ` : ""}free limit is used up${limit ? ` (${limit} requests)` : ""}${wait ? `. Try again in ${wait}` : span === "daily" ? ". It resets at midnight Pacific time" : ""}${id ? ` [${id}]` : ""}`;
+}
+
 // Sends the parts (text and images) to Gemini with Google Search on, and returns the JSON
 // object it replied with, the model and the pages Google Search returned.
 async function ask(parts, timeoutMs) {
@@ -63,7 +77,7 @@ async function ask(parts, timeoutMs) {
     body: JSON.stringify({ contents: [{ role: "user", parts }], tools: [{ google_search: {} }], generationConfig: { temperature: 0.2 } }),
     signal: AbortSignal.timeout(timeoutMs),
   });
-  if (res.status === 429) throw new Error("Gemini's free limit is used up for now");
+  if (res.status === 429) throw new Error(await quotaMessage(res));
   if (!res.ok) {
     const detail = await res.json().catch(() => ({}));
     throw new Error(`Gemini answered ${res.status}${detail?.error?.message ? `: ${detail.error.message}` : ""}`);
