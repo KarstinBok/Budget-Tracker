@@ -91,6 +91,12 @@ const describers = {
       const a = actorOf(doc, by, x.person);
       return { a, text: `${a.label} logged ${x.minutes} min of ${x.name.toLowerCase()} (${x.kcal} kcal)${a.person === x.person ? "" : ` for ${x.person}`}`, url: "/fitness/#diary" };
     }
+    if (body.op === "saveWorkout" && !body.id) {
+      const w = doc.workouts.at(-1);
+      const a = actorOf(doc, by, w.person);
+      const names = list(w.items.map((x) => x.name));
+      return { a, text: `${a.label} logged a workout${w.name ? ` (${w.name})` : ""}: ${names}${a.person === w.person ? "" : ` for ${w.person}`}`, url: "/fitness/#workouts" };
+    }
     if (body.op === "addWeight") {
       const w = doc.weights.at(-1);
       const a = actorOf(doc, by, w.person);

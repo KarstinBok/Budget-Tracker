@@ -6,6 +6,15 @@
 
 export const FEATURES = [
   {
+    id: "gym-workouts",
+    shot: "/new/img/gym-workouts.jpg", // a screenshot is enough for this one
+    where: "🍔 Food → 🏋️ Workouts",
+    date: "2026-12-04",
+    app: "🍔 Food & fitness",
+    title: "Log your gym workouts: sets, reps and kg",
+    why: "No more screenshots from another app. Log each exercise's sets as you go (it's kept on your phone between sets), see what you lifted last time, tap 🔁 to do a workout again, and see your best set of each exercise. Add the minutes and the calories go into the diary too.",
+  },
+  {
     id: "habits-calendar",
     shot: "/new/img/habits-calendar.jpg", // a screenshot is enough for this one
     where: "🏠 Home, under Today. Tap a day for its details",

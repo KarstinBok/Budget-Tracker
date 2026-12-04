@@ -5,7 +5,9 @@
 //  - foods: what was eaten, by day and meal (breakfast, lunch, snacks, dinner);
 //  - weights: weigh-ins (one per person per day);
 //  - exercises: workouts and the calories they burned;
-//  - water: glasses and bottles drunk, against a daily goal (2,000 ml unless set).
+//  - water: glasses and bottles drunk, against a daily goal (2,000 ml unless set);
+//  - workouts: gym sessions, each exercise with its sets (reps × kg). A workout with minutes
+//    also keeps a linked row in exercises (workoutId) so its calories count like other exercise.
 // Food can be added on the page (by hand, from foods logged before, or from a description
 // Claude works out via food-scan.mjs), or by Claude in the Claude app through the
 // connector (mcp.mjs), e.g. from a photo of a meal.
@@ -46,6 +48,9 @@ export function defaultDoc() {
     weights: [],
     // { id, person, date, name, minutes, kcal, note, by, t }
     exercises: [],
+    // Gym workouts: { id, person, date, name, minutes, kcal, note,
+    //   items: [{ name, sets: [{ reps, kg }] }], by, t, editedBy?, editedAt? }
+    workouts: [],
     // Toilet log: { id, person, date, time ("HH:MM"), type (Bristol stool scale 1-7), note, by, t }
     toilet: [],
     // Water drunk: { id, person, date, ml, by, t }
@@ -66,6 +71,7 @@ export function normalize(doc) {
   doc.toilet ??= [];
   doc.water ??= [];
   doc.favourites ??= [];
+  doc.workouts ??= [];
   return doc;
 }
 
@@ -142,6 +148,23 @@ function link(value) {
   } catch {
     return "";
   }
+}
+
+// A workout's exercises: [{ name, sets: [{ reps, kg }] }]. Empty exercises and sets are dropped.
+function readWorkoutItems(list) {
+  const items = (Array.isArray(list) ? list : []).slice(0, 30).map((x) => {
+    const name = str(x?.name, 60);
+    const sets = (Array.isArray(x?.sets) ? x.sets : []).slice(0, 30)
+      .filter((s) => s && (s.reps !== "" && s.reps != null || s.kg !== "" && s.kg != null))
+      .map((s) => ({
+        reps: num(s.reps ?? 0, { max: 1000, label: `reps for ${name || "an exercise"}` }),
+        kg: num(s.kg, { max: 1000, dp: 2, label: `weight for ${name || "an exercise"}`, optional: true }),
+      }));
+    if (!name && sets.length) fail("Name each exercise");
+    return { name, sets };
+  }).filter((x) => x.name);
+  if (!items.length) fail("Add at least one exercise");
+  return items;
 }
 
 function meal(value) {
@@ -238,7 +261,46 @@ export function applyOp(doc, body, by) {
       const x = doc.exercises.find((e) => e.id === body.id);
       if (!x) return null;
       doc.exercises = doc.exercises.filter((e) => e !== x);
+      const w = x.workoutId && doc.workouts.find((e) => e.id === x.workoutId);
+      if (w) Object.assign(w, { minutes: null, kcal: null }); // keeps the sets, drops the calories
       return `removed ${x.person}'s ${x.name} on ${prettyDate(x.date)}`;
+    }
+
+    case "saveWorkout": {
+      const items = readWorkoutItems(body.items);
+      const old = body.id ? doc.workouts.find((w) => w.id === body.id) : null;
+      if (body.id && !old) fail("This workout was deleted by someone else", 409);
+      const who = old ? old.person : person(doc, body.person);
+      const minutes = num(body.minutes, { max: 1440, label: "minutes", optional: true });
+      const kcal = num(body.kcal, { max: 10000, label: "calories burned", optional: true });
+      const w = {
+        date: date(body.date), name: str(body.name, 60), minutes, kcal: minutes ? kcal ?? 0 : null,
+        note: str(body.note, 200), items,
+      };
+      if (old) Object.assign(old, w, { editedBy: by, editedAt: Date.now() });
+      else {
+        if (doc.workouts.length >= MAX_ROWS) fail("Too many workouts");
+        doc.workouts.push({ id: randomUUID(), person: who, ...w, by, t: Date.now() });
+      }
+      const saved = old ?? doc.workouts.at(-1);
+      // Its calories, as a linked exercise row (only when the minutes are known).
+      doc.exercises = doc.exercises.filter((x) => x.workoutId !== saved.id);
+      if (saved.minutes) {
+        doc.exercises.push({
+          id: randomUUID(), person: who, date: saved.date, name: saved.name || "Gym workout",
+          minutes: saved.minutes, kcal: saved.kcal, note: "🏋️ from Workouts", workoutId: saved.id, by, t: Date.now(),
+        });
+      }
+      const what = saved.name || `${items.length} exercise${items.length === 1 ? "" : "s"}`;
+      return `${old ? "edited" : "logged"} ${who}'s workout (${what}) on ${prettyDate(saved.date)}`;
+    }
+
+    case "deleteWorkout": {
+      const w = doc.workouts.find((x) => x.id === body.id);
+      if (!w) return null;
+      doc.workouts = doc.workouts.filter((x) => x !== w);
+      doc.exercises = doc.exercises.filter((x) => x.workoutId !== w.id);
+      return `removed ${w.person}'s workout on ${prettyDate(w.date)}`;
     }
 
     case "addBowel": {

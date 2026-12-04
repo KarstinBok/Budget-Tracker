@@ -4,6 +4,7 @@
 // worked out from body details and a weight goal. In the app, food can be added again from
 // foods logged before, or typed in. Photos and descriptions go to Claude in the Claude app,
 // which works out the nutrition and logs it through the connector (netlify/functions/mcp.mjs).
+// 🏋️ Workouts logs gym sessions: each exercise's sets of reps × kg, with last time and best sets.
 // 📈 Progress shows weight against the goal and recent calories.
 
 import {
@@ -105,8 +106,13 @@ function render() {
   }
   $("#personPick").innerHTML = doc.people.map((p) => `<label><input type="radio" name="who" value="${esc(p)}"
     ${p === who ? "checked" : ""} /><span>${esc(p)}</span></label>`).join("");
-  $("#subtitle").textContent = `${who}'s ${screen === "diary" ? "food diary" : "progress"}`;
+  $("#subtitle").textContent = `${who}'s ${{ diary: "food diary", workouts: "workouts" }[screen] ?? "progress"}`;
+  // ＋ starts a workout on 🏋️ Workouts, and adds food everywhere else.
+  const fab = $(".fab");
+  if (screen === "workouts") { fab.removeAttribute("data-add-food"); fab.setAttribute("data-start-workout", ""); fab.setAttribute("aria-label", "Log a workout"); }
+  else { fab.removeAttribute("data-start-workout"); fab.setAttribute("data-add-food", ""); fab.setAttribute("aria-label", "Add food"); }
   if (screen === "diary") renderDiary();
+  else if (screen === "workouts") renderWorkouts();
   else renderProgress();
   renderLog();
 }
@@ -887,6 +893,271 @@ $("#weightForm").addEventListener("submit", async (e) => {
 });
 $("#weightCancel").addEventListener("click", () => $("#weightDlg").close());
 
+// ---------------------------------------------------------------- 🏋️ workouts
+// Gym sessions: each exercise with its sets (reps × kg). A new workout is kept on this phone
+// as a draft while it's filled in at the gym, until it's saved. With minutes, its calories
+// are added to the diary's Exercise like any other exercise (the server keeps that row).
+
+const GYM_MET = 5;
+let wo = null; // the workout in the dialog: { id?, date, name, minutes, kcal, note, items: [{ name, sets: [{ reps, kg }] }] }
+let woShown = 10;
+const blankSet = () => ({ reps: "", kg: "" });
+const draftKey = () => `fitness.woDraft.${who}`;
+function readDraft() {
+  try { return JSON.parse(store.get(draftKey()) || "null"); } catch { return null; }
+}
+const woHasContent = (w) => !!w && (w.name || w.note || w.items.some((x) => x.name || x.sets.some((s) => s.reps !== "" || s.kg !== "")));
+function saveDraft() {
+  if (wo && !wo.id) store.set(draftKey(), woHasContent(wo) ? JSON.stringify(wo) : "");
+}
+const workoutsOf = (p = who) => (doc.workouts ?? []).filter((w) => w.person === p).sort((a, b) => b.date.localeCompare(a.date) || b.t - a.t);
+const kgTxt = (kg) => `${+Number(kg).toFixed(2)} kg`;
+const setTxt = (s) => s.kg ? `${kgTxt(s.kg)} × ${s.reps}` : `${s.reps} reps`;
+
+// "3×8 @ 40 kg, 1×6 @ 45 kg": runs of the same set grouped together.
+function setsText(sets) {
+  const runs = [];
+  for (const s of sets) {
+    const last = runs.at(-1);
+    if (last && last.reps === s.reps && (last.kg || 0) === (s.kg || 0)) last.n++;
+    else runs.push({ ...s, n: 1 });
+  }
+  return runs.map((r) => `${r.n}×${r.reps}${r.kg ? ` @ ${kgTxt(r.kg)}` : ""}`).join(", ") || "no sets";
+}
+const exKey = (name) => String(name ?? "").trim().toLowerCase();
+
+// Every exercise this person has done: name -> { name, entries (newest first): [{ workout, sets }] }.
+function exerciseHistory(p = who) {
+  const map = new Map();
+  for (const w of workoutsOf(p)) for (const x of w.items) {
+    const k = exKey(x.name);
+    if (!map.has(k)) map.set(k, { key: k, name: x.name, entries: [] });
+    map.get(k).entries.push({ workout: w, sets: x.sets });
+  }
+  return map;
+}
+const bestSet = (sets) => sets.reduce((b, s) => !b || (s.kg || 0) > (b.kg || 0) || ((s.kg || 0) === (b.kg || 0) && s.reps > b.reps) ? s : b, null);
+// The last time an exercise was done, outside the workout being edited.
+const lastTime = (name) => exerciseHistory().get(exKey(name))?.entries.find((e) => e.workout.id !== wo?.id) ?? null;
+
+function renderWorkouts() {
+  const list = workoutsOf();
+  const week = list.filter((w) => w.date > shiftDay(localToday(), -7) && w.date <= localToday()).length;
+  $("#woSummary").textContent = list.length ? `${week} in the last 7 days · ${list.length} in all` : "Log each exercise's sets, reps and weight";
+  const draft = readDraft();
+  $("#startWorkout").textContent = draft ? "▶ Carry on workout" : "＋ Log a workout";
+  $("#woDraftNote").hidden = !draft;
+  $("#woDraftNote").textContent = draft ? `📝 A workout in progress (${draft.items.filter((x) => x.name).length} exercises) is kept on this phone until you save it.` : "";
+
+  $("#woList").innerHTML = list.slice(0, woShown).map((w) => `<li class="wo-card">
+      <div class="wo-card-head">
+        <div><b>${esc(w.name || "Workout")}</b><span class="item-meta">${fmtDay(w.date)}${w.minutes ? ` · ${w.minutes} min · ${fmt(w.kcal)} kcal` : ""} · by ${esc(w.by)}</span></div>
+        <button type="button" class="icon-btn" data-wo-repeat="${esc(w.id)}" title="Do this workout again" aria-label="Do ${esc(w.name || "this workout")} again">🔁</button>
+        <button type="button" class="icon-btn" data-wo-edit="${esc(w.id)}" title="Edit" aria-label="Edit workout">✏️</button>
+        <button type="button" class="icon-btn" data-wo-del="${esc(w.id)}" title="Delete" aria-label="Delete workout">🗑</button>
+      </div>
+      <ul>${w.items.map((x) => `<li><span>${esc(x.name)}</span><span>${esc(setsText(x.sets))}</span></li>`).join("")}</ul>
+      ${w.note ? `<p class="muted small">${esc(w.note)}</p>` : ""}
+    </li>`).join("") || `<li class="muted">No workouts yet. Tap ＋ Log a workout at the gym and fill in each set as you go, or afterwards.</li>`;
+  $("#woMore").hidden = list.length <= woShown;
+
+  const exs = [...exerciseHistory().values()];
+  $("#woExercises").innerHTML = exs.map((x) => {
+    const last = x.entries[0];
+    const best = bestSet(x.entries.flatMap((e) => e.sets));
+    return `<li data-wo-hist="${esc(x.key)}" role="button" tabindex="0">
+      <div class="item-main"><span class="item-note"><b>${esc(x.name)}</b></span>
+        <span class="item-meta">Last ${fmtDay(last.workout.date)}: ${esc(setsText(last.sets))}</span></div>
+      <div class="item-amt">${best ? `<span class="wo-best">🏆 ${esc(setTxt(best))}</span>` : ""}</div>
+    </li>`;
+  }).join("") || `<li class="muted">The exercises you log show here with your best set.</li>`;
+}
+
+function openHistory(key) {
+  const x = exerciseHistory().get(key);
+  if (!x) return;
+  const best = bestSet(x.entries.flatMap((e) => e.sets));
+  $("#woHistTitle").textContent = x.name;
+  $("#woHistSub").textContent = `${who} · done ${x.entries.length} time${x.entries.length === 1 ? "" : "s"}${best ? ` · best ${setTxt(best)}` : ""}`;
+  $("#woHistList").innerHTML = x.entries.map((e) => `<li class="wo-card">
+      <div class="wo-card-head"><div><b>${fmtDay(e.workout.date)}</b><span class="item-meta">${esc(e.workout.name || "Workout")}</span></div></div>
+      <ul>${e.sets.map((s, i) => `<li><span>Set ${i + 1}</span><span>${esc(setTxt(s))}</span></li>`).join("")}</ul>
+    </li>`).join("");
+  $("#woHistDlg").showModal();
+}
+
+const copyItems = (items) => items.map((x) => ({ name: x.name, sets: x.sets.map((s) => ({ reps: s.reps ?? "", kg: s.kg ?? "" })) }));
+
+// New (carrying on this phone's draft), `repeat` (a past workout's exercises and numbers, for today) or `edit`.
+function openWorkout({ repeat = null, edit = null } = {}) {
+  const draft = readDraft();
+  if (edit) {
+    wo = { id: edit.id, date: edit.date, name: edit.name, minutes: edit.minutes ?? "", kcal: edit.minutes ? edit.kcal : "", note: edit.note, items: copyItems(edit.items) };
+  } else if (repeat) {
+    if (woHasContent(draft) && !confirm("Replace the workout in progress with this one?")) return;
+    wo = { date: localToday(), name: repeat.name, minutes: "", kcal: "", note: "", items: copyItems(repeat.items) };
+    saveDraft();
+  } else {
+    wo = draft ?? { date: localToday(), name: "", minutes: "", kcal: "", note: "", items: [{ name: "", sets: [blankSet()] }] };
+  }
+  const f = $("#woForm").elements;
+  for (const k of ["date", "name", "minutes", "kcal", "note"]) f[k].value = wo[k] ?? "";
+  f.date.max = localToday();
+  $("#woTitle").textContent = wo.id ? "Edit workout" : `${who}'s workout`;
+  $("#woDiscard").hidden = !!wo.id;
+  $("#woCancel").textContent = wo.id ? "Cancel" : "Close";
+  $("#woDraftHint").textContent = wo.id ? "" : "Kept on this phone as you go, so you can close this between sets.";
+  $("#woNames").innerHTML = [...exerciseHistory().values()].map((x) => `<option value="${esc(x.name)}"></option>`).join("");
+  renderWoItems();
+  updateWoHint();
+  $("#woDlg").showModal();
+}
+
+function lastHint(i) {
+  const x = wo.items[i];
+  const last = x.name.trim() && lastTime(x.name);
+  if (!last) return "";
+  const empty = x.sets.every((s) => s.reps === "" && s.kg === "");
+  return `Last time (${fmtDay(last.workout.date)}): ${esc(setsText(last.sets))}${empty ? ` <button type="button" class="link-btn" data-wo-same="${i}">Same again</button>` : ""}`;
+}
+
+function renderWoItems(focus) {
+  $("#woItems").innerHTML = wo.items.map((x, i) => {
+    const last = x.name.trim() ? lastTime(x.name) : null;
+    return `<div class="wo-ex" data-i="${i}">
+      <div class="wo-ex-head">
+        <input data-k="name" value="${esc(x.name)}" list="woNames" maxlength="60" placeholder="Exercise, e.g. Squat" aria-label="Exercise ${i + 1}" />
+        <button type="button" class="icon-btn" data-wo-rm-ex="${i}" title="Remove exercise" aria-label="Remove exercise">✕</button>
+      </div>
+      <p class="wo-last" data-last="${i}">${lastHint(i)}</p>
+      <div class="wo-sets">${x.sets.map((s, j) => {
+        const ls = last?.sets[j] ?? last?.sets.at(-1);
+        return `<div class="wo-set">
+          <b>${j + 1}</b>
+          <input data-s="${j}" data-k="kg" value="${esc(s.kg)}" inputmode="decimal" placeholder="${ls?.kg ?? "kg"}" aria-label="Set ${j + 1} weight in kg" />
+          <span class="muted">kg ×</span>
+          <input data-s="${j}" data-k="reps" value="${esc(s.reps)}" inputmode="numeric" placeholder="${ls?.reps ?? "reps"}" aria-label="Set ${j + 1} reps" />
+          <span class="muted">reps</span>
+          <button type="button" class="icon-btn" data-wo-rm-set="${j}" title="Remove set" aria-label="Remove set ${j + 1}">✕</button>
+        </div>`;
+      }).join("")}</div>
+      <div class="wo-ex-actions"><button type="button" class="btn ghost" data-wo-add-set="${i}">＋ Set</button></div>
+    </div>`;
+  }).join("");
+  if (focus) $(`#woItems ${focus}`)?.focus();
+}
+
+function woEstimate() {
+  const kg = latestWeight()?.kg;
+  const min = num(wo.minutes);
+  return kg && min > 0 ? r0((GYM_MET * kg * min) / 60) : null;
+}
+function updateWoHint() {
+  const est = woEstimate();
+  $("#woHint").textContent = !(num(wo.minutes) > 0) ? "Add the minutes to count this workout's calories in the diary."
+    : String(wo.kcal).trim() ? ""
+      : est ? `About ${fmt(est)} kcal for ${who} at ${latestWeight().kg} kg. Enter your watch's number to use that instead.`
+        : "Log your weight to have calories burned worked out for you.";
+}
+
+$("#woItems").addEventListener("input", (e) => {
+  const box = e.target.closest(".wo-ex");
+  if (!box) return;
+  const x = wo.items[Number(box.dataset.i)];
+  const { k, s } = e.target.dataset;
+  if (s === undefined) {
+    x.name = e.target.value;
+    const p = box.querySelector("[data-last]");
+    p.innerHTML = lastHint(Number(box.dataset.i));
+  } else {
+    x.sets[Number(s)][k] = e.target.value.trim();
+    const p = box.querySelector("[data-last]");
+    if (p.querySelector("[data-wo-same]")) p.innerHTML = lastHint(Number(box.dataset.i));
+  }
+  saveDraft();
+});
+// A name picked from the list: fill in the placeholders from last time.
+// (in place, so focus moving to the next box isn't lost).
+$("#woItems").addEventListener("change", (e) => {
+  const box = e.target.closest(".wo-ex");
+  if (e.target.dataset.k !== "name" || !box) return;
+  const last = lastTime(e.target.value);
+  for (const input of box.querySelectorAll("input[data-s]")) {
+    const ls = last?.sets[Number(input.dataset.s)] ?? last?.sets.at(-1);
+    input.placeholder = ls?.[input.dataset.k] ?? input.dataset.k;
+  }
+});
+$("#woItems").addEventListener("click", (e) => {
+  const box = e.target.closest(".wo-ex");
+  if (!box) return;
+  const i = Number(box.dataset.i);
+  const x = wo.items[i];
+  const b = e.target.closest("button");
+  if (!b) return;
+  if (b.dataset.woAddSet !== undefined) {
+    x.sets.push({ ...(x.sets.at(-1) ?? blankSet()) }); // same as the set before, to change if needed
+    renderWoItems(`.wo-ex[data-i="${i}"] .wo-set:last-child input[data-k="kg"]`);
+  } else if (b.dataset.woRmSet !== undefined) {
+    x.sets.splice(Number(b.dataset.woRmSet), 1);
+    if (!x.sets.length) x.sets.push(blankSet());
+    renderWoItems();
+  } else if (b.dataset.woRmEx !== undefined) {
+    if (woHasContent({ items: [x] }) && !confirm(`Remove ${x.name || "this exercise"}?`)) return;
+    wo.items.splice(i, 1);
+    if (!wo.items.length) wo.items.push({ name: "", sets: [blankSet()] });
+    renderWoItems();
+  } else if (b.dataset.woSame !== undefined) {
+    const last = lastTime(x.name);
+    if (last) x.sets = last.sets.map((s) => ({ reps: s.reps, kg: s.kg ?? "" }));
+    renderWoItems();
+  } else return;
+  saveDraft();
+});
+$("#woAddEx").addEventListener("click", () => {
+  wo.items.push({ name: "", sets: [blankSet()] });
+  renderWoItems(`.wo-ex:last-child input[data-k="name"]`);
+  saveDraft();
+});
+$("#woForm").addEventListener("input", (e) => {
+  if (!["date", "name", "minutes", "kcal", "note"].includes(e.target.name)) return;
+  wo[e.target.name] = e.target.value;
+  if (["minutes", "kcal"].includes(e.target.name)) updateWoHint();
+  saveDraft();
+});
+$("#woForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const items = wo.items.map((x) => ({ name: x.name.trim(), sets: x.sets.filter((s) => s.reps !== "" || s.kg !== "") }))
+    .filter((x) => x.name || x.sets.length);
+  if (!items.length) return toast("Add an exercise");
+  if (items.some((x) => !x.name)) return toast("Name each exercise");
+  for (const x of items) for (const s of x.sets) {
+    if (!(num(s.reps) > 0)) return toast(`Enter the reps for each set of ${x.name}`);
+    if (s.kg !== "" && !(num(s.kg) >= 0)) return toast(`Check the weight for ${x.name}`);
+  }
+  const minutes = num(wo.minutes) > 0 ? num(wo.minutes) : "";
+  const kcal = !minutes ? "" : String(wo.kcal).trim() ? num(wo.kcal) : woEstimate() ?? 0;
+  const body = {
+    op: "saveWorkout", id: wo.id, person: who, date: wo.date || localToday(), name: wo.name.trim(), minutes, kcal, note: wo.note.trim(),
+    items: items.map((x) => ({ name: x.name, sets: x.sets.map((s) => ({ reps: num(s.reps), kg: s.kg === "" ? "" : num(s.kg) })) })),
+  };
+  if (await sync.runOp(body, wo.id ? "Workout updated" : "💪 Workout saved")) {
+    if (!wo.id) store.set(draftKey(), "");
+    wo = null;
+    $("#woDlg").close();
+    render();
+  }
+});
+$("#woCancel").addEventListener("click", () => $("#woDlg").close());
+$("#woDiscard").addEventListener("click", () => {
+  if (woHasContent(wo) && !confirm("Discard this workout?")) return;
+  store.set(draftKey(), "");
+  wo = null;
+  $("#woDlg").close();
+});
+$("#woDlg").addEventListener("close", () => render());
+$("#woMore").addEventListener("click", () => { woShown += 20; render(); });
+$("#woHistClose").addEventListener("click", () => $("#woHistDlg").close());
+
 // ---------------------------------------------------------------- goals
 
 const goalsForm = $("#goalsForm");
@@ -956,6 +1227,19 @@ document.addEventListener("click", (e) => {
   const add = e.target.closest("[data-add-food]");
   if (add) return openFood(add.dataset.addFood || null);
   if (e.target.closest("[data-open-goals]")) return openGoals();
+  if (e.target.closest("[data-start-workout], #startWorkout")) return openWorkout();
+  const wr = e.target.closest("[data-wo-repeat]");
+  if (wr) return openWorkout({ repeat: doc.workouts.find((w) => w.id === wr.dataset.woRepeat) });
+  const we = e.target.closest("[data-wo-edit]");
+  if (we) return openWorkout({ edit: doc.workouts.find((w) => w.id === we.dataset.woEdit) });
+  const wd = e.target.closest("[data-wo-del]");
+  if (wd) {
+    const w = doc.workouts.find((x) => x.id === wd.dataset.woDel);
+    if (w && confirm(`Delete ${w.name || "this workout"} on ${fmtDay(w.date)}?`)) sync.runOp({ op: "deleteWorkout", id: w.id }, "Workout deleted");
+    return;
+  }
+  const wh = e.target.closest("[data-wo-hist]");
+  if (wh) return openHistory(wh.dataset.woHist);
   const row = e.target.closest("[data-edit-food]");
   if (row) return openEdit(doc.foods.find((f) => f.id === row.dataset.editFood));
   const ex = e.target.closest("[data-del-ex]");
@@ -969,7 +1253,7 @@ document.addEventListener("click", (e) => {
 });
 document.addEventListener("keydown", (e) => {
   if (e.key !== "Enter" && e.key !== " ") return;
-  const el = e.target.closest?.("[data-edit-food], [data-recent]");
+  const el = e.target.closest?.("[data-edit-food], [data-recent], [data-wo-hist]");
   if (el) { e.preventDefault(); el.click(); }
 });
 
@@ -994,7 +1278,7 @@ for (const btn of document.querySelectorAll(".fold-tab")) {
 
 function readScreen() {
   if (location.hash === "#toilet") return location.replace("/toilet/"); // moved to its own page
-  screen = location.hash === "#progress" ? "progress" : "diary";
+  screen = { "#progress": "progress", "#workouts": "workouts" }[location.hash] ?? "diary";
   render();
   window.scrollTo(0, 0);
 }
