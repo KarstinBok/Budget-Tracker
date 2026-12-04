@@ -1523,3 +1523,32 @@ dialog.shot-dlg p { margin: 8px 0 0; }
 .home-page .hs span { display: block; font-size: 0.66rem; color: var(--muted); }
 .home-page .hs-open { display: block; margin-top: 3px; text-align: right; font-size: 0.72rem; color: var(--hp-pink); text-decoration: none; font-weight: 600; }
 .home-page .q-scale { display: block; width: 1.25rem; height: 1.2rem; }
+
+/* 🏋️ Workouts (Food & fitness) */
+.wo-start { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.wo-start p { margin: 2px 0 0; }
+.wo-draft-note { margin: -4px 4px 12px; }
+.wo-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.wo-card { border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; background: var(--surface); }
+.wo-card-head { display: flex; align-items: flex-start; gap: 6px; }
+.wo-card-head > div { flex: 1; min-width: 0; }
+.wo-card-head b { display: block; }
+.wo-card ul { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; font-size: 0.92rem; }
+.wo-card li { display: flex; gap: 8px; justify-content: space-between; }
+.wo-card li span:last-child { color: var(--muted); text-align: right; }
+.wo-card .item-meta { display: block; }
+.wo-more { width: 100%; margin-top: 10px; }
+.wo-items { display: grid; gap: 10px; }
+.wo-ex { border: 1px solid var(--border); border-radius: 10px; padding: 10px; background: var(--surface-2); display: grid; gap: 8px; }
+.wo-ex-head { display: flex; gap: 6px; align-items: center; }
+.wo-ex-head input { flex: 1; min-width: 0; font-weight: 600; }
+.wo-last { margin: 0; font-size: 0.82rem; color: var(--muted); }
+.wo-sets { display: grid; gap: 6px; }
+.wo-set { display: grid; grid-template-columns: 2.2em minmax(0, 1fr) auto minmax(0, 1fr) auto 2.2em; gap: 6px; align-items: center; font-size: 0.88rem; }
+.wo-set > b { color: var(--muted); text-align: center; font-weight: 600; }
+.wo-set input { min-width: 0; text-align: center; }
+.wo-set .muted { font-size: 0.8rem; }
+.wo-ex-actions { display: flex; gap: 8px; }
+.wo-ex-actions .btn { flex: 1; padding: 6px 8px; font-size: 0.88rem; }
+.wo-add-ex { width: 100%; margin: 10px 0; }
+.wo-best { color: var(--good); font-weight: 600; }

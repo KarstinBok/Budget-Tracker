@@ -33,6 +33,7 @@
 
   <nav class="screen-tabs" aria-label="Screens">
     <a href="#diary" data-screen="diary">📒 Diary</a>
+    <a href="#workouts" data-screen="workouts">🏋️ Workouts</a>
     <a href="#progress" data-screen="progress">📈 Progress</a>
   </nav>
 
@@ -91,6 +92,29 @@
         <p class="settle-now" id="weighNow"></p>
       </div>
       <button type="button" class="btn ghost" id="addWeight">＋ Log weight</button>
+    </section>
+
+    <!-- 🏋️ Workouts -->
+    <section class="panel wo-start" data-only="workouts">
+      <div>
+        <h2>🏋️ Workouts</h2>
+        <p class="muted small" id="woSummary"></p>
+      </div>
+      <button type="button" class="btn" id="startWorkout">＋ Log a workout</button>
+    </section>
+    <p class="muted small wo-draft-note" data-only="workouts" id="woDraftNote" hidden></p>
+
+    <section class="panel" data-only="workouts">
+      <h2>Recent workouts</h2>
+      <ul class="wo-list" id="woList"></ul>
+      <button type="button" class="btn ghost wo-more" id="woMore" hidden>Show more</button>
+    </section>
+
+    <section class="panel" data-only="workouts">
+      <div class="panel-head">
+        <div><h2>Your exercises</h2><p class="muted small">Your last and best set of each. Tap one to see its history.</p></div>
+      </div>
+      <ul class="items-list food-list" id="woExercises"></ul>
     </section>
 
     <!-- 📈 Progress -->
@@ -267,6 +291,40 @@
         <button class="btn" type="submit">Add</button>
       </div>
     </form>
+  </dialog>
+
+  <!-- Log or edit a gym workout: exercises, each with sets of reps × kg -->
+  <dialog id="woDlg" class="wide-dlg">
+    <form id="woForm" autocomplete="off">
+      <h2 id="woTitle">Log a workout</h2>
+      <div class="row">
+        <label>Date <input type="date" name="date" required /></label>
+        <label>Workout <input name="name" maxlength="60" placeholder="e.g. Legs, Push day" /></label>
+      </div>
+      <div class="wo-items" id="woItems"></div>
+      <button type="button" class="btn ghost wo-add-ex" id="woAddEx">＋ Add exercise</button>
+      <datalist id="woNames"></datalist>
+      <div class="row">
+        <label>Minutes (optional) <input name="minutes" inputmode="numeric" placeholder="e.g. 60" /></label>
+        <label>Calories burned <input name="kcal" inputmode="numeric" placeholder="Worked out for you" /></label>
+      </div>
+      <p class="convert" id="woHint"></p>
+      <label>Note (optional) <input name="note" maxlength="200" placeholder="e.g. Felt strong, new gym" /></label>
+      <p class="muted small" id="woDraftHint"></p>
+      <div class="dlg-actions">
+        <button class="btn ghost danger" type="button" id="woDiscard">Discard</button>
+        <button class="btn ghost" type="button" id="woCancel">Close</button>
+        <button class="btn" type="submit" id="woSave">Save workout</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- One exercise's history -->
+  <dialog id="woHistDlg" class="wide-dlg">
+    <h2 id="woHistTitle"></h2>
+    <p class="muted small" id="woHistSub"></p>
+    <ul class="wo-list" id="woHistList"></ul>
+    <div class="dlg-actions"><button class="btn" type="button" id="woHistClose">Close</button></div>
   </dialog>
 
   <dialog id="waterDlg">
