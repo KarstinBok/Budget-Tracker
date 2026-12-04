@@ -17,7 +17,7 @@ import { FITNESS_KEY, MEALS, applyOp, defaultDoc, normalize } from "./fitness.mj
 import { DAILY_KEY, applyOp as applyDailyOp, defaultDoc as defaultDailyDoc, normalize as normalizeDaily } from "./daily.mjs";
 import { dayTargets, weekBalance, weekNote } from "../../public/calc.js";
 
-const SERVER = { name: "our-food-diary", version: "1.1.0" };
+const SERVER = { name: "our-food-diary", version: "1.2.0" };
 const PROTOCOLS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 const TZ = "Asia/Singapore";
 
@@ -31,6 +31,7 @@ Use get_food_diary to answer questions about the day, goals and what's left. Use
 
 The same connector also logs the rest of their day:
 - Weight: log_weight. Exercise: log_exercise (estimate calories burned if not given); delete_exercise to fix a mistake.
+- Gym workouts (the app's 🏋️ Workouts tab): log_workout with each exercise and its sets (reps, and kg unless bodyweight). A screenshot from a workout app works too: read every exercise and set from it. Give minutes when known so the calories count in the diary. Use the same exercise names as before (get_workouts lists them) so history and best sets line up. get_workouts shows recent workouts, an exercise's history and best set (e.g. "what did I squat last time?"). To fix a workout, log_workout with its id; delete_workout to remove it.
 - Water: log_water in ml (a glass is 250 ml, a bottle 500 ml unless they say otherwise); delete_water to fix a mistake. get_food_diary shows the day's water against the goal.
 - Toilet log (https://japan-trip-budget.netlify.app/toilet/): log_poop with the Bristol stool type 1-7 (1 hard lumps, 2 lumpy sausage, 3 cracked sausage, 4 smooth soft sausage, 5 soft blobs, 6 mushy, 7 watery). If they don't say the type, ask, or use 4 for "normal". The time defaults to now. get_toilet_log and delete_poop to read and fix.
 - Everyday expenses in SGD (https://japan-trip-budget.netlify.app/daily/): call get_expenses first for the categories and cards, then log_expense. Personal expenses belong to one person; shared ones are split (equally unless told otherwise) and record who paid. Pick the category that fits; set the card only when they say which card or account paid. A receipt photo works too: read the total, shop and date from it. delete_expense to fix a mistake.
@@ -132,6 +133,65 @@ const TOOLS = [
     name: "delete_exercise",
     title: "Delete logged exercise",
     description: "Remove an exercise entry by its id (from get_food_diary or log_exercise).",
+    annotations: { destructiveHint: true },
+    inputSchema: { type: "object", properties: { id: { type: "string" } }, required: ["id"] },
+  },
+  {
+    name: "log_workout",
+    title: "Log a gym workout",
+    description: "Record a gym workout: each exercise with its sets (reps × kg). With minutes, its calories also go into the day's exercise (kcal worked out from the person's weight at MET 5 if not given). With id (from get_workouts), replaces that workout instead: send all of it.",
+    inputSchema: {
+      type: "object",
+      required: ["person", "exercises"],
+      properties: {
+        person: PERSON,
+        date: DATE,
+        id: { type: "string", description: "Only to change a workout already logged: its id from get_workouts." },
+        name: { type: "string", description: "The workout's name, e.g. Legs or Push day (optional)." },
+        minutes: num("How long the workout took (optional)."),
+        kcal: num("Calories burned, if the person or their watch gives it (optional)."),
+        note: { type: "string" },
+        exercises: {
+          type: "array",
+          description: "In the order done.",
+          items: {
+            type: "object",
+            required: ["name", "sets"],
+            properties: {
+              name: { type: "string", description: "e.g. Squat, Bench press, Lat pulldown." },
+              sets: {
+                type: "array",
+                items: {
+                  type: "object",
+                  required: ["reps"],
+                  properties: { reps: num("Reps in the set."), kg: num("Weight in kg; leave out for bodyweight.") },
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+  },
+  {
+    name: "get_workouts",
+    title: "Read gym workouts",
+    description: "A person's recent gym workouts (with ids) and every exercise they've done with its last sets and best set. With exercise, that exercise's full history instead.",
+    annotations: { readOnlyHint: true },
+    inputSchema: {
+      type: "object",
+      required: ["person"],
+      properties: {
+        person: PERSON,
+        exercise: { type: "string", description: "An exercise name, for its history (optional)." },
+        limit: num("How many recent workouts (default 10, max 50)."),
+      },
+    },
+  },
+  {
+    name: "delete_workout",
+    title: "Delete a gym workout",
+    description: "Remove a workout by its id (from get_workouts or log_workout), with its calories in the diary.",
     annotations: { destructiveHint: true },
     inputSchema: { type: "object", properties: { id: { type: "string" } }, required: ["id"] },
   },
@@ -365,6 +425,43 @@ function water(doc, p, d) {
   return { drunk_ml: drunk, goal_ml: goal, left_ml: Math.max(0, goal - drunk), entries: list.map((x) => ({ id: x.id, ml: x.ml })) };
 }
 
+// Gym workouts, newest first, and each exercise's history.
+const workoutsOf = (doc, p) => (doc.workouts ?? []).filter((w) => w.person === p).sort((a, b) => b.date.localeCompare(a.date) || b.t - a.t);
+const setsOut = (sets) => sets.map((s) => (s.kg ? { reps: s.reps, kg: s.kg } : { reps: s.reps }));
+const workoutOut = (w) => ({
+  id: w.id, date: w.date, name: w.name || undefined, minutes: w.minutes ?? undefined, kcal: w.minutes ? w.kcal : undefined,
+  note: w.note || undefined, exercises: w.items.map((x) => ({ name: x.name, sets: setsOut(x.sets) })),
+});
+const bestSet = (sets) => sets.reduce((b, s) => !b || (s.kg || 0) > (b.kg || 0) || ((s.kg || 0) === (b.kg || 0) && s.reps > b.reps) ? s : b, null);
+function exerciseIndex(doc, p) {
+  const map = new Map();
+  for (const w of workoutsOf(doc, p)) for (const x of w.items) {
+    const k = x.name.trim().toLowerCase();
+    if (!map.has(k)) map.set(k, { name: x.name, entries: [] });
+    map.get(k).entries.push({ date: w.date, workout: w.name || undefined, sets: x.sets });
+  }
+  return map;
+}
+function workouts(doc, p, { exercise, limit } = {}) {
+  const index = exerciseIndex(doc, p);
+  if (exercise) {
+    const x = index.get(String(exercise).trim().toLowerCase());
+    if (!x) throw new ToolError(`${p} hasn't logged ${exercise}. Exercises logged: ${[...index.values()].map((e) => e.name).join(", ") || "none yet"}`);
+    const best = bestSet(x.entries.flatMap((e) => e.sets));
+    return { person: p, exercise: x.name, times_done: x.entries.length, best_set: best && setsOut([best])[0], history: x.entries.map((e) => ({ ...e, sets: setsOut(e.sets) })) };
+  }
+  const n = Math.min(50, Math.max(1, Math.round(Number(limit) || 10)));
+  return {
+    person: p,
+    recent: workoutsOf(doc, p).slice(0, n).map(workoutOut),
+    exercises: [...index.values()].map((x) => {
+      const best = bestSet(x.entries.flatMap((e) => e.sets));
+      return { name: x.name, times_done: x.entries.length, last: { date: x.entries[0].date, sets: setsOut(x.entries[0].sets) }, best_set: best && setsOut([best])[0] };
+    }),
+    app: "https://japan-trip-budget.netlify.app/fitness/#workouts",
+  };
+}
+
 // Applies one diary change as the page would, signed "Claude".
 async function change(body) {
   return changeDoc({ key: FITNESS_KEY, defaultDoc, normalize, applyOp }, body);
@@ -524,6 +621,39 @@ async function callTool(name, args = {}) {
       if (!x) throw new ToolError("No exercise with that id");
       const doc = await change({ op: "deleteExercise", id: x.id });
       return { deleted: x.name, day: diary(doc, x.person, x.date) };
+    }
+    case "log_workout": {
+      const pre = await readDoc();
+      const old = args.id ? (pre.workouts ?? []).find((w) => w.id === args.id) : null;
+      if (args.id && !old) throw new ToolError("No workout with that id");
+      const p = old ? old.person : personOf(pre, args.person);
+      const d = args.date ? dayOf(args.date) : old?.date ?? dayOf();
+      const minutes = Number(args.minutes) > 0 ? Math.round(Number(args.minutes)) : "";
+      let kcal = "";
+      if (minutes) {
+        if (args.kcal != null && args.kcal !== "") kcal = Math.round(Number(args.kcal) || 0);
+        else {
+          const kg = pre.weights.filter((w) => w.person === p && w.date <= d).sort((a, b) => a.date.localeCompare(b.date)).at(-1)?.kg;
+          kcal = kg ? Math.round((5 * kg * minutes) / 60) : 0; // MET 5 for weight training
+        }
+      }
+      const items = (Array.isArray(args.exercises) ? args.exercises : []).map((x) => ({
+        name: x?.name, sets: (Array.isArray(x?.sets) ? x.sets : []).map((s) => ({ reps: s?.reps, kg: s?.kg ?? "" })),
+      }));
+      const doc = await change({ op: "saveWorkout", id: old?.id, person: p, date: d, name: args.name ?? old?.name ?? "", minutes, kcal, note: args.note ?? old?.note ?? "", items });
+      const saved = old ? doc.workouts.find((w) => w.id === old.id) : doc.workouts.at(-1);
+      return { saved: true, workout: workoutOut(saved), day: minutes ? diary(doc, p, d) : undefined, app: "https://japan-trip-budget.netlify.app/fitness/#workouts" };
+    }
+    case "get_workouts": {
+      const doc = await readDoc();
+      return workouts(doc, personOf(doc, args.person), { exercise: args.exercise, limit: args.limit });
+    }
+    case "delete_workout": {
+      const pre = await readDoc();
+      const w = (pre.workouts ?? []).find((x) => x.id === args.id);
+      if (!w) throw new ToolError("No workout with that id");
+      await change({ op: "deleteWorkout", id: w.id });
+      return { deleted: w.name || `workout on ${w.date}`, person: w.person, date: w.date };
     }
     case "log_water": {
       const pre = await readDoc();
