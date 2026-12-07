@@ -177,7 +177,17 @@ function renderDiary() {
     : `<span class="muted">No weigh-ins yet.</span>`;
 }
 
+const WATER_DEFAULTS = [{ name: "Glass", icon: "🥛", ml: 250 }, { name: "Bottle", icon: "🧴", ml: 500 }];
 function renderWater() {
+  const cups = doc.profiles[who]?.waterCups ?? [];
+  $("#waterAdds").innerHTML = [
+    ...WATER_DEFAULTS.map((c) => `<button type="button" class="btn ghost" data-add-water="${c.ml}">${c.icon} ${c.name}<small>${fmt(c.ml)} ml</small></button>`),
+    ...cups.map((c) => `<div class="water-cup">
+      <button type="button" class="btn ghost" data-add-water="${c.ml}">🥤 ${esc(c.name)}<small>${fmt(c.ml)} ml</small></button>
+      <button type="button" class="water-cup-del" data-del-cup="${esc(c.id)}" title="Remove this button" aria-label="Remove the ${esc(c.name)} button">✕</button>
+    </div>`),
+    `<button type="button" class="btn ghost" id="addWaterOther">✏️ Other<small>any amount · save new</small></button>`,
+  ].join("");
   const list = waterOn(day).sort((a, b) => a.t - b.t);
   const drunk = sum(list, "ml");
   const goal = waterGoal();
@@ -864,14 +874,21 @@ exForm.addEventListener("submit", async (e) => {
 $("#exCancel").addEventListener("click", () => $("#exDlg").close());
 
 const addWater = (ml) => sync.runOp({ op: "addWater", person: who, date: day, ml }, `💧 Added ${fmt(ml)} ml`);
-$("#addWaterOther").addEventListener("click", () => {
-  $("#waterForm").reset();
-  $("#waterDlg").showModal();
-});
+const showWaterSave = () => {
+  const on = $("#waterForm").elements.save.checked;
+  $("#waterNameRow").hidden = !on;
+  $("#waterSaveNote").hidden = !on;
+};
+$("#waterForm").elements.save.addEventListener("change", showWaterSave);
 $("#waterForm").addEventListener("submit", async (e) => {
   e.preventDefault();
-  const ml = num(e.target.elements.ml.value);
+  const f = e.target.elements;
+  const ml = num(f.ml.value);
   if (!(ml > 0 && ml <= 5000)) return toast("Enter the amount in ml");
+  if (f.save.checked) {
+    const name = f.name.value.trim() || `${fmt(ml)} ml`;
+    if (!(await sync.runOp({ op: "addWaterCup", person: who, name, ml }, `Saved the ${name} button`))) return;
+  }
   if (await addWater(ml)) $("#waterDlg").close();
 });
 $("#waterCancel").addEventListener("click", () => $("#waterDlg").close());
@@ -1608,6 +1625,13 @@ document.addEventListener("click", (e) => {
   if (row) return openEdit(doc.foods.find((f) => f.id === row.dataset.editFood));
   const ex = e.target.closest("[data-del-ex]");
   if (ex) return sync.runOp({ op: "deleteExercise", id: ex.dataset.delEx }, "Exercise removed");
+  if (e.target.closest("#addWaterOther")) {
+    $("#waterForm").reset();
+    showWaterSave();
+    return $("#waterDlg").showModal();
+  }
+  const dc = e.target.closest("[data-del-cup]");
+  if (dc) return sync.runOp({ op: "removeWaterCup", person: who, id: dc.dataset.delCup }, "Water button removed");
   const wa = e.target.closest("[data-add-water]");
   if (wa) return addWater(Number(wa.dataset.addWater));
   const dw = e.target.closest("[data-del-water]");

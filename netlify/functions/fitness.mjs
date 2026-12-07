@@ -30,6 +30,7 @@ function defaultProfile() {
     overAlert: false, // push a reminder to this person's phones when they go over for the day
     makeUp: false, // lower the rest of the week's goal (Mon-Sun) to make up for going over
     waterMl: null, // daily water goal in ml (2,000 when not set)
+    waterCups: [], // this person's own one-tap water buttons: [{ id, name, ml }]
   };
 }
 
@@ -67,7 +68,10 @@ export function defaultDoc() {
 }
 
 export function normalize(doc) {
-  for (const p of doc.people) doc.profiles[p] ??= defaultProfile();
+  for (const p of doc.people) {
+    doc.profiles[p] ??= defaultProfile();
+    doc.profiles[p].waterCups ??= [];
+  }
   doc.library ??= [];
   doc.toilet ??= [];
   doc.water ??= [];
@@ -357,6 +361,25 @@ export function applyOp(doc, body, by) {
       if (!x) return null;
       doc.water = doc.water.filter((e) => e !== x);
       return `removed ${x.ml} ml of water from ${x.person}'s ${prettyDate(x.date)}`;
+    }
+
+    case "addWaterCup": {
+      const who = person(doc, body.person);
+      const ml = num(body.ml, { min: 1, max: 5000, label: "amount of water" });
+      const name = str(body.name, 24) || `${ml} ml`;
+      const cups = (doc.profiles[who].waterCups ??= []);
+      if (cups.length >= 12) fail("Too many water buttons; remove one first");
+      cups.push({ id: randomUUID(), name, ml });
+      return `added a ${name} (${ml} ml) water button for ${who}`;
+    }
+
+    case "removeWaterCup": {
+      const who = person(doc, body.person);
+      const cups = doc.profiles[who].waterCups ?? [];
+      const x = cups.find((c) => c.id === body.id);
+      if (!x) return null;
+      doc.profiles[who].waterCups = cups.filter((c) => c !== x);
+      return `removed the ${x.name} water button for ${who}`;
     }
 
     case "addFavourite": {
