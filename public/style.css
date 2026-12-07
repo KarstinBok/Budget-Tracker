@@ -1590,3 +1590,5 @@ dialog label.wo-note { color: var(--text); }
 .wo-feel-btn.on[data-wo-feel="medium"] { background: #c98a12; border-color: #c98a12; color: #fff; font-weight: 600; }
 .wo-feel-btn.on[data-wo-feel="hard"] { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
 .wo-feel { color: var(--text); }
+.wo-base input { flex: 0 0 4.5em; text-align: center; }
+.wo-base .muted { line-height: 1.2; }
