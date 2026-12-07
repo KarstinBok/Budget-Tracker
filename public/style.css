@@ -1574,3 +1574,8 @@ dialog.shot-dlg p { margin: 8px 0 0; }
 .wo-rest-label b { font-size: 1.3rem; }
 .wo-rest .btn { padding: 6px 10px; font-size: 0.85rem; }
 .wo-rest.over .wo-rest-label b { color: var(--good); }
+.wo-note { display: flex; align-items: center; gap: 6px; margin: 0; }
+dialog label.wo-note { color: var(--text); }
+.wo-note input { flex: 1; min-width: 0; font-size: 0.88rem; padding: 7px 10px; }
+.wo-settings { display: block; font-size: 0.8rem; color: var(--muted); overflow-wrap: anywhere; }
+.wo-card li span:first-child { min-width: 0; }

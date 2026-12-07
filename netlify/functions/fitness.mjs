@@ -49,7 +49,7 @@ export function defaultDoc() {
     // { id, person, date, name, minutes, kcal, note, by, t }
     exercises: [],
     // Gym workouts: { id, person, date, name, minutes, kcal, note,
-    //   items: [{ name, sets: [{ reps, kg }] }], by, t, editedBy?, editedAt? }
+    //   items: [{ name, note? (machine settings, e.g. seat 4), sets: [{ reps, kg }] }], by, t, editedBy?, editedAt? }
     workouts: [],
     // Toilet log: { id, person, date, time ("HH:MM"), type (Bristol stool scale 1-7), note, by, t }
     toilet: [],
@@ -150,7 +150,7 @@ function link(value) {
   }
 }
 
-// A workout's exercises: [{ name, sets: [{ reps, kg }] }]. Empty exercises and sets are dropped.
+// A workout's exercises: [{ name, note? (machine settings), sets: [{ reps, kg }] }]. Empty exercises and sets are dropped.
 function readWorkoutItems(list) {
   const items = (Array.isArray(list) ? list : []).slice(0, 30).map((x) => {
     const name = str(x?.name, 60);
@@ -161,7 +161,8 @@ function readWorkoutItems(list) {
         kg: num(s.kg, { max: 1000, dp: 2, label: `weight for ${name || "an exercise"}`, optional: true }),
       }));
     if (!name && sets.length) fail("Name each exercise");
-    return { name, sets };
+    const note = str(x?.note, 200);
+    return note ? { name, note, sets } : { name, sets };
   }).filter((x) => x.name);
   if (!items.length) fail("Add at least one exercise");
   return items;
