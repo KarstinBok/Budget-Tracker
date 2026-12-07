@@ -6,6 +6,15 @@
 
 export const FEATURES = [
   {
+    id: "workout-timers",
+    shot: "/new/img/workout-timers.jpg", // a screenshot is enough for this one
+    where: "🍔 Food → 🏋️ Workouts → ＋ Log a workout",
+    date: "2026-12-07",
+    app: "🍔 Food & fitness",
+    title: "Workout timer, rest timer and one exercise at a time",
+    why: "Tap ▶ Start timer when you begin. Tap ✓ after each set and a rest countdown starts (−15s / +15s / Skip, and it remembers your rest), then your phone buzzes and beeps when it's time for the next set. Choose One at a time to see just the exercise you're on, with ‹ › to move between them. The timer's minutes are used when you save.",
+  },
+  {
     id: "gym-workouts",
     shot: "/new/img/gym-workouts.jpg", // a screenshot is enough for this one
     where: "🍔 Food → 🏋️ Workouts",
