@@ -49,7 +49,8 @@ export function defaultDoc() {
     // { id, person, date, name, minutes, kcal, note, by, t }
     exercises: [],
     // Gym workouts: { id, person, date, name, minutes, kcal, note,
-    //   items: [{ name, note? (machine settings, e.g. seat 4), baseKg? (the machine's resistance unloaded), feel? (easy | medium | hard), comment? (notes, e.g. watch posture), sets: [{ reps, kg }] }], by, t, editedBy?, editedAt? }
+    //   items: [{ name, note? (machine settings, e.g. seat 4), baseKg? (the machine's resistance unloaded), feel? (easy | medium | hard), comment? (notes, e.g. watch posture), sets,
+    //   cardio? { minutes, km, kmh, incline, hrAvg, hrMax, kcal } (treadmill etc., instead of sets): [{ reps, kg }] }], by, t, editedBy?, editedAt? }
     workouts: [],
     // Toilet log: { id, person, date, time ("HH:MM"), type (Bristol stool scale 1-7), note, by, t }
     toilet: [],
@@ -150,6 +151,22 @@ function link(value) {
   }
 }
 
+// Treadmill or other cardio: time, distance, speed, incline, heart rate and calories.
+function readCardio(c, name) {
+  if (!c || typeof c !== "object") return null;
+  const label = (what) => `${what} for ${name || "the cardio"}`;
+  const out = {
+    minutes: num(c.minutes, { min: 0.1, max: 1440, dp: 1, label: label("minutes") }),
+    km: num(c.km, { max: 500, dp: 2, label: label("distance"), optional: true }),
+    kmh: num(c.kmh, { max: 50, dp: 1, label: label("speed"), optional: true }),
+    incline: num(c.incline, { max: 40, dp: 1, label: label("incline"), optional: true }),
+    hrAvg: num(c.hrAvg, { min: 30, max: 250, label: label("average heart rate"), optional: true }),
+    hrMax: num(c.hrMax, { min: 30, max: 250, label: label("max heart rate"), optional: true }),
+    kcal: num(c.kcal, { max: 10000, label: label("calories"), optional: true }),
+  };
+  return Object.fromEntries(Object.entries(out).filter(([, v]) => v !== null));
+}
+
 // A workout's exercises: [{ name, note? (machine settings), sets: [{ reps, kg }] }]. Empty exercises and sets are dropped.
 function readWorkoutItems(list) {
   const items = (Array.isArray(list) ? list : []).slice(0, 30).map((x) => {
@@ -160,12 +177,13 @@ function readWorkoutItems(list) {
         reps: num(s.reps ?? 0, { max: 1000, label: `reps for ${name || "an exercise"}` }),
         kg: num(s.kg, { max: 1000, dp: 2, label: `weight for ${name || "an exercise"}`, optional: true }),
       }));
-    if (!name && sets.length) fail("Name each exercise");
+    const cardio = readCardio(x?.cardio, name);
+    if (!name && (sets.length || cardio)) fail("Name each exercise");
     const note = str(x?.note, 200); // machine settings
     const baseKg = num(x?.baseKg, { max: 500, dp: 2, label: `unloaded weight for ${name || "an exercise"}`, optional: true });
     const comment = str(x?.comment, 300); // notes, e.g. "watch posture next time"
     const feel = ["easy", "medium", "hard"].includes(x?.feel) ? x.feel : ""; // easy: go up next time, hard: go down
-    return { name, ...(note ? { note } : {}), ...(baseKg !== null ? { baseKg } : {}), ...(feel ? { feel } : {}), ...(comment ? { comment } : {}), sets };
+    return { name, ...(note ? { note } : {}), ...(baseKg !== null ? { baseKg } : {}), ...(feel ? { feel } : {}), ...(comment ? { comment } : {}), ...(cardio ? { cardio, sets: [] } : { sets }) };
   }).filter((x) => x.name);
   if (!items.length) fail("Add at least one exercise");
   return items;
