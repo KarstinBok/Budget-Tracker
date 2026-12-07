@@ -6,6 +6,15 @@
 
 export const FEATURES = [
   {
+    id: "machine-settings",
+    shot: "/new/img/machine-settings.jpg", // a screenshot is enough for this one
+    where: "🍔 Food → 🏋️ Workouts → ＋ Log a workout, under each exercise's name",
+    date: "2026-12-07",
+    app: "🍔 Food & fitness",
+    title: "Note your machine settings",
+    why: "Write down the seat height, pin or pad position for each exercise. Next time you do it, the settings fill themselves in.",
+  },
+  {
     id: "workout-timers",
     shot: "/new/img/workout-timers.jpg", // a screenshot is enough for this one
     where: "🍔 Food → 🏋️ Workouts → ＋ Log a workout",
