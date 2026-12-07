@@ -116,7 +116,7 @@ async function currentSub() {
 async function renderPush() {
   const box = $("#pushBox");
   if (typeof window.AndroidBridge !== "undefined") {
-    box.innerHTML = `<p class="muted small">Phone notifications don't work inside the Android app. Open the site in Chrome and use <b>Install app</b>, then turn them on there.</p>`;
+    box.innerHTML = `<p class="muted small">Notifications about what the other person added don't work inside the Android app (the workout rest timer's heads-up does). For those, open the site in Chrome and use <b>Install app</b>, then turn them on there.</p>`;
     return;
   }
   if (!pushable()) {

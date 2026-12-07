@@ -6,6 +6,15 @@
 
 export const FEATURES = [
   {
+    id: "rest-heads-up",
+    shot: "/new/img/workout-timers.jpg", // the rest timer, same screenshot
+    where: "🍔 Food → 🏋️ Workouts: start a rest, then switch to another app",
+    date: "2026-12-07",
+    app: "🍔 Food & fitness",
+    title: "A heads-up 10 seconds before your rest ends",
+    why: "Switch to another app between sets and your phone still buzzes with a notification 10 seconds before the rest is over, showing your next set. In the Android app, update to the latest version and allow notifications; in the installed web app, turn on 🔔 notifications.",
+  },
+  {
     id: "machine-settings",
     shot: "/new/img/machine-settings.jpg", // a screenshot is enough for this one
     where: "🍔 Food → 🏋️ Workouts → ＋ Log a workout, under each exercise's name",
