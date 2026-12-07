@@ -49,7 +49,7 @@ export function defaultDoc() {
     // { id, person, date, name, minutes, kcal, note, by, t }
     exercises: [],
     // Gym workouts: { id, person, date, name, minutes, kcal, note,
-    //   items: [{ name, note? (machine settings, e.g. seat 4), sets: [{ reps, kg }] }], by, t, editedBy?, editedAt? }
+    //   items: [{ name, note? (machine settings, e.g. seat 4), comment? (how it went), sets: [{ reps, kg }] }], by, t, editedBy?, editedAt? }
     workouts: [],
     // Toilet log: { id, person, date, time ("HH:MM"), type (Bristol stool scale 1-7), note, by, t }
     toilet: [],
@@ -161,8 +161,9 @@ function readWorkoutItems(list) {
         kg: num(s.kg, { max: 1000, dp: 2, label: `weight for ${name || "an exercise"}`, optional: true }),
       }));
     if (!name && sets.length) fail("Name each exercise");
-    const note = str(x?.note, 200);
-    return note ? { name, note, sets } : { name, sets };
+    const note = str(x?.note, 200); // machine settings
+    const comment = str(x?.comment, 300); // how it went, e.g. "easy, go up next time"
+    return { name, ...(note ? { note } : {}), ...(comment ? { comment } : {}), sets };
   }).filter((x) => x.name);
   if (!items.length) fail("Add at least one exercise");
   return items;

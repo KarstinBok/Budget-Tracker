@@ -31,7 +31,7 @@ Use get_food_diary to answer questions about the day, goals and what's left. Use
 
 The same connector also logs the rest of their day:
 - Weight: log_weight. Exercise: log_exercise (estimate calories burned if not given); delete_exercise to fix a mistake.
-- Gym workouts (the app's 🏋️ Workouts tab): log_workout with each exercise and its sets (reps, and kg unless bodyweight). A screenshot from a workout app works too: read every exercise and set from it. Give minutes when known so the calories count in the diary. Use the same exercise names as before (get_workouts lists them) so history and best sets line up. Each exercise can have a note for its machine settings (seat height, pin, pad position); get_workouts shows the latest settings for each exercise. get_workouts shows recent workouts, an exercise's history and best set (e.g. "what did I squat last time?"). To fix a workout, log_workout with its id; delete_workout to remove it.
+- Gym workouts (the app's 🏋️ Workouts tab): log_workout with each exercise and its sets (reps, and kg unless bodyweight). A screenshot from a workout app works too: read every exercise and set from it. Give minutes when known so the calories count in the diary. Use the same exercise names as before (get_workouts lists them) so history and best sets line up. Each exercise can have a note for its machine settings (seat height, pin, pad position); get_workouts shows the latest settings for each exercise. Each exercise can also have a comment on how it went (e.g. "easy, go up next time"); when asked what to lift today, read the last notes and sets from get_workouts. get_workouts shows recent workouts, an exercise's history and best set (e.g. "what did I squat last time?"). To fix a workout, log_workout with its id; delete_workout to remove it.
 - Water: log_water in ml (a glass is 250 ml, a bottle 500 ml unless they say otherwise); delete_water to fix a mistake. get_food_diary shows the day's water against the goal.
 - Toilet log (https://japan-trip-budget.netlify.app/toilet/): log_poop with the Bristol stool type 1-7 (1 hard lumps, 2 lumpy sausage, 3 cracked sausage, 4 smooth soft sausage, 5 soft blobs, 6 mushy, 7 watery). If they don't say the type, ask, or use 4 for "normal". The time defaults to now. get_toilet_log and delete_poop to read and fix.
 - Everyday expenses in SGD (https://japan-trip-budget.netlify.app/daily/): call get_expenses first for the categories and cards, then log_expense. Personal expenses belong to one person; shared ones are split (equally unless told otherwise) and record who paid. Pick the category that fits; set the card only when they say which card or account paid. A receipt photo works too: read the total, shop and date from it. delete_expense to fix a mistake.
@@ -159,7 +159,8 @@ const TOOLS = [
             required: ["name", "sets"],
             properties: {
               name: { type: "string", description: "e.g. Squat, Bench press, Lat pulldown." },
-              note: { type: "string", description: "Machine settings or other notes for this exercise, e.g. \"Seat 4, back pad 2\". When the person doesn't give any, reuse settings from get_workouts for that exercise." },
+              note: { type: "string", description: "Machine settings for this exercise, e.g. \"Seat 4, back pad 2\". When the person doesn't give any, reuse settings from get_workouts for that exercise." },
+              comment: { type: "string", description: "How this exercise went today, e.g. \"Easy, go up to 20 kg next time\" (optional)." },
               sets: {
                 type: "array",
                 items: {
@@ -431,7 +432,7 @@ const workoutsOf = (doc, p) => (doc.workouts ?? []).filter((w) => w.person === p
 const setsOut = (sets) => sets.map((s) => (s.kg ? { reps: s.reps, kg: s.kg } : { reps: s.reps }));
 const workoutOut = (w) => ({
   id: w.id, date: w.date, name: w.name || undefined, minutes: w.minutes ?? undefined, kcal: w.minutes ? w.kcal : undefined,
-  note: w.note || undefined, exercises: w.items.map((x) => ({ name: x.name, ...(x.note ? { settings: x.note } : {}), sets: setsOut(x.sets) })),
+  note: w.note || undefined, exercises: w.items.map((x) => ({ name: x.name, ...(x.note ? { settings: x.note } : {}), ...(x.comment ? { notes: x.comment } : {}), sets: setsOut(x.sets) })),
 });
 const bestSet = (sets) => sets.reduce((b, s) => !b || (s.kg || 0) > (b.kg || 0) || ((s.kg || 0) === (b.kg || 0) && s.reps > b.reps) ? s : b, null);
 function exerciseIndex(doc, p) {
@@ -439,7 +440,7 @@ function exerciseIndex(doc, p) {
   for (const w of workoutsOf(doc, p)) for (const x of w.items) {
     const k = x.name.trim().toLowerCase();
     if (!map.has(k)) map.set(k, { name: x.name, entries: [] });
-    map.get(k).entries.push({ date: w.date, workout: w.name || undefined, settings: x.note || undefined, sets: x.sets });
+    map.get(k).entries.push({ date: w.date, workout: w.name || undefined, settings: x.note || undefined, notes: x.comment || undefined, workout_note: w.note || undefined, sets: x.sets });
   }
   return map;
 }
@@ -457,7 +458,7 @@ function workouts(doc, p, { exercise, limit } = {}) {
     recent: workoutsOf(doc, p).slice(0, n).map(workoutOut),
     exercises: [...index.values()].map((x) => {
       const best = bestSet(x.entries.flatMap((e) => e.sets));
-      return { name: x.name, settings: x.entries.find((e) => e.settings)?.settings, times_done: x.entries.length, last: { date: x.entries[0].date, sets: setsOut(x.entries[0].sets) }, best_set: best && setsOut([best])[0] };
+      return { name: x.name, settings: x.entries.find((e) => e.settings)?.settings, times_done: x.entries.length, last: { date: x.entries[0].date, sets: setsOut(x.entries[0].sets), notes: x.entries[0].notes, workout_note: x.entries[0].workout_note }, best_set: best && setsOut([best])[0] };
     }),
     app: "https://japan-trip-budget.netlify.app/fitness/#workouts",
   };
@@ -639,7 +640,7 @@ async function callTool(name, args = {}) {
         }
       }
       const items = (Array.isArray(args.exercises) ? args.exercises : []).map((x) => ({
-        name: x?.name, note: x?.note ?? x?.settings ?? "", sets: (Array.isArray(x?.sets) ? x.sets : []).map((s) => ({ reps: s?.reps, kg: s?.kg ?? "" })),
+        name: x?.name, note: x?.note ?? x?.settings ?? "", comment: x?.comment ?? x?.notes ?? "", sets: (Array.isArray(x?.sets) ? x.sets : []).map((s) => ({ reps: s?.reps, kg: s?.kg ?? "" })),
       }));
       const doc = await change({ op: "saveWorkout", id: old?.id, person: p, date: d, name: args.name ?? old?.name ?? "", minutes, kcal, note: args.note ?? old?.note ?? "", items });
       const saved = old ? doc.workouts.find((w) => w.id === old.id) : doc.workouts.at(-1);
