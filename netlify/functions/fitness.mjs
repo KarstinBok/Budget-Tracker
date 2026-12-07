@@ -49,7 +49,7 @@ export function defaultDoc() {
     // { id, person, date, name, minutes, kcal, note, by, t }
     exercises: [],
     // Gym workouts: { id, person, date, name, minutes, kcal, note,
-    //   items: [{ name, note? (machine settings, e.g. seat 4), comment? (how it went), sets: [{ reps, kg }] }], by, t, editedBy?, editedAt? }
+    //   items: [{ name, note? (machine settings, e.g. seat 4), feel? (easy | medium | hard), comment? (notes, e.g. watch posture), sets: [{ reps, kg }] }], by, t, editedBy?, editedAt? }
     workouts: [],
     // Toilet log: { id, person, date, time ("HH:MM"), type (Bristol stool scale 1-7), note, by, t }
     toilet: [],
@@ -162,8 +162,9 @@ function readWorkoutItems(list) {
       }));
     if (!name && sets.length) fail("Name each exercise");
     const note = str(x?.note, 200); // machine settings
-    const comment = str(x?.comment, 300); // how it went, e.g. "easy, go up next time"
-    return { name, ...(note ? { note } : {}), ...(comment ? { comment } : {}), sets };
+    const comment = str(x?.comment, 300); // notes, e.g. "watch posture next time"
+    const feel = ["easy", "medium", "hard"].includes(x?.feel) ? x.feel : ""; // easy: go up next time, hard: go down
+    return { name, ...(note ? { note } : {}), ...(feel ? { feel } : {}), ...(comment ? { comment } : {}), sets };
   }).filter((x) => x.name);
   if (!items.length) fail("Add at least one exercise");
   return items;

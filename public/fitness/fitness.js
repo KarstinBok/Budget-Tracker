@@ -906,7 +906,7 @@ const draftKey = () => `fitness.woDraft.${who}`;
 function readDraft() {
   try { return JSON.parse(store.get(draftKey()) || "null"); } catch { return null; }
 }
-const woHasContent = (w) => !!w && (w.startedAt || w.name || w.note || w.items.some((x) => x.name || x.note || x.comment || x.sets.some((s) => s.reps !== "" || s.kg !== "")));
+const woHasContent = (w) => !!w && (w.startedAt || w.name || w.note || w.items.some((x) => x.name || x.note || x.comment || x.feel || x.sets.some((s) => s.reps !== "" || s.kg !== "")));
 function saveDraft() {
   if (wo && !wo.id) store.set(draftKey(), woHasContent(wo) ? JSON.stringify(wo) : "");
 }
@@ -932,7 +932,7 @@ function exerciseHistory(p = who) {
   for (const w of workoutsOf(p)) for (const x of w.items) {
     const k = exKey(x.name);
     if (!map.has(k)) map.set(k, { key: k, name: x.name, entries: [] });
-    map.get(k).entries.push({ workout: w, sets: x.sets, note: x.note || "", comment: x.comment || "" });
+    map.get(k).entries.push({ workout: w, sets: x.sets, note: x.note || "", comment: x.comment || "", feel: x.feel || "" });
   }
   return map;
 }
@@ -942,6 +942,13 @@ const bestSet = (sets) => sets.reduce((b, s) => !b || (s.kg || 0) > (b.kg || 0) 
 const lastSettings = (name) => exerciseHistory().get(exKey(name))?.entries.find((e) => e.note && e.workout.id !== wo?.id)?.note ?? "";
 const settingsLine = (note) => note ? `<span class="wo-settings">⚙️ ${esc(note)}</span>` : "";
 const commentLine = (c) => c ? `<span class="wo-settings wo-comment">📝 ${esc(c)}</span>` : "";
+// How an exercise felt, and what that means for next time.
+const FEELS = {
+  easy: { emoji: "😌", name: "Easy", next: "go up" },
+  medium: { emoji: "🙂", name: "Medium", next: "stay the same" },
+  hard: { emoji: "😣", name: "Hard", next: "go down" },
+};
+const feelLine = (f, withNext = false) => FEELS[f] ? `<span class="wo-settings wo-feel wo-feel-${f}">${FEELS[f].emoji} ${FEELS[f].name}${withNext ? ` → ${FEELS[f].next}` : ""}</span>` : "";
 const lastTime = (name) => exerciseHistory().get(exKey(name))?.entries.find((e) => e.workout.id !== wo?.id) ?? null;
 
 function renderWorkouts() {
@@ -960,7 +967,7 @@ function renderWorkouts() {
         <button type="button" class="icon-btn" data-wo-edit="${esc(w.id)}" title="Edit" aria-label="Edit workout">✏️</button>
         <button type="button" class="icon-btn" data-wo-del="${esc(w.id)}" title="Delete" aria-label="Delete workout">🗑</button>
       </div>
-      <ul>${w.items.map((x) => `<li><span>${esc(x.name)}${settingsLine(x.note)}${commentLine(x.comment)}</span><span>${esc(setsText(x.sets))}</span></li>`).join("")}</ul>
+      <ul>${w.items.map((x) => `<li><span>${esc(x.name)}${settingsLine(x.note)}${feelLine(x.feel)}${commentLine(x.comment)}</span><span>${esc(setsText(x.sets))}</span></li>`).join("")}</ul>
       ${w.note ? `<p class="muted small">${esc(w.note)}</p>` : ""}
     </li>`).join("") || `<li class="muted">No workouts yet. Tap ＋ Log a workout at the gym and fill in each set as you go, or afterwards.</li>`;
   $("#woMore").hidden = list.length <= woShown;
@@ -971,7 +978,7 @@ function renderWorkouts() {
     const best = bestSet(x.entries.flatMap((e) => e.sets));
     return `<li data-wo-hist="${esc(x.key)}" role="button" tabindex="0">
       <div class="item-main"><span class="item-note"><b>${esc(x.name)}</b></span>
-        <span class="item-meta">Last ${fmtDay(last.workout.date)}: ${esc(setsText(last.sets))}</span>${settingsLine(x.entries.find((e) => e.note)?.note)}${commentLine(last.comment)}</div>
+        <span class="item-meta">Last ${fmtDay(last.workout.date)}: ${esc(setsText(last.sets))}</span>${settingsLine(x.entries.find((e) => e.note)?.note)}${feelLine(last.feel, true)}${commentLine(last.comment)}</div>
       <div class="item-amt">${best ? `<span class="wo-best">🏆 ${esc(setTxt(best))}</span>` : ""}</div>
     </li>`;
   }).join("") || `<li class="muted">The exercises you log show here with your best set.</li>`;
@@ -984,14 +991,14 @@ function openHistory(key) {
   $("#woHistTitle").textContent = x.name;
   $("#woHistSub").textContent = `${who} · done ${x.entries.length} time${x.entries.length === 1 ? "" : "s"}${best ? ` · best ${setTxt(best)}` : ""}`;
   $("#woHistList").innerHTML = x.entries.map((e) => `<li class="wo-card">
-      <div class="wo-card-head"><div><b>${fmtDay(e.workout.date)}</b><span class="item-meta">${esc(e.workout.name || "Workout")}</span>${settingsLine(e.note)}${commentLine(e.comment)}${e.workout.note ? `<span class="wo-settings">🗒 ${esc(e.workout.note)}</span>` : ""}</div></div>
+      <div class="wo-card-head"><div><b>${fmtDay(e.workout.date)}</b><span class="item-meta">${esc(e.workout.name || "Workout")}</span>${settingsLine(e.note)}${feelLine(e.feel)}${commentLine(e.comment)}${e.workout.note ? `<span class="wo-settings">🗒 ${esc(e.workout.note)}</span>` : ""}</div></div>
       <ul>${e.sets.map((s, i) => `<li><span>Set ${i + 1}</span><span>${esc(setTxt(s))}</span></li>`).join("")}</ul>
     </li>`).join("");
   $("#woHistDlg").showModal();
 }
 
 // keepComment: when editing. A repeat starts with no notes (last time's show in the hint).
-const copyItems = (items, keepComment = false) => items.map((x) => ({ name: x.name, note: x.note ?? "", comment: keepComment ? x.comment ?? "" : "", sets: x.sets.map((s) => ({ reps: s.reps ?? "", kg: s.kg ?? "" })) }));
+const copyItems = (items, keepComment = false) => items.map((x) => ({ name: x.name, note: x.note ?? "", comment: keepComment ? x.comment ?? "" : "", feel: keepComment ? x.feel ?? "" : "", sets: x.sets.map((s) => ({ reps: s.reps ?? "", kg: s.kg ?? "" })) }));
 
 // New (carrying on this phone's draft), `repeat` (a past workout's exercises and numbers, for today) or `edit`.
 function openWorkout({ repeat = null, edit = null } = {}) {
@@ -1029,7 +1036,8 @@ function lastHint(i) {
   if (!last) return "";
   const empty = x.sets.every((s) => s.reps === "" && s.kg === "");
   const entry = exerciseHistory().get(exKey(x.name))?.entries.find((e) => e.workout.id === last.workout.id);
-  const notes = [entry?.comment && `📝 ${esc(entry.comment)}`, last.workout.note && `🗒 ${esc(last.workout.note)}`].filter(Boolean);
+  const f = FEELS[entry?.feel];
+  const notes = [f && `<b>${f.emoji} Felt ${f.name.toLowerCase()} → ${f.next}</b>`, entry?.comment && `📝 ${esc(entry.comment)}`, last.workout.note && `🗒 ${esc(last.workout.note)}`].filter(Boolean);
   return `Last time (${fmtDay(last.workout.date)}): ${esc(setsText(last.sets))}${empty ? ` <button type="button" class="link-btn" data-wo-same="${i}">Same again</button>` : ""}`
     + notes.map((n) => `<span class="wo-last-note">${n}</span>`).join("");
 }
@@ -1068,8 +1076,12 @@ function renderWoItems(focus) {
           <button type="button" class="icon-btn" data-wo-rm-set="${j}" title="Remove set" aria-label="Remove set ${j + 1}">✕</button>
         </div>`;
       }).join("")}</div>
-      <label class="wo-note"><span aria-hidden="true">📝</span><input data-k="comment" value="${esc(x.comment ?? "")}" maxlength="300" placeholder="How did it go? e.g. Easy, go up next time" aria-label="Notes on exercise ${i + 1}" /></label>
       <div class="wo-ex-actions"><button type="button" class="btn ghost" data-wo-add-set="${i}">＋ Set</button>${one && allDone && i < wo.items.length - 1 ? `<button type="button" class="btn" data-wo-go="1">Next: ${esc(wo.items[i + 1].name || "exercise")} ›</button>` : ""}</div>
+      <div class="wo-feels" role="group" aria-label="How did ${esc(x.name || "it")} feel?">
+        <span class="muted small">How did it feel?</span>
+        ${Object.entries(FEELS).map(([k, f]) => `<button type="button" class="wo-feel-btn${x.feel === k ? " on" : ""}" data-wo-feel="${k}" aria-pressed="${x.feel === k}">${f.emoji} ${f.name}</button>`).join("")}
+      </div>
+      <label class="wo-note"><span aria-hidden="true">📝</span><input data-k="comment" value="${esc(x.comment ?? "")}" maxlength="300" placeholder="Notes, e.g. watch posture next time" aria-label="Notes on exercise ${i + 1}" /></label>
     </div>`;
   }).join("");
   if (focus) $(`#woItems ${focus}`)?.focus();
@@ -1131,7 +1143,10 @@ $("#woItems").addEventListener("click", (e) => {
   const x = wo.items[i];
   const b = e.target.closest("button");
   if (!b) return;
-  if (b.dataset.woDone !== undefined) {
+  if (b.dataset.woFeel !== undefined) {
+    x.feel = x.feel === b.dataset.woFeel ? "" : b.dataset.woFeel; // tap again to clear
+    renderWoItems();
+  } else if (b.dataset.woDone !== undefined) {
     const j = Number(b.dataset.woDone);
     const set = x.sets[j];
     if (set.done) set.done = false;
@@ -1190,7 +1205,7 @@ $("#woForm").addEventListener("input", (e) => {
 });
 $("#woForm").addEventListener("submit", async (e) => {
   e.preventDefault();
-  const items = wo.items.map((x) => ({ name: x.name.trim(), note: (x.note ?? "").trim(), comment: (x.comment ?? "").trim(), sets: x.sets.filter((s) => s.reps !== "" || s.kg !== "") }))
+  const items = wo.items.map((x) => ({ name: x.name.trim(), note: (x.note ?? "").trim(), feel: x.feel ?? "", comment: (x.comment ?? "").trim(), sets: x.sets.filter((s) => s.reps !== "" || s.kg !== "") }))
     .filter((x) => x.name || x.sets.length);
   if (!items.length) return toast("Add an exercise");
   if (items.some((x) => !x.name)) return toast("Name each exercise");
@@ -1202,7 +1217,7 @@ $("#woForm").addEventListener("submit", async (e) => {
   const kcal = !minutes ? "" : String(wo.kcal).trim() ? num(wo.kcal) : woEstimate() ?? 0;
   const body = {
     op: "saveWorkout", id: wo.id, person: who, date: wo.date || localToday(), name: wo.name.trim(), minutes, kcal, note: wo.note.trim(),
-    items: items.map((x) => ({ name: x.name, note: x.note, comment: x.comment, sets: x.sets.map((s) => ({ reps: num(s.reps), kg: s.kg === "" ? "" : num(s.kg) })) })),
+    items: items.map((x) => ({ name: x.name, note: x.note, feel: x.feel, comment: x.comment, sets: x.sets.map((s) => ({ reps: num(s.reps), kg: s.kg === "" ? "" : num(s.kg) })) })),
   };
   if (await sync.runOp(body, wo.id ? "Workout updated" : "💪 Workout saved")) {
     if (!wo.id) { store.set(draftKey(), ""); restAlert(null); }

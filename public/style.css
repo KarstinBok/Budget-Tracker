@@ -1583,3 +1583,10 @@ dialog label.wo-note { color: var(--text); }
 .wo-rest-push .link-btn { padding: 0; }
 .wo-last-note { display: block; margin-top: 3px; color: var(--text); overflow-wrap: anywhere; }
 .wo-comment { color: var(--text); opacity: 0.85; }
+.wo-feels { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.wo-feels > span { flex-basis: 100%; }
+.wo-feel-btn { flex: 1; min-width: 0; padding: 8px 6px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; font-size: 0.88rem; cursor: pointer; white-space: nowrap; }
+.wo-feel-btn.on[data-wo-feel="easy"] { background: var(--good); border-color: var(--good); color: #fff; font-weight: 600; }
+.wo-feel-btn.on[data-wo-feel="medium"] { background: #c98a12; border-color: #c98a12; color: #fff; font-weight: 600; }
+.wo-feel-btn.on[data-wo-feel="hard"] { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+.wo-feel { color: var(--text); }
