@@ -177,11 +177,9 @@ function renderDiary() {
     : `<span class="muted">No weigh-ins yet.</span>`;
 }
 
-const WATER_DEFAULTS = [{ name: "Glass", icon: "🥛", ml: 250 }, { name: "Bottle", icon: "🧴", ml: 500 }];
 function renderWater() {
   const cups = doc.profiles[who]?.waterCups ?? [];
   $("#waterAdds").innerHTML = [
-    ...WATER_DEFAULTS.map((c) => `<button type="button" class="btn ghost" data-add-water="${c.ml}">${c.icon} ${c.name}<small>${fmt(c.ml)} ml</small></button>`),
     ...cups.map((c) => `<div class="water-cup">
       <button type="button" class="btn ghost" data-add-water="${c.ml}">🥤 ${esc(c.name)}<small>${fmt(c.ml)} ml</small></button>
       <button type="button" class="water-cup-del" data-del-cup="${esc(c.id)}" title="Remove this button" aria-label="Remove the ${esc(c.name)} button">✕</button>
