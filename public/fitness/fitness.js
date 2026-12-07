@@ -9,7 +9,7 @@
 
 import {
   $, esc, store, localToday, fmtDay, timeAgo, toast, myName, setupIdentity, createSync,
-  launchAction, returnHomeAfter, checkIdentity
+  launchAction, returnHomeAfter, checkIdentity, inAndroidApp, sendBeaconJson
 } from "/common.js";
 import { dayTargets, exerciseAddsBack, fitnessTargets, latestWeightOf, weekBalance, weekNote, weighInsOf } from "/calc.js";
 
@@ -1205,7 +1205,7 @@ $("#woForm").addEventListener("submit", async (e) => {
     items: items.map((x) => ({ name: x.name, note: x.note, comment: x.comment, sets: x.sets.map((s) => ({ reps: num(s.reps), kg: s.kg === "" ? "" : num(s.kg) })) })),
   };
   if (await sync.runOp(body, wo.id ? "Workout updated" : "💪 Workout saved")) {
-    if (!wo.id) store.set(draftKey(), "");
+    if (!wo.id) { store.set(draftKey(), ""); restAlert(null); }
     wo = null;
     $("#woDlg").close();
     render();
@@ -1215,6 +1215,7 @@ $("#woCancel").addEventListener("click", () => $("#woDlg").close());
 $("#woDiscard").addEventListener("click", () => {
   if (woHasContent(wo) && !confirm("Discard this workout?")) return;
   store.set(draftKey(), "");
+  restAlert(null);
   wo = null;
   $("#woDlg").close();
 });
@@ -1264,10 +1265,60 @@ function startRest(secs = restSecs()) {
   wo.restStart = Date.now();
   wo.restEnd = wo.restStart + secs * 1000;
   saveDraft();
+  restAlert(wo.restEnd);
   liveTick();
+  // In the browser, the heads-up when away needs notifications on: say so if they're off.
+  if (!inAndroidApp()) pushEndpoint().then((e) => { $("#woRestPush").hidden = !!e; });
 }
 
+// ---- the heads-up 10 seconds before a rest ends. On screen, the page warns itself (liveTick).
+// Once the app is in the background its timers stop, so the warning comes from outside:
+// in the Android app, an Android alarm (MainActivity.Bridge.scheduleRest); in the browser or
+// installed web app, a push from the server (/api/rest-timer), set when the page is hidden
+// and cancelled when it's back, which needs 🔔 notifications turned on on this phone.
+const REST_WARN_MS = 10000;
+function restAlertText() {
+  const w = wo && !wo.id ? wo : readDraft();
+  for (const x of w?.items ?? []) {
+    const j = x.sets.findIndex((s) => !s.done);
+    if (x.name && j >= 0) {
+      const s = x.sets[j];
+      const what = s.kg !== "" && s.reps !== "" ? ` · ${s.kg} kg × ${s.reps}` : "";
+      return `Next: ${x.name}, set ${j + 1}${what}`;
+    }
+  }
+  return "Rest is nearly over. Get ready for your next set!";
+}
+async function pushEndpoint() {
+  try {
+    const reg = await navigator.serviceWorker?.getRegistration();
+    return (await reg?.pushManager?.getSubscription())?.endpoint ?? null;
+  } catch { return null; }
+}
+// Android app: set (or cancel, with null) the alarm whenever the rest changes.
+function restAlert(restEnd) {
+  if (!inAndroidApp() || !window.AndroidBridge.scheduleRest) return;
+  if (restEnd && restEnd - REST_WARN_MS > Date.now()) window.AndroidBridge.scheduleRest(String(restEnd - REST_WARN_MS), "⏱ 10 seconds left", restAlertText());
+  else window.AndroidBridge.cancelRest();
+}
+// Browser / installed web app: ask the server for a push while the page is away.
+let restPushSet = false;
+async function restPush(on) {
+  if (inAndroidApp()) return;
+  const d = wo && !wo.id ? wo : readDraft();
+  const at = d?.restEnd ? d.restEnd - REST_WARN_MS : 0;
+  if (on && !(at > Date.now())) return;
+  if (!on && !restPushSet) return;
+  const endpoint = await pushEndpoint();
+  if (!endpoint) return;
+  restPushSet = on;
+  sendBeaconJson("/api/rest-timer", on ? { op: "schedule", endpoint, at, title: "⏱ 10 seconds left", text: restAlertText() } : { op: "cancel", endpoint });
+}
+document.addEventListener("visibilitychange", () => restPush(document.hidden));
+window.addEventListener("pagehide", () => restPush(true));
+
 let restAlertedFor = 0;
+let restWarnedFor = 0;
 function liveTick() {
   const open = $("#woDlg").open && wo && !wo.id;
   const w = open ? wo : readDraft();
@@ -1276,6 +1327,10 @@ function liveTick() {
     restAlertedFor = w.restEnd;
     restOver();
     changeLive((d) => { d.restStart = d.restEnd = null; });
+  } else if (w?.restEnd && w.restEnd - now <= REST_WARN_MS && restWarnedFor !== w.restEnd && !document.hidden) {
+    restWarnedFor = w.restEnd;
+    navigator.vibrate?.(250);
+    toast("⏱ 10 seconds left");
   }
   if (open) {
     $("#woStartTimer").hidden = !!wo.startedAt;
@@ -1341,12 +1396,14 @@ $("#woRest").addEventListener("click", (e) => {
   const b = e.target.closest("[data-wo-rest]");
   if (!b || !wo) return;
   if (b.dataset.woRest === "skip") wo.restStart = wo.restEnd = null;
+  else if (b.dataset.woRest === "push") { $("#woRestPush").hidden = true; return document.querySelector(".bell")?.click(); }
   else {
     const by = Number(b.dataset.woRest);
     wo.restEnd = Math.max(Date.now() + 5000, wo.restEnd + by * 1000);
     store.set("fitness.restSecs", String(restSecs() + by)); // remembered for the next rest
   }
   saveDraft();
+  restAlert(wo.restEnd);
   liveTick();
 });
 $("#woForm").addEventListener("click", (e) => {

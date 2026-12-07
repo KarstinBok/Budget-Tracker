@@ -129,6 +129,32 @@ async function vapidKeys(store) {
   return (await store.get("vapid", { type: "json" })) ?? keys; // whichever was saved first
 }
 
+// A secret only the server knows, for one function to start another (the rest timer).
+export async function internalToken(purpose) {
+  const { createHash } = await import("node:crypto");
+  return createHash("sha256").update(`${purpose}:${(await vapidKeys(notifyStore())).privateKey}`).digest("hex");
+}
+
+// Sends one push to a device that turned notifications on (found by its endpoint).
+// Resolves to false when that device isn't subscribed (any more).
+export async function pushTo(endpoint, payload) {
+  const store = notifyStore();
+  const { subs } = (await store.get("subs", { type: "json" })) ?? { subs: [] };
+  const s = subs.find((x) => x.endpoint === endpoint);
+  if (!s) return false;
+  const keys = await vapidKeys(store);
+  try {
+    await sendNotification({ endpoint: s.endpoint, keys: s.keys }, JSON.stringify(payload), {
+      vapidDetails: { subject: SITE, publicKey: keys.publicKey, privateKey: keys.privateKey }, TTL: 60, urgency: "high", timeout: 8000,
+    });
+    return true;
+  } catch (err) {
+    if (err?.statusCode === 404 || err?.statusCode === 410) await removeSubscription(endpoint);
+    else console.error("Push failed:", err?.statusCode ?? err?.message);
+    return false;
+  }
+}
+
 export async function publicKey() {
   return (await vapidKeys(notifyStore())).publicKey;
 }

@@ -28,6 +28,7 @@ self.addEventListener("push", (event) => {
     body: data.body || "Something new was added.",
     tag: data.tag,
     renotify: !!(data.tag && data.renotify), // buzz again when a notification replaces one
+    ...(data.tag === "rest-timer" ? { vibrate: [400, 150, 400], requireInteraction: false } : {}),
     data: { url: data.url || "/" },
     icon: "/icons/icon-192.png?v=4",
     badge: "/icons/icon-192.png",
