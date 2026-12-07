@@ -906,7 +906,7 @@ const draftKey = () => `fitness.woDraft.${who}`;
 function readDraft() {
   try { return JSON.parse(store.get(draftKey()) || "null"); } catch { return null; }
 }
-const woHasContent = (w) => !!w && (w.name || w.note || w.items.some((x) => x.name || x.sets.some((s) => s.reps !== "" || s.kg !== "")));
+const woHasContent = (w) => !!w && (w.startedAt || w.name || w.note || w.items.some((x) => x.name || x.sets.some((s) => s.reps !== "" || s.kg !== "")));
 function saveDraft() {
   if (wo && !wo.id) store.set(draftKey(), woHasContent(wo) ? JSON.stringify(wo) : "");
 }
@@ -947,7 +947,7 @@ function renderWorkouts() {
   const draft = readDraft();
   $("#startWorkout").textContent = draft ? "▶ Carry on workout" : "＋ Log a workout";
   $("#woDraftNote").hidden = !draft;
-  $("#woDraftNote").textContent = draft ? `📝 A workout in progress (${draft.items.filter((x) => x.name).length} exercises) is kept on this phone until you save it.` : "";
+  $("#woDraftNote").textContent = draft ? draftNote(draft) : "";
 
   $("#woList").innerHTML = list.slice(0, woShown).map((w) => `<li class="wo-card">
       <div class="wo-card-head">
@@ -1008,9 +1008,14 @@ function openWorkout({ repeat = null, edit = null } = {}) {
   $("#woCancel").textContent = wo.id ? "Cancel" : "Close";
   $("#woDraftHint").textContent = wo.id ? "" : "Kept on this phone as you go, so you can close this between sets.";
   $("#woNames").innerHTML = [...exerciseHistory().values()].map((x) => `<option value="${esc(x.name)}"></option>`).join("");
+  wo.cur = Math.min(wo.cur ?? 0, wo.items.length - 1);
+  $("#woLive").hidden = !!wo.id; // the timers are for a workout in progress
+  for (const r of f.woView) r.checked = r.value === woView();
   renderWoItems();
   updateWoHint();
   $("#woDlg").showModal();
+  liveTick();
+  if (wo.startedAt) keepAwake(true);
 }
 
 function lastHint(i) {
@@ -1021,10 +1026,22 @@ function lastHint(i) {
   return `Last time (${fmtDay(last.workout.date)}): ${esc(setsText(last.sets))}${empty ? ` <button type="button" class="link-btn" data-wo-same="${i}">Same again</button>` : ""}`;
 }
 
+function renderWoNav() {
+  const cur = wo.cur ?? 0;
+  $("#woNav").innerHTML = `<button type="button" class="icon-btn" data-wo-go="-1" aria-label="Previous exercise" ${cur ? "" : "disabled"}>‹</button>
+    <span>${esc(wo.items[cur].name || "New exercise")}<small>Exercise ${cur + 1} of ${wo.items.length}</small></span>
+    <button type="button" class="icon-btn" data-wo-go="1" aria-label="Next exercise" ${cur < wo.items.length - 1 ? "" : "disabled"}>›</button>`;
+}
+
 function renderWoItems(focus) {
+  const one = woView() === "one" && !wo.id;
+  const cur = wo.cur ?? 0;
+  $("#woNav").hidden = !one;
+  if (one) renderWoNav();
   $("#woItems").innerHTML = wo.items.map((x, i) => {
     const last = x.name.trim() ? lastTime(x.name) : null;
-    return `<div class="wo-ex" data-i="${i}">
+    const allDone = x.sets.length && x.sets.every((s) => s.done);
+    return `<div class="wo-ex${one && i !== cur ? " wo-off" : ""}${allDone ? " all-done" : ""}" data-i="${i}">
       <div class="wo-ex-head">
         <input data-k="name" value="${esc(x.name)}" list="woNames" maxlength="60" placeholder="Exercise, e.g. Squat" aria-label="Exercise ${i + 1}" />
         <button type="button" class="icon-btn" data-wo-rm-ex="${i}" title="Remove exercise" aria-label="Remove exercise">✕</button>
@@ -1032,30 +1049,34 @@ function renderWoItems(focus) {
       <p class="wo-last" data-last="${i}">${lastHint(i)}</p>
       <div class="wo-sets">${x.sets.map((s, j) => {
         const ls = last?.sets[j] ?? last?.sets.at(-1);
-        return `<div class="wo-set">
+        return `<div class="wo-set${s.done ? " done" : ""}">
           <b>${j + 1}</b>
           <input data-s="${j}" data-k="kg" value="${esc(s.kg)}" inputmode="decimal" placeholder="${ls?.kg ?? "kg"}" aria-label="Set ${j + 1} weight in kg" />
           <span class="muted">kg ×</span>
           <input data-s="${j}" data-k="reps" value="${esc(s.reps)}" inputmode="numeric" placeholder="${ls?.reps ?? "reps"}" aria-label="Set ${j + 1} reps" />
           <span class="muted">reps</span>
+          ${wo.id ? "<span></span>" : `<button type="button" class="wo-done${s.done ? " on" : ""}" data-wo-done="${j}" title="${s.done ? "Done (tap to undo)" : "Mark done and start the rest timer"}" aria-pressed="${!!s.done}" aria-label="Set ${j + 1} done">✓</button>`}
           <button type="button" class="icon-btn" data-wo-rm-set="${j}" title="Remove set" aria-label="Remove set ${j + 1}">✕</button>
         </div>`;
       }).join("")}</div>
-      <div class="wo-ex-actions"><button type="button" class="btn ghost" data-wo-add-set="${i}">＋ Set</button></div>
+      <div class="wo-ex-actions"><button type="button" class="btn ghost" data-wo-add-set="${i}">＋ Set</button>${one && allDone && i < wo.items.length - 1 ? `<button type="button" class="btn" data-wo-go="1">Next: ${esc(wo.items[i + 1].name || "exercise")} ›</button>` : ""}</div>
     </div>`;
   }).join("");
   if (focus) $(`#woItems ${focus}`)?.focus();
 }
 
+// The minutes typed in, or else the timer's.
+const woMinutes = () => num(wo.minutes) > 0 ? num(wo.minutes) : wo.startedAt ? Math.max(1, Math.round((Date.now() - wo.startedAt) / 60000)) : NaN;
 function woEstimate() {
   const kg = latestWeight()?.kg;
-  const min = num(wo.minutes);
+  const min = woMinutes();
   return kg && min > 0 ? r0((GYM_MET * kg * min) / 60) : null;
 }
 function updateWoHint() {
   const est = woEstimate();
-  $("#woHint").textContent = !(num(wo.minutes) > 0) ? "Add the minutes to count this workout's calories in the diary."
-    : String(wo.kcal).trim() ? ""
+  $("#woHint").textContent = !(woMinutes() > 0) ? "Add the minutes (or start the timer) to count this workout's calories in the diary."
+    : String(wo.kcal).trim() ? (num(wo.minutes) > 0 ? "" : `⏱ The timer's ${woMinutes()} min are used when you save.`)
+      : !(num(wo.minutes) > 0) && est ? `⏱ The timer's ${woMinutes()} min are used when you save: about ${fmt(est)} kcal for ${who}.`
       : est ? `About ${fmt(est)} kcal for ${who} at ${latestWeight().kg} kg. Enter your watch's number to use that instead.`
         : "Log your weight to have calories burned worked out for you.";
 }
@@ -1067,6 +1088,7 @@ $("#woItems").addEventListener("input", (e) => {
   const { k, s } = e.target.dataset;
   if (s === undefined) {
     x.name = e.target.value;
+    if (!$("#woNav").hidden) renderWoNav();
     const p = box.querySelector("[data-last]");
     p.innerHTML = lastHint(Number(box.dataset.i));
   } else {
@@ -1094,8 +1116,29 @@ $("#woItems").addEventListener("click", (e) => {
   const x = wo.items[i];
   const b = e.target.closest("button");
   if (!b) return;
-  if (b.dataset.woAddSet !== undefined) {
-    x.sets.push({ ...(x.sets.at(-1) ?? blankSet()) }); // same as the set before, to change if needed
+  if (b.dataset.woDone !== undefined) {
+    const j = Number(b.dataset.woDone);
+    const set = x.sets[j];
+    if (set.done) set.done = false;
+    else {
+      // Empty boxes take last time's numbers (shown in grey).
+      for (const k of ["kg", "reps"]) {
+        const ph = box.querySelector(`input[data-s="${j}"][data-k="${k}"]`)?.placeholder;
+        if (set[k] === "" && num(ph) >= 0) set[k] = String(num(ph));
+      }
+      if (!(num(set.reps) > 0)) return toast("Enter the reps first");
+      if (!x.name.trim()) return toast("Name the exercise first");
+      set.done = true;
+      unlockSound();
+      if (!wo.startedAt) startTimer();
+      const finished = x.sets.every((t) => t.done);
+      const next = wo.items[i + 1];
+      startRest();
+      if (finished) toast(`✓ ${x.name} done${next ? ` · next: ${next.name || "another exercise"}` : ""}`);
+    }
+    renderWoItems();
+  } else if (b.dataset.woAddSet !== undefined) {
+    x.sets.push({ ...(x.sets.at(-1) ?? blankSet()), done: false }); // same as the set before, to change if needed
     renderWoItems(`.wo-ex[data-i="${i}"] .wo-set:last-child input[data-k="kg"]`);
   } else if (b.dataset.woRmSet !== undefined) {
     x.sets.splice(Number(b.dataset.woRmSet), 1);
@@ -1105,6 +1148,7 @@ $("#woItems").addEventListener("click", (e) => {
     if (woHasContent({ items: [x] }) && !confirm(`Remove ${x.name || "this exercise"}?`)) return;
     wo.items.splice(i, 1);
     if (!wo.items.length) wo.items.push({ name: "", sets: [blankSet()] });
+    wo.cur = Math.min(wo.cur ?? 0, wo.items.length - 1);
     renderWoItems();
   } else if (b.dataset.woSame !== undefined) {
     const last = lastTime(x.name);
@@ -1115,10 +1159,15 @@ $("#woItems").addEventListener("click", (e) => {
 });
 $("#woAddEx").addEventListener("click", () => {
   wo.items.push({ name: "", sets: [blankSet()] });
+  wo.cur = wo.items.length - 1;
   renderWoItems(`.wo-ex:last-child input[data-k="name"]`);
   saveDraft();
 });
 $("#woForm").addEventListener("input", (e) => {
+  if (e.target.name === "woView") {
+    store.set("fitness.woView", e.target.value);
+    return renderWoItems();
+  }
   if (!["date", "name", "minutes", "kcal", "note"].includes(e.target.name)) return;
   wo[e.target.name] = e.target.value;
   if (["minutes", "kcal"].includes(e.target.name)) updateWoHint();
@@ -1134,7 +1183,7 @@ $("#woForm").addEventListener("submit", async (e) => {
     if (!(num(s.reps) > 0)) return toast(`Enter the reps for each set of ${x.name}`);
     if (s.kg !== "" && !(num(s.kg) >= 0)) return toast(`Check the weight for ${x.name}`);
   }
-  const minutes = num(wo.minutes) > 0 ? num(wo.minutes) : "";
+  const minutes = woMinutes() > 0 ? woMinutes() : "";
   const kcal = !minutes ? "" : String(wo.kcal).trim() ? num(wo.kcal) : woEstimate() ?? 0;
   const body = {
     op: "saveWorkout", id: wo.id, person: who, date: wo.date || localToday(), name: wo.name.trim(), minutes, kcal, note: wo.note.trim(),
@@ -1154,7 +1203,145 @@ $("#woDiscard").addEventListener("click", () => {
   wo = null;
   $("#woDlg").close();
 });
-$("#woDlg").addEventListener("close", () => render());
+$("#woDlg").addEventListener("close", () => {
+  wo = null; // a workout in progress stays in this phone's draft
+  keepAwake(false);
+  render();
+});
+
+// ---- live workout: the workout timer, ✓ per set, the rest timer and one exercise at a time.
+// All of it lives in the draft (startedAt, restStart/restEnd, each set's done), so it keeps
+// going when the dialog is closed or the page reloads.
+
+const woView = () => store.get("fitness.woView") || "all";
+const restSecs = () => Math.min(600, Math.max(15, Number(store.get("fitness.restSecs")) || 90));
+const clock = (ms) => {
+  const t = Math.max(0, Math.round(ms / 1000));
+  const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), sec = String(t % 60).padStart(2, "0");
+  return h ? `${h}:${String(m).padStart(2, "0")}:${sec}` : `${m}:${sec}`;
+};
+function draftNote(d) {
+  const n = d.items.filter((x) => x.name).length;
+  const now = Date.now();
+  const time = d.startedAt ? `⏱ ${clock(now - d.startedAt)} · ` : "📝 ";
+  const rest = d.restEnd && d.restEnd > now ? ` · resting ${clock(d.restEnd - now)}` : "";
+  return `${time}Workout in progress (${n} exercise${n === 1 ? "" : "s"})${rest}. It's kept on this phone until you save it.`;
+}
+
+// Changes the workout in progress, whether it's open in the dialog or only in the draft.
+function changeLive(fn) {
+  if (wo && !wo.id) { fn(wo); saveDraft(); return wo; }
+  const d = readDraft();
+  if (!d) return null;
+  fn(d);
+  store.set(draftKey(), JSON.stringify(d));
+  return d;
+}
+
+function startTimer() {
+  wo.startedAt = Date.now();
+  saveDraft();
+  keepAwake(true);
+  liveTick();
+  updateWoHint();
+}
+function startRest(secs = restSecs()) {
+  wo.restStart = Date.now();
+  wo.restEnd = wo.restStart + secs * 1000;
+  saveDraft();
+  liveTick();
+}
+
+let restAlertedFor = 0;
+function liveTick() {
+  const open = $("#woDlg").open && wo && !wo.id;
+  const w = open ? wo : readDraft();
+  const now = Date.now();
+  if (w?.restEnd && now >= w.restEnd && restAlertedFor !== w.restEnd) {
+    restAlertedFor = w.restEnd;
+    restOver();
+    changeLive((d) => { d.restStart = d.restEnd = null; });
+  }
+  if (open) {
+    $("#woStartTimer").hidden = !!wo.startedAt;
+    $("#woClock").hidden = !wo.startedAt;
+    if (wo.startedAt) $("#woClock b").textContent = clock(now - wo.startedAt);
+    const resting = wo.restEnd && wo.restEnd > now;
+    $("#woRest").hidden = !resting;
+    if (resting) {
+      $("#woRestLeft").textContent = clock(wo.restEnd - now);
+      $("#woRest .wo-rest-bar span").style.width = `${Math.max(0, Math.min(100, ((wo.restEnd - now) / (wo.restEnd - wo.restStart)) * 100))}%`;
+    }
+    if (!num(wo.minutes) && wo.startedAt && now % 60000 < 1000) updateWoHint();
+  }
+  if (screen === "workouts" && doc) {
+    const d = readDraft();
+    if (d && !$("#woDraftNote").hidden) $("#woDraftNote").textContent = draftNote(d);
+  }
+}
+setInterval(liveTick, 1000);
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) return;
+  liveTick();
+  if ($("#woDlg").open && wo?.startedAt) keepAwake(true); // the screen lock is dropped when the page is hidden
+});
+
+let audio = null;
+function unlockSound() {
+  try { audio ??= new AudioContext(); audio.resume(); } catch { /* no Web Audio */ }
+}
+function beep() {
+  if (!audio) return;
+  for (const at of [0, 0.35, 0.7]) {
+    const o = audio.createOscillator(), g = audio.createGain();
+    o.frequency.value = 880;
+    g.gain.setValueAtTime(0.3, audio.currentTime + at);
+    g.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + at + 0.25);
+    o.connect(g).connect(audio.destination);
+    o.start(audio.currentTime + at);
+    o.stop(audio.currentTime + at + 0.25);
+  }
+}
+function restOver() {
+  navigator.vibrate?.([400, 150, 400, 150, 400]);
+  beep();
+  toast("⏰ Rest's over: next set!");
+  if (document.hidden && "Notification" in window && Notification.permission === "granted") {
+    navigator.serviceWorker?.ready.then((r) => r.showNotification("⏰ Rest's over", { body: "Time for your next set", tag: "rest-timer", renotify: true })).catch(() => {});
+  }
+}
+
+let wakeLock = null;
+async function keepAwake(on) {
+  try {
+    if (on && !wakeLock && navigator.wakeLock) {
+      wakeLock = await navigator.wakeLock.request("screen");
+      wakeLock.addEventListener("release", () => { wakeLock = null; });
+    } else if (!on && wakeLock) await wakeLock.release();
+  } catch { /* not allowed right now */ }
+}
+
+$("#woStartTimer").addEventListener("click", () => { unlockSound(); startTimer(); });
+$("#woRest").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-wo-rest]");
+  if (!b || !wo) return;
+  if (b.dataset.woRest === "skip") wo.restStart = wo.restEnd = null;
+  else {
+    const by = Number(b.dataset.woRest);
+    wo.restEnd = Math.max(Date.now() + 5000, wo.restEnd + by * 1000);
+    store.set("fitness.restSecs", String(restSecs() + by)); // remembered for the next rest
+  }
+  saveDraft();
+  liveTick();
+});
+$("#woForm").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-wo-go]");
+  if (!b || !wo) return;
+  wo.cur = Math.max(0, Math.min(wo.items.length - 1, (wo.cur ?? 0) + Number(b.dataset.woGo)));
+  saveDraft();
+  renderWoItems();
+  $("#woNav").scrollIntoView({ block: "nearest" });
+});
 $("#woMore").addEventListener("click", () => { woShown += 20; render(); });
 $("#woHistClose").addEventListener("click", () => $("#woHistDlg").close());
 

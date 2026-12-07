@@ -297,10 +297,19 @@
   <dialog id="woDlg" class="wide-dlg">
     <form id="woForm" autocomplete="off">
       <h2 id="woTitle">Log a workout</h2>
+      <div class="wo-live" id="woLive">
+        <button type="button" class="btn" id="woStartTimer">▶ Start timer</button>
+        <span class="wo-clock" id="woClock" hidden title="Time since you started">⏱ <b>0:00</b></span>
+        <div class="seg wo-view" role="radiogroup" aria-label="Show exercises">
+          <label><input type="radio" name="woView" value="all" /><span>All</span></label>
+          <label><input type="radio" name="woView" value="one" /><span>One at a time</span></label>
+        </div>
+      </div>
       <div class="row">
         <label>Date <input type="date" name="date" required /></label>
         <label>Workout <input name="name" maxlength="60" placeholder="e.g. Legs, Push day" /></label>
       </div>
+      <div class="wo-nav" id="woNav" hidden></div>
       <div class="wo-items" id="woItems"></div>
       <button type="button" class="btn ghost wo-add-ex" id="woAddEx">＋ Add exercise</button>
       <datalist id="woNames"></datalist>
@@ -312,6 +321,13 @@
       <label>Note (optional) <input name="note" maxlength="200" placeholder="e.g. Felt strong, new gym" /></label>
       <p class="muted small" id="woDraftHint"></p>
       <div class="dlg-actions">
+        <div class="wo-rest" id="woRest" hidden role="timer" aria-live="off">
+          <div class="wo-rest-bar"><span></span></div>
+          <span class="wo-rest-label">😮‍💨 Rest <b id="woRestLeft">1:30</b></span>
+          <button type="button" class="btn ghost" data-wo-rest="-15" aria-label="15 seconds less">−15s</button>
+          <button type="button" class="btn ghost" data-wo-rest="15" aria-label="15 seconds more">+15s</button>
+          <button type="button" class="btn ghost" data-wo-rest="skip">Skip</button>
+        </div>
         <button class="btn ghost danger" type="button" id="woDiscard">Discard</button>
         <button class="btn ghost" type="button" id="woCancel">Close</button>
         <button class="btn" type="submit" id="woSave">Save workout</button>
