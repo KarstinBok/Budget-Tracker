@@ -1592,3 +1592,9 @@ dialog label.wo-note { color: var(--text); }
 .wo-feel { color: var(--text); }
 .wo-base input { flex: 0 0 4.5em; text-align: center; }
 .wo-base .muted { line-height: 1.2; }
+.wo-add-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0; }
+.wo-add-row .wo-add-ex { margin: 0; }
+.wo-cardio { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+dialog .wo-cardio label { font-size: 0.82rem; }
+.wo-cardio input { text-align: center; }
+.wo-cardio-calc:empty { display: none; }
