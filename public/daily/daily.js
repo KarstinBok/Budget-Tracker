@@ -160,7 +160,7 @@ function budgetIncome(ym, who = filter) {
     const rec = (doc.incomes ?? []).filter((i) => i.owner === p && i.date.startsWith(ym));
     const salary = sum(rec.filter((i) => i.source === "salary"));
     const extra = sum(rec.filter((i) => ["gambling", "gift", "other"].includes(i.source)));
-    const set = doc.budget?.income?.[p] ?? 0;
+    const set = doc.budgetIncome?.[p] ?? 0;
     if (!salary && set) fromSettings = true;
     total += (salary || set) + extra;
   }
@@ -234,6 +234,7 @@ function render() {
   renderPayments();
   renderBudget();
   renderInvest();
+  renderIncomeTab();
   $(".fab").setAttribute("aria-label", view === "invest" ? "Add investment" : "Add expense");
   if ($("#settingsDlg").open) renderSettings();
 }
@@ -634,6 +635,11 @@ function setView(next, fold) {
   // #invest opens 📈 Invest (e.g. from a notification); other views use #personal / #shared.
   if (next === "invest") history.replaceState(null, "", `${location.pathname}#invest`);
   else if (location.hash === "#invest") history.replaceState(null, "", `${location.pathname}#${screen}`);
+  // 💰 Income is about each person's own money, so it shows the 👤 Personal screen.
+  if (next === "income" && screen !== "personal") {
+    screen = "personal";
+    history.replaceState(null, "", `${location.pathname}#personal`);
+  }
   if (fold !== undefined) openFold(fold);
   render();
   if (fold) $(`#${fold}`)?.scrollIntoView({ block: "start" });
@@ -1288,8 +1294,17 @@ function suggestCard(cat, person) {
   return fits.find((c) => c.owner === person) ?? fits[0] ?? null;
 }
 
+// Personal or shared, as picked with the "Shared?" switch in the add form.
+const formKind = () => radioValue("entryShared") === "shared" ? "shared" : "personal";
+
+function showFormKind() {
+  const kind = formKind();
+  for (const el of form.querySelectorAll("[data-kind]")) el.hidden = el.dataset.kind !== kind;
+  $("#addTitle").textContent = `${editing ? "Edit" : "Add"} ${kind === "shared" ? "shared " : ""}expense`;
+}
+
 function updateCardUI() {
-  const kind = editing?.kind ?? screen;
+  const kind = formKind();
   if (!cardTouched) {
     const person = kind === "personal" ? radioValue("owner") : me();
     const id = suggestCard(radioValue("cat"), person)?.id ?? "";
@@ -1310,6 +1325,181 @@ function updateCardUI() {
   $("#cardNote").textContent = note;
   $("#payerPick").hidden = kind !== "shared" || !!card;
 }
+
+// ---------------------------------------------------------------- 💰 income tab and surplus
+
+const BUDGET_KINDS = { fixed: ["🏠", "fixed expense", "Fixed expenses"], saving: ["🐷", "savings", "Savings"] };
+// A fixed expense or savings line counts every month from `from` (until `to`, if stopped),
+// or only in its own month when `once`.
+const budgetApplies = (b, ym) => (b.once ? b.from === ym : b.from <= ym && (!b.to || ym <= b.to));
+function budgetFor(ym, kind, who = filter) {
+  return (doc.budget ?? []).filter((b) => b.kind === kind && budgetApplies(b, ym) && (who === "all" || b.owner === who))
+    .sort((a, b) => b.a - a.a || a.name.localeCompare(b.name));
+}
+
+// Everyday spending for the surplus: someone's personal expenses plus their share of shared ones.
+// Investments (e.g. Syfe) aren't spending: they're their own step.
+function spentFor(ym, who = filter) {
+  let total = 0;
+  for (const i of spendingItems(doc)) {
+    if (!i.date.startsWith(ym)) continue;
+    if (i.kind === "personal") { if (who === "all" || i.owner === who) total += i.a; }
+    else total += who === "all" ? i.a : i.a * (i.shares?.[who] ?? 0);
+  }
+  return Math.round(total);
+}
+
+// Income pays for fixed expenses first, then savings, then everyday spending. Whatever is
+// left is the surplus, never below zero. If there isn't enough, savings still come before
+// the surplus: savingShort says how much of them the income couldn't cover.
+function surplusOf({ income, fixed, saving, spent }) {
+  const afterFixed = income - fixed;
+  const saved = Math.min(saving, Math.max(0, afterFixed));
+  const left = afterFixed - saving - spent;
+  return { saved, savingShort: saving - saved, surplus: Math.max(0, left), over: Math.max(0, -left) };
+}
+
+function renderIncomeTab() {
+  if (view !== "income") return;
+  const now = thisMonth();
+  const who = filter;
+  const incomes = incomesFor(month, who).sort((a, b) => b.date.localeCompare(a.date) || b.t - a.t);
+  const fixedL = budgetFor(month, "fixed", who);
+  const savingL = budgetFor(month, "saving", who);
+  const income = sum(incomes), fixed = sum(fixedL), saving = sum(savingL), everyday = spentFor(month, who);
+  const invested = Math.round(sum(investEntries(who).filter((e) => e.date.startsWith(month))));
+  const spent = everyday + invested; // what comes out after savings
+  const r = surplusOf({ income, fixed, saving, spent });
+  const whose = who === "all" ? "Both of you" : who;
+  const when = month === now ? "This month so far" : monthName(month);
+
+  $("#surplusTotal").textContent = money(r.surplus);
+  $("#surplusLabel").textContent = `${whose} · ${when}`;
+
+  const steps = [
+    ["income", "💰 Income", income, "+"],
+    ["fixed", "🏠 Fixed expenses", fixed, "−"],
+    ["saving", "🐷 Savings", saving, "−", r.savingShort ? `S$${twoDp.format(r.saved / 100)} covered, ${money(r.savingShort)} short` : ""],
+    ...(invested ? [["invest", "📈 Investments", invested, "−", "From 📈 Invest, including Syfe and Investment"]] : []),
+    ["spent", "🧾 Everyday spending", everyday, "−", who === "all" ? "Personal and shared expenses" : "Personal expenses and your share of shared ones"],
+  ];
+  $("#surplusSteps").innerHTML = steps.map(([k, label, v, sign, sub]) => `<li class="ss-${k}"><span><i aria-hidden="true"></i>${label}${sub ? `<small>${esc(sub)}</small>` : ""}</span>
+      <b>${v ? sign : ""}${money(v)}</b></li>`).join("") +
+    `<li class="ss-total"><span><i aria-hidden="true"></i>= Surplus</span><b>${money(r.surplus)}</b></li>`;
+
+  // Where the income went: fixed, savings, spending, then the surplus.
+  const parts = [["fixed", fixed], ["saving", r.saved], ["spent", spent], ["surplus", r.surplus]].filter(([, v]) => v > 0);
+  const scale = Math.max(income, fixed + saving + spent, 1);
+  $("#surplusBar").innerHTML = parts.map(([k, v]) => `<span class="sb-${k}" style="width:${(v / scale) * 100}%"></span>`).join("");
+  $("#surplusBar").setAttribute("aria-label", parts.length ? `Where the income goes: ${parts.map(([k, v]) => `${k === "spent" ? "spending" : k} ${money(v)}`).join(", ")}` : "Nothing yet");
+  $("#surplusBar").hidden = !parts.length;
+
+  let note;
+  if (!income && !fixed && !saving) note = `Add ${month === now ? "this month's" : "the month's"} income, fixed expenses and savings below to work out the surplus.`;
+  else if (!income) note = "No income recorded for this month yet, so there's no surplus.";
+  else if (r.savingShort) note = `⚠️ The income doesn't cover the fixed expenses and savings: savings are ${money(r.savingShort)} short, so there's no surplus.`;
+  else if (r.over) note = `⚠️ Spending is ${money(r.over)} more than what was left after fixed expenses and savings, so there's no surplus. The ${money(saving)} of savings still comes first.`;
+  else if (month === now) note = `All ${money(saving)} of savings is covered. Anything else spent this month comes out of the surplus.`;
+  else note = `All ${money(saving)} of savings was covered, with ${money(r.surplus)} left over.`;
+  $("#surplusNote").textContent = note;
+  $("#surplusNote").classList.toggle("warn", !!(income && (r.savingShort || r.over)));
+
+  const empty = (text) => `<li class="tx-none muted small">${text}</li>`;
+  $("#incomeList").innerHTML = incomes.map(incomeRow).join("") || empty(`No income ${month === now ? "this month" : `in ${monthName(month)}`} yet.`);
+  $("#fixedList").innerHTML = fixedL.map(budgetRow).join("") || empty("No fixed expenses yet.");
+  $("#savingList").innerHTML = savingL.map(budgetRow).join("") || empty("No savings yet.");
+}
+
+function budgetRow(b) {
+  const [emoji] = BUDGET_KINDS[b.kind];
+  const short = (ym) => monthName(ym, { month: "short", year: "numeric" });
+  const chips = [];
+  if (filter === "all") chips.push(esc(b.owner));
+  chips.push(b.once ? `Only ${short(b.from)}` : `Monthly since ${short(b.from)}${b.to ? `, until ${short(b.to)}` : ""}`);
+  return `<li><button type="button" class="tx" data-budget="${esc(b.id)}" aria-label="Edit ${esc(b.name)} ${money(b.a)}">
+    <span class="tx-icon ${b.kind}"><span>${emoji}</span></span>
+    <span class="tx-main"><b>${esc(b.name)}</b><span class="tx-chips">${chips.map((x) => `<span class="tx-chip">${x}</span>`).join("")}</span></span>
+    <span class="tx-amt"><b>−${money(b.a)}</b></span>
+  </button></li>`;
+}
+
+let editingBudget = null;
+const budgetForm = $("#budgetForm");
+const budgetKind = () => budgetForm.querySelector('input[name="budgetKind"]:checked')?.value ?? "fixed";
+const budgetOnce = () => budgetForm.querySelector('input[name="budgetOnce"]:checked')?.value === "once";
+const budgetFrom = () => editingBudget?.from ?? month;
+
+function updateBudgetDlg() {
+  const [, noun] = BUDGET_KINDS[budgetKind()];
+  const from = budgetFrom();
+  const name = (ym) => monthName(ym);
+  $("#budgetTitle").textContent = `${editingBudget ? "Edit" : "Add"} ${noun}`;
+  $("#budgetSubmit").textContent = editingBudget ? "Save" : "Add";
+  $("#budgetOnceLabel").textContent = `Only ${monthName(from, { month: "short", year: "numeric" })}`;
+  const to = editingBudget?.to;
+  $("#budgetFromNote").textContent = budgetOnce() ? `Counts in ${name(from)} only.`
+    : `Counts every month from ${name(from)}${to && !budgetOnce() ? ` until ${name(to)}` : " onwards"}.`;
+}
+
+function openBudget(kind, item = null) {
+  if (!doc) return;
+  editingBudget = item;
+  budgetForm.reset();
+  const f = budgetForm.elements;
+  budgetForm.querySelector(`input[name="budgetKind"][value="${item?.kind ?? kind}"]`).checked = true;
+  budgetForm.querySelector(`input[name="budgetOnce"][value="${item?.once ? "once" : "monthly"}"]`).checked = true;
+  f.name.value = item?.name ?? "";
+  f.amount.value = item ? (item.a / 100).toFixed(2) : "";
+  chips("#budgetOwners", "budgetOwner", doc.people.map((p) => ({ value: p, label: esc(p) })),
+    item?.owner ?? (filter !== "all" ? filter : me() ?? doc.people[0]));
+  $("#budgetDelete").hidden = !item;
+  // Stopping keeps a monthly line in the months before this one.
+  const canStop = item && !item.once && item.from < month && (!item.to || item.to >= month);
+  $("#budgetStop").hidden = !canStop;
+  $("#budgetStop").textContent = `🛑 Stop from ${monthName(month, { month: "short" })}`;
+  updateBudgetDlg();
+  $("#budgetDlg").showModal();
+  if (!item) setTimeout(() => f.name.focus(), 50);
+}
+
+budgetForm.addEventListener("change", updateBudgetDlg);
+budgetForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const f = budgetForm.elements;
+  const a = parseCents(f.amount.value);
+  if (!(a > 0)) return toast("Enter an amount, e.g. 50");
+  const body = { kind: budgetKind(), name: f.name.value, a, once: budgetOnce(), from: budgetFrom(),
+    owner: budgetForm.querySelector('input[name="budgetOwner"]:checked')?.value ?? "" };
+  const ok = editingBudget
+    ? await sync.runOp({ op: "updateBudget", id: editingBudget.id, ...body }, `Saved ${body.name}`)
+    : await sync.runOp({ op: "addBudget", ...body }, `Added ${body.name}`);
+  if (ok) $("#budgetDlg").close();
+});
+$("#budgetCancel").addEventListener("click", () => $("#budgetDlg").close());
+$("#budgetStop").addEventListener("click", async () => {
+  const b = editingBudget;
+  if (!b || !confirm(`Stop ${b.name} from ${monthName(month)}? It still counts in the months before.`)) return;
+  if (await sync.runOp({ op: "stopBudget", id: b.id, to: shiftMonth(month, -1) }, `Stopped ${b.name}`)) $("#budgetDlg").close();
+});
+$("#budgetDelete").addEventListener("click", async () => {
+  const b = editingBudget;
+  if (!b) return;
+  const past = !b.once && b.from < month;
+  if (!confirm(past ? `Delete ${b.name} from every month, including past ones? To keep it in past months, use Stop instead.` : `Delete ${b.name}?`)) return;
+  if (await sync.runOp({ op: "deleteBudget", id: b.id }, "Removed")) $("#budgetDlg").close();
+});
+
+document.addEventListener("click", (e) => {
+  const add = e.target.closest("[data-add-budget]");
+  if (add) return openBudget(add.dataset.addBudget);
+  const row = e.target.closest("[data-budget]");
+  if (row) return openBudget(null, (doc.budget ?? []).find((b) => b.id === row.dataset.budget));
+});
+$("#addIncomeBtn").addEventListener("click", () => openIncome(null, month === thisMonth() ? {} : { date: `${month}-01` }));
+$("#incomeList").addEventListener("click", (e) => {
+  const inc = e.target.closest("[data-income]");
+  if (inc) openIncome(doc.incomes.find((i) => i.id === inc.dataset.income));
+});
 
 // ---------------------------------------------------------------- add or edit income
 
@@ -1421,13 +1611,13 @@ function openAdd(prefill = {}, item = null) {
   if (!doc) return;
   editing = item;
   $("#addDelete").hidden = !item;
-  $("#kindSwitch").hidden = !!item || (item?.kind ?? screen) !== "personal";
+  $("#kindSwitch").hidden = !!item;
   form.querySelector('input[name="entryKind"][value="expense"]').checked = true;
   const kind = item?.kind ?? screen;
-  for (const el of form.querySelectorAll("[data-kind]")) el.hidden = el.dataset.kind !== kind;
+  form.querySelector(`input[name="entryShared"][value="${kind}"]`).checked = true;
   const f = form.elements;
-  const lastCat = store.get(`daily.lastCat.${kind}`);
-  const cat = item?.cat ?? prefill.cat ?? lastCat ?? doc.categories[0].id;
+  // New expenses always start on Food (or the first category if Food was removed).
+  const cat = item?.cat ?? prefill.cat ?? "food";
   chips("#catChoices", "cat", doc.categories.map((c) => ({ value: c.id, label: `<span class="emoji">${esc(c.emoji)}</span>${esc(c.name)}` })),
     doc.categories.some((c) => c.id === cat) ? cat : doc.categories[0].id);
   const people = doc.people.map((p) => ({ value: p, label: esc(p) }));
@@ -1444,7 +1634,7 @@ function openAdd(prefill = {}, item = null) {
   f.date.max = localToday();
   f.amount.value = item ? (item.a / 100).toFixed(2) : "";
   f.note.value = item?.note ?? "";
-  $("#addTitle").textContent = `${item ? "Edit" : "Add"} ${kind === "shared" ? "shared " : ""}expense`;
+  showFormKind();
   $("#addSubmit").textContent = item ? "Save changes" : "Add";
   updateSplitUI();
   updateCardUI();
@@ -1454,6 +1644,7 @@ function openAdd(prefill = {}, item = null) {
 
 form.addEventListener("input", (e) => {
   if (e.target.name === "card") cardTouched = true;
+  if (e.target.name === "entryShared") showFormKind();
   updateSplitUI();
   updateCardUI();
 });
@@ -1467,7 +1658,7 @@ form.addEventListener("submit", async (e) => {
   e.preventDefault();
   const a = parseCents(form.elements.amount.value);
   if (!(a > 0)) return toast("Enter an amount, e.g. 12.50");
-  const kind = editing?.kind ?? screen;
+  const kind = formKind();
   const body = {
     kind, date: form.elements.date.value, cat: radioValue("cat"), a, note: form.elements.note.value, card: radioValue("card") || "",
     ...(kind === "personal" ? { owner: radioValue("owner") } : { paidBy: cardOf(radioValue("card"))?.owner ?? radioValue("payer"), shares: splitShares() }),
@@ -1475,10 +1666,9 @@ form.addEventListener("submit", async (e) => {
   const submit = $("#addSubmit");
   submit.disabled = true;
   const ok = await sync.runOp(editing ? { op: "updateItem", id: editing.id, ...body } : { op: "addItem", ...body },
-    `${editing ? "Saved" : "Added"} ${money(a)}${isSavingItem(doc, body) ? " · it's an investment, so it's under 📈 Invest" : ""}`);
+    `${editing ? "Saved" : "Added"} ${money(a)}${kind !== screen ? ` to ${kind === "shared" ? "Shared" : "Daily"} spending` : ""}${isSavingItem(doc, body) ? " · it's an investment, so it's under 📈 Invest" : ""}`);
   submit.disabled = false;
   if (!ok) return;
-  store.set(`daily.lastCat.${kind}`, body.cat);
   if (body.date.slice(0, 7) !== month) month = body.date.slice(0, 7);
   $("#addDlg").close();
   render();
@@ -1516,7 +1706,7 @@ function renderSettings() {
   if ($("#settingsDlg").contains(document.activeElement)) return;
   $("#peopleInputs").innerHTML = doc.people.map((p, n) => `<label>Person ${n + 1} <input name="p${n}" value="${esc(p)}" maxlength="30" required /></label>`).join("");
   $("#budgetInputs").innerHTML = doc.people.map((p) => `<label>${esc(p)}'s monthly take-home pay (S$)
-    <input name="${esc(p)}" inputmode="decimal" autocomplete="off" placeholder="e.g. 4,500" value="${doc.budget?.income?.[p] ? (doc.budget.income[p] / 100).toFixed(2) : ""}" /></label>`).join("");
+    <input name="${esc(p)}" inputmode="decimal" autocomplete="off" placeholder="e.g. 4,500" value="${doc.budgetIncome?.[p] ? (doc.budgetIncome[p] / 100).toFixed(2) : ""}" /></label>`).join("");
   const bucketSelect = (sel) => BUCKETS.map((b) => `<option value="${b.id}" ${b.id === sel ? "selected" : ""}>${b.emoji} ${esc(b.name)}</option>`).join("");
   $("#catAddBucket").innerHTML = bucketSelect("needs");
   $("#catForm").classList.add("has-bucket");
@@ -1555,7 +1745,7 @@ $("#catForm").addEventListener("submit", async (e) => {
   const { name, emoji, bucket } = Object.fromEntries(new FormData(e.target));
   if (await sync.runOp({ op: "addCategory", name, emoji, bucket }, `Added ${name}`)) e.target.reset();
 });
-$("#budgetForm").addEventListener("submit", async (e) => {
+$("#budgetIncomeForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   const income = {};
   for (const input of e.target.querySelectorAll("input")) {
@@ -1565,7 +1755,7 @@ $("#budgetForm").addEventListener("submit", async (e) => {
     if (!(c > 0)) return toast(`Enter ${input.name}'s pay as a number, e.g. 4500`);
     income[input.name] = c;
   }
-  if (await sync.runOp({ op: "updateBudget", income }, "Incomes saved")) renderSettingsNow();
+  if (await sync.runOp({ op: "setBudgetIncome", income }, "Incomes saved")) renderSettingsNow();
 });
 
 $("#csvBtn").addEventListener("click", () => {
@@ -1609,6 +1799,7 @@ function readScreen() {
   screen = location.hash === "#shared" ? "shared" : "personal";
   if (location.hash === "#invest") view = "invest";
   else if (view === "invest") view = "home";
+  if (screen === "shared" && view === "income") view = "home";
   openCell = null;
   gridToTop = true;
   render();

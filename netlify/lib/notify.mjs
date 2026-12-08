@@ -96,6 +96,12 @@ const describers = {
       const a = actorOf(doc, by, x.person);
       return { a, text: `${a.label} logged ${x.minutes} min of ${x.name.toLowerCase()} (${x.kcal} kcal)${a.person === x.person ? "" : ` for ${x.person}`}`, url: "/fitness/#diary" };
     }
+    if (body.op === "saveWorkout" && !body.id) {
+      const w = doc.workouts.at(-1);
+      const a = actorOf(doc, by, w.person);
+      const names = list(w.items.map((x) => x.name));
+      return { a, text: `${a.label} logged a workout${w.name ? ` (${w.name})` : ""}: ${names}${a.person === w.person ? "" : ` for ${w.person}`}`, url: "/fitness/#workouts" };
+    }
     if (body.op === "addWeight") {
       const w = doc.weights.at(-1);
       const a = actorOf(doc, by, w.person);
@@ -126,6 +132,32 @@ async function vapidKeys(store) {
   const keys = generateVAPIDKeys();
   await store.setJSON("vapid", keys, { onlyIfNew: true });
   return (await store.get("vapid", { type: "json" })) ?? keys; // whichever was saved first
+}
+
+// A secret only the server knows, for one function to start another (the rest timer).
+export async function internalToken(purpose) {
+  const { createHash } = await import("node:crypto");
+  return createHash("sha256").update(`${purpose}:${(await vapidKeys(notifyStore())).privateKey}`).digest("hex");
+}
+
+// Sends one push to a device that turned notifications on (found by its endpoint).
+// Resolves to false when that device isn't subscribed (any more).
+export async function pushTo(endpoint, payload) {
+  const store = notifyStore();
+  const { subs } = (await store.get("subs", { type: "json" })) ?? { subs: [] };
+  const s = subs.find((x) => x.endpoint === endpoint);
+  if (!s) return false;
+  const keys = await vapidKeys(store);
+  try {
+    await sendNotification({ endpoint: s.endpoint, keys: s.keys }, JSON.stringify(payload), {
+      vapidDetails: { subject: SITE, publicKey: keys.publicKey, privateKey: keys.privateKey }, TTL: 60, urgency: "high", timeout: 8000,
+    });
+    return true;
+  } catch (err) {
+    if (err?.statusCode === 404 || err?.statusCode === 410) await removeSubscription(endpoint);
+    else console.error("Push failed:", err?.statusCode ?? err?.message);
+    return false;
+  }
 }
 
 export async function publicKey() {
@@ -172,7 +204,7 @@ export async function notifyChange(key, body, by, doc) {
     if (!d && !alert) return;
     const store = notifyStore();
     const app = key === "daily-v1" ? "expenses" : "fitness";
-    const title = app === "expenses" ? "💸 Our expenses" : "🥗 Food & fitness";
+    const title = app === "expenses" ? "💸 Our expenses" : "🍔 Food & fitness";
     const sends = []; // [subscription, payload]
     const { subs } = (await store.get("subs", { type: "json" })) ?? { subs: [] };
 

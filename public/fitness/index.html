@@ -11,6 +11,7 @@
   <link rel="icon" type="image/png" href="/icons/favicon-64.png?v=4" />
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=4" />
   <link rel="stylesheet" href="/style.css" />
+  <link rel="stylesheet" href="/tour/tour.css" />
   <script src="/theme.js"></script>
 </head>
 <body class="daily fitness">
@@ -19,7 +20,7 @@
       <span class="sun" aria-hidden="true"></span>
       <div>
         <h1>Food &amp; fitness</h1>
-        <p class="muted" id="subtitle">Calories, macros, weight and exercise</p>
+        <p class="muted" id="subtitle">Calories, macros, water, weight and exercise</p>
       </div>
     </div>
     <div class="top-actions">
@@ -32,6 +33,7 @@
 
   <nav class="screen-tabs" aria-label="Screens">
     <a href="#diary" data-screen="diary">📒 Diary</a>
+    <a href="#workouts" data-screen="workouts">🏋️ Workouts</a>
     <a href="#progress" data-screen="progress">📈 Progress</a>
   </nav>
 
@@ -69,12 +71,46 @@
       <button type="button" class="btn ghost meal-add" id="addExercise">＋ Add exercise</button>
     </section>
 
+    <section class="panel" data-only="diary" id="waterPanel">
+      <div class="meal-head">
+        <h2>💧 Water</h2>
+        <span class="meal-kcal" id="waterTotal"></span>
+      </div>
+      <div class="meter water-meter" id="waterMeter"><span></span></div>
+      <p class="muted small" id="waterNote"></p>
+      <div class="water-adds" id="waterAdds"></div>
+      <ul class="items-list food-list water-list" id="waterList"></ul>
+    </section>
+
     <section class="panel weigh-box" data-only="diary">
       <div>
         <h2>⚖️ Weight</h2>
         <p class="settle-now" id="weighNow"></p>
       </div>
       <button type="button" class="btn ghost" id="addWeight">＋ Log weight</button>
+    </section>
+
+    <!-- 🏋️ Workouts -->
+    <section class="panel wo-start" data-only="workouts">
+      <div>
+        <h2>🏋️ Workouts</h2>
+        <p class="muted small" id="woSummary"></p>
+      </div>
+      <button type="button" class="btn" id="startWorkout">＋ Log a workout</button>
+    </section>
+    <p class="muted small wo-draft-note" data-only="workouts" id="woDraftNote" hidden></p>
+
+    <section class="panel" data-only="workouts">
+      <h2>Recent workouts</h2>
+      <ul class="wo-list" id="woList"></ul>
+      <button type="button" class="btn ghost wo-more" id="woMore" hidden>Show more</button>
+    </section>
+
+    <section class="panel" data-only="workouts">
+      <div class="panel-head">
+        <div><h2>Your exercises</h2><p class="muted small">Your last and best set of each. Tap one to see its history.</p></div>
+      </div>
+      <ul class="items-list food-list" id="woExercises"></ul>
     </section>
 
     <!-- 📈 Progress -->
@@ -85,6 +121,25 @@
       <article class="card"><h2>Last 7 days</h2><p class="big" id="pWeek">—</p><p class="muted" id="pWeekSub"></p></article>
     </section>
 
+    <section class="panel" data-only="progress" aria-labelledby="ovHead">
+      <div class="panel-head">
+        <div><h2 id="ovHead">Calorie overview</h2><p class="muted small">What you actually ate, burned and how it compares to your goal</p></div>
+        <div class="seg" id="ovMode" role="radiogroup" aria-label="Overview period">
+          <label><input type="radio" name="ovMode" value="day" /><span>Day</span></label>
+          <label><input type="radio" name="ovMode" value="week" checked /><span>Week</span></label>
+          <label><input type="radio" name="ovMode" value="month" /><span>Month</span></label>
+        </div>
+      </div>
+      <div class="cal-head">
+        <button type="button" class="icon-btn" id="ovPrev" aria-label="Previous period">‹</button>
+        <h3 id="ovTitle"></h3>
+        <button type="button" class="icon-btn" id="ovNext" aria-label="Next period">›</button>
+      </div>
+      <div class="ov-stats" id="ovStats"></div>
+      <p class="muted small" id="ovNote"></p>
+      <ul class="items-list ov-rows" id="ovRows"></ul>
+    </section>
+
     <section class="panel" data-only="progress" aria-labelledby="calTitle">
       <div class="cal-head">
         <button type="button" class="icon-btn" id="calPrev" aria-label="Previous month">‹</button>
@@ -93,7 +148,7 @@
       </div>
       <p class="muted small" id="calSummary"></p>
       <div class="cal-grid" id="calGrid"></div>
-      <p class="muted small cal-key"><span class="cal-mark ok">✓</span> under goal · <span class="cal-mark over">✕</span> over goal · <span class="cal-mark now">•</span> today so far · tap a day to open it</p>
+      <p class="muted small cal-key"><span class="cal-mark ok"><img class="cal-icon" src="/icons/cal-tick.png" alt="✓" /></span> under goal · <span class="cal-mark over"><img class="cal-icon" src="/icons/cal-x-red.png" alt="✕" /></span> over goal · <span class="cal-mark now">•</span> today so far · tap a day to open it</p>
     </section>
 
     <section class="panel" data-only="progress">
@@ -107,7 +162,7 @@
           </div>
         </div>
       </div>
-      <div class="chart-wrap"><svg id="weightChart" viewBox="0 0 600 240" role="img" aria-labelledby="weightChartTitle"><title id="weightChartTitle">Weight over time</title></svg></div>
+      <div class="chart-wrap"><svg id="weightChart" viewBox="0 0 600 260" role="img" aria-labelledby="weightChartTitle"><title id="weightChartTitle">Weight over time</title></svg></div>
     </section>
 
     <section class="panel" data-only="progress">
@@ -234,6 +289,74 @@
     </form>
   </dialog>
 
+  <!-- Log or edit a gym workout: exercises, each with sets of reps × kg -->
+  <dialog id="woDlg" class="wide-dlg">
+    <form id="woForm" autocomplete="off">
+      <h2 id="woTitle">Log a workout</h2>
+      <div class="wo-live" id="woLive">
+        <button type="button" class="btn" id="woStartTimer">▶ Start timer</button>
+        <span class="wo-clock" id="woClock" hidden title="Time since you started">⏱ <b>0:00</b></span>
+        <div class="seg wo-view" role="radiogroup" aria-label="Show exercises">
+          <label><input type="radio" name="woView" value="all" /><span>All</span></label>
+          <label><input type="radio" name="woView" value="one" /><span>One at a time</span></label>
+        </div>
+      </div>
+      <div class="row">
+        <label>Date <input type="date" name="date" required /></label>
+        <label>Workout <input name="name" maxlength="60" placeholder="e.g. Legs, Push day" /></label>
+      </div>
+      <div class="wo-nav" id="woNav" hidden></div>
+      <div class="wo-items" id="woItems"></div>
+      <div class="wo-add-row">
+        <button type="button" class="btn ghost wo-add-ex" id="woAddEx">＋ Add exercise</button>
+        <button type="button" class="btn ghost wo-add-ex" id="woAddCardio">🏃 Treadmill / cardio</button>
+      </div>
+      <datalist id="woNames"></datalist>
+      <div class="row">
+        <label>Minutes (optional) <input name="minutes" inputmode="numeric" placeholder="e.g. 60" /></label>
+        <label>Calories burned <input name="kcal" inputmode="numeric" placeholder="Worked out for you" /></label>
+      </div>
+      <p class="convert" id="woHint"></p>
+      <label>Note (optional) <input name="note" maxlength="200" placeholder="e.g. Felt strong, new gym" /></label>
+      <p class="muted small" id="woDraftHint"></p>
+      <div class="dlg-actions">
+        <div class="wo-rest" id="woRest" hidden role="timer" aria-live="off">
+          <div class="wo-rest-bar"><span></span></div>
+          <span class="wo-rest-label">😮‍💨 Rest <b id="woRestLeft">1:30</b></span>
+          <button type="button" class="btn ghost" data-wo-rest="-15" aria-label="15 seconds less">−15s</button>
+          <button type="button" class="btn ghost" data-wo-rest="15" aria-label="15 seconds more">+15s</button>
+          <button type="button" class="btn ghost" data-wo-rest="skip">Skip</button>
+          <p class="muted small wo-rest-push" id="woRestPush" hidden>🔔 <button type="button" class="link-btn" data-wo-rest="push">Turn on notifications</button> to get a heads-up 10 seconds before your rest ends when you leave the app.</p>
+        </div>
+        <button class="btn ghost danger" type="button" id="woDiscard">Discard</button>
+        <button class="btn ghost" type="button" id="woCancel">Close</button>
+        <button class="btn" type="submit" id="woSave">Save workout</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- One exercise's history -->
+  <dialog id="woHistDlg" class="wide-dlg">
+    <h2 id="woHistTitle"></h2>
+    <p class="muted small" id="woHistSub"></p>
+    <ul class="wo-list" id="woHistList"></ul>
+    <div class="dlg-actions"><button class="btn" type="button" id="woHistClose">Close</button></div>
+  </dialog>
+
+  <dialog id="waterDlg">
+    <form id="waterForm">
+      <h2>💧 Log water</h2>
+      <label>Amount (ml) <input name="ml" inputmode="numeric" required placeholder="e.g. 330" /></label>
+      <label class="check"><input type="checkbox" name="save" /> Save as a button for next time</label>
+      <label id="waterNameRow" hidden>Button name <input name="name" maxlength="24" placeholder="e.g. Mug, Can, Tumbler" /></label>
+      <p class="muted small" id="waterSaveNote" hidden>Remove a saved button with its ✕.</p>
+      <div class="dlg-actions">
+        <button class="btn ghost" type="button" id="waterCancel">Cancel</button>
+        <button class="btn" type="submit">Add</button>
+      </div>
+    </form>
+  </dialog>
+
   <dialog id="weightDlg">
     <form id="weightForm">
       <h2>Log weight</h2>
@@ -286,7 +409,8 @@
       <p class="convert" id="goalCalc"></p>
       <label class="check-row"><input type="checkbox" name="addExercise" /> Add exercise calories back to my daily goal</label>
       <label class="check-row"><input type="checkbox" name="overAlert" /> Notify me when I go over my calories for the day</label>
-      <label class="check-row"><input type="checkbox" name="makeUp" /> When I go over, lower my goal on the following days to make up for it (spread evenly over the rest of the week; from Sunday, over the next week)</label>
+      <label class="check-row"><input type="checkbox" name="makeUp" /> When I go over, lower my goal on the following days to make up for it (spread evenly over the rest of the week, Monday to Sunday; every Monday starts fresh)</label>
+      <label>Water goal (ml a day) <input name="waterMl" inputmode="numeric" placeholder="2000" /></label>
       <label>Calorie goal override (optional) <input name="kcalTarget" inputmode="numeric" placeholder="Leave blank to use the calculated goal" /></label>
       <fieldset class="pay-edit">
         <legend>Macros (% of calories)</legend>
@@ -324,5 +448,7 @@
 
   <script src="/fitness/fitness.js" type="module"></script>
   <script src="/notify.js" type="module"></script>
+  <script src="/tour/tour.js" defer></script>
+  <script src="/tour/tours.js" defer></script>
 </body>
 </html>

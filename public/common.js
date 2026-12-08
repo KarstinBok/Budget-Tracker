@@ -201,6 +201,15 @@ export async function postJson(path, body) {
   return data;
 }
 
+// A small POST that still goes out while the page is being hidden or closed (keepalive).
+export function sendBeaconJson(path, body) {
+  return fetch(path, {
+    method: "POST", keepalive: true,
+    headers: { "content-type": "application/json", ...(passcode ? { "x-trip-code": passcode } : {}) },
+    body: JSON.stringify({ ...body, by: me }),
+  }).catch(() => null);
+}
+
 // ---------------------------------------------------------------- live-synced document
 
 // path: the API (e.g. "/api/trip"); schema: the doc shape this page understands, so an
