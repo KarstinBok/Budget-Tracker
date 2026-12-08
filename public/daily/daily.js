@@ -135,18 +135,17 @@ const BUCKETS = [
   { id: "needs", pct: 0.55, emoji: "🏠", name: "Non-negotiables", kind: "spend", hint: "Food, groceries, transport, bills, health" },
   { id: "surplus", pct: 0.05, emoji: "🎉", name: "Surplus", kind: "spend", hint: "Shopping, fun and other wants" },
   { id: "debt", pct: 0.1, emoji: "💳", name: "Debt", kind: "save", hint: "Paying off debt, or investing if there's no debt" },
-  { id: "short", pct: 0.15, emoji: "🐷", name: "Short-term savings / investment", kind: "save", hint: "Emergency fund, T-bills, fixed deposits, savings" },
-  { id: "long", pct: 0.15, emoji: "🌱", name: "Long-term savings / investment", kind: "save", hint: "Stocks, ETFs, CPF / SRS, retirement" },
+  { id: "short", pct: 0.15, emoji: "🐷", name: "Short-term savings / investment", kind: "save", hint: "Short-term savings, e.g. an emergency fund (investments count as long-term)" },
+  { id: "long", pct: 0.15, emoji: "🌱", name: "Long-term savings / investment", kind: "save", hint: "Every investment, including Syfe and the Investment category" },
 ];
-const bucketInfo = (id) => BUCKETS.find((b) => b.id === id) ?? BUCKETS[0];
 const SAVE_BUCKETS = BUCKETS.filter((b) => b.kind === "save");
 const bucketOfCat = (id) => doc.categories.find((c) => c.id === id)?.bucket ?? "needs";
 
-// Kinds of investment, with the goal each counts toward unless picked otherwise.
+// Kinds of investment. Every investment counts toward the 🌱 long-term goal.
 const INVEST_TYPES = [
-  ["stocks", "📈", "Stocks & ETFs", "long"], ["robo", "🤖", "Robo-advisor", "long"], ["fixed", "🏦", "Fixed deposit / T-bills / SSB", "short"],
-  ["savings", "💰", "Savings account", "short"], ["cpf", "🧓", "CPF / SRS top-up", "long"], ["insurance", "🛡️", "Insurance (endowment / ILP)", "long"],
-  ["crypto", "🪙", "Crypto", "long"], ["debt", "💳", "Paying off debt", "debt"], ["other", "📦", "Other", "long"],
+  ["stocks", "📈", "Stocks & ETFs"], ["robo", "🤖", "Robo-advisor"], ["fixed", "🏦", "Fixed deposit / T-bills / SSB"],
+  ["savings", "💰", "Savings account"], ["cpf", "🧓", "CPF / SRS top-up"], ["insurance", "🛡️", "Insurance (endowment / ILP)"],
+  ["crypto", "🪙", "Crypto"], ["other", "📦", "Other"],
 ];
 const investType = (id) => INVEST_TYPES.find((x) => x[0] === id) ?? INVEST_TYPES.at(-1);
 
@@ -394,7 +393,6 @@ function investRow(e) {
   const chips = [];
   if (filter === "all") chips.push(esc(e.owner));
   if (e.where) chips.push(esc(e.where));
-  chips.push(`${bucketInfo(e.bucket).emoji} ${esc(bucketInfo(e.bucket).name)}`);
   if (e.item) chips.push("🧾 From expenses");
   const target = e.inv ? `data-invest="${esc(e.inv.id)}"` : `data-tx="${esc(e.item.id)}"`;
   return `<li><button type="button" class="tx income" ${target} aria-label="Edit ${esc(e.name)} ${money(e.a)}">
@@ -1366,12 +1364,10 @@ $("#incomeDelete").addEventListener("click", async () => {
 
 let editingInvest = null;
 const investForm = $("#investForm");
-let investBucketTouched = false;
 
 function openInvest(item = null, prefill = {}) {
   if (!doc) return;
   editingInvest = item;
-  investBucketTouched = !!item;
   const f = investForm.elements;
   investForm.reset();
   f.date.value = item?.date ?? prefill.date ?? localToday();
@@ -1381,8 +1377,6 @@ function openInvest(item = null, prefill = {}) {
   f.note.value = item?.note ?? "";
   const type = item?.type ?? store.get("daily.lastInvestType") ?? "stocks";
   chips("#investTypeChoices", "investType", INVEST_TYPES.map(([id, e, n]) => ({ value: id, label: `<span class="emoji">${e}</span>${esc(n)}` })), type);
-  chips("#investBucketChoices", "investBucket", SAVE_BUCKETS.map((b) => ({ value: b.id, label: `<span class="emoji">${b.emoji}</span>${esc(b.name)} <span class="muted small">${Math.round(b.pct * 100)}%</span>` })),
-    item?.bucket ?? investType(type)[3]);
   chips("#investOwners", "investOwner", doc.people.map((p) => ({ value: p, label: esc(p) })), item?.owner ?? me() ?? (filter !== "all" ? filter : doc.people[0]));
   $("#investTitle").textContent = item ? "Edit investment" : "Add investment";
   $("#investSubmit").textContent = item ? "Save" : "Add investment";
@@ -1391,21 +1385,13 @@ function openInvest(item = null, prefill = {}) {
   if (!item) setTimeout(() => f.amount.focus(), 50);
 }
 
-// Picking a kind picks the goal it usually counts toward, until the goal is picked by hand.
-investForm.addEventListener("change", (e) => {
-  if (e.target.name === "investBucket") investBucketTouched = true;
-  if (e.target.name !== "investType" || investBucketTouched) return;
-  const input = investForm.querySelector(`input[name="investBucket"][value="${investType(e.target.value)[3]}"]`);
-  if (input) input.checked = true;
-});
-
 investForm.addEventListener("submit", async (e) => {
   e.preventDefault();
   const f = investForm.elements;
   const a = parseCents(f.amount.value);
   if (!(a > 0)) return toast("Enter an amount, e.g. 500");
   const pick = (n) => investForm.querySelector(`input[name="${n}"]:checked`)?.value ?? "";
-  const body = { date: f.date.value, a, type: pick("investType"), bucket: pick("investBucket"), owner: pick("investOwner"), where: f.where.value, note: f.note.value };
+  const body = { date: f.date.value, a, type: pick("investType"), owner: pick("investOwner"), where: f.where.value, note: f.note.value };
   const ok = editingInvest
     ? await sync.runOp({ op: "updateInvestment", id: editingInvest.id, ...body }, `Saved ${money(a)}`)
     : await sync.runOp({ op: "addInvestment", ...body }, `📈 Added ${money(a)}`);

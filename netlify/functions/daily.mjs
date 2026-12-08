@@ -61,15 +61,14 @@ function defaultDoc() {
 // The five budget groups and their benchmark share of income.
 export const BUCKETS = { needs: 0.55, surplus: 0.05, debt: 0.1, short: 0.15, long: 0.15 };
 const BUCKET_NAMES = { needs: "Non-negotiables", surplus: "Surplus", debt: "Debt / investment", short: "Short-term savings", long: "Long-term savings" };
-const SAVING_BUCKETS = ["debt", "short", "long"];
 // Where the built-in categories go; any other category starts as a non-negotiable.
 // Categories in a saving group (debt, short-term, long-term), like Syfe and Investment, are
 // money put aside, not spending: the app leaves them out of spending and shows them under 📈 Invest.
 const DEFAULT_BUCKET = { food: "needs", groceries: "needs", transport: "needs", bills: "needs", health: "needs", shopping: "surplus", fun: "surplus", other: "surplus", syfe: "long", investment: "long", investments: "long" };
 const bucketOf = (value, fallback = "needs") => (value in BUCKETS ? value : fallback);
 
-// Kinds of investment and the goal each counts toward unless another is picked.
-const INVEST_TYPES = { stocks: "long", robo: "long", fixed: "short", savings: "short", cpf: "long", insurance: "long", crypto: "long", debt: "debt", other: "long" };
+// Kinds of investment. Every investment counts toward the long-term goal.
+const INVEST_TYPES = ["stocks", "robo", "fixed", "savings", "cpf", "insurance", "crypto", "other"];
 
 const MAX_CARDS = 60;
 
@@ -93,6 +92,7 @@ function normalize(doc) {
   // Imports from other apps (e.g. Spendee): { id, source, by, t, count, total }, so one can be undone.
   doc.imports ??= [];
   doc.investments ??= [];
+  for (const i of doc.investments) i.bucket = "long";
   doc.budget ??= {};
   doc.budget.income ??= {};
   for (const c of doc.categories) c.bucket = bucketOf(c.bucket, DEFAULT_BUCKET[c.id] ?? "needs");
@@ -177,11 +177,11 @@ function readIncome(doc, body) {
   return inc;
 }
 function readInvestment(doc, body) {
-  const type = body.type in INVEST_TYPES ? body.type : "other";
+  const type = INVEST_TYPES.includes(body.type) ? body.type : "other";
   return {
     owner: person(doc, body.owner, "whose investment this is"),
     date: date(body.date), a: cents(body.a),
-    bucket: SAVING_BUCKETS.includes(body.bucket) ? body.bucket : INVEST_TYPES[type],
+    bucket: "long",
     type, where: str(body.where, 40), note: str(body.note, 80),
   };
 }
