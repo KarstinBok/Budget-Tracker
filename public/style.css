@@ -817,6 +817,7 @@ dialog.wide-dlg { width: min(560px, calc(100vw - 24px)); }
 body.daily[data-view="home"] [data-view]:not([data-view~="home"]),
 body.daily[data-view="overview"] [data-view]:not([data-view~="overview"]),
 body.daily[data-view="cards"] [data-view]:not([data-view~="cards"]),
+body.daily[data-view="invest"] [data-view]:not([data-view~="invest"]),
 body.daily[data-view="income"] [data-view]:not([data-view~="income"]) { display: none !important; }
 body.daily[data-view="income"] .screen-tabs, body.daily[data-view="income"] .settle-box { display: none; }
 .daily main { padding-bottom: 96px; }
@@ -889,6 +890,7 @@ body.daily .bottom-nav button span { padding: 2px 12px; }
 .surplus-steps i { width: 10px; height: 10px; border-radius: 3px; background: transparent; align-self: center; }
 .ss-fixed i { background: var(--c-fixed); } .ss-saving i { background: var(--c-saving); }
 .ss-spent i { background: var(--c-spent); } .ss-total i { background: var(--c-surplus); }
+.ss-invest i { background: var(--good); }
 .ss-income b { color: var(--good); }
 .surplus-steps .ss-total { border-top: 2px solid var(--text); font-weight: 700; font-size: 1.05rem; }
 .surplus-note { margin: 0; color: var(--muted); font-size: 0.9rem; }
@@ -1360,6 +1362,44 @@ button.glance-card { font: inherit; text-align: left; cursor: pointer; }
 .hc-day h3 { margin: 0; font-size: 0.95rem; }
 .hc-day .btn { justify-self: start; }
 
+/* Everyday expenses: six tabs in the bottom bar. */
+body.daily .bottom-nav { grid-template-columns: repeat(6, 1fr); padding-left: 4px; padding-right: 4px; }
+body.daily .bottom-nav button { font-size: 0.72rem; padding: 6px 0; min-width: 0; }
+body.daily .bottom-nav button span { padding: 2px 8px; }
+@media (min-width: 900px) { body.daily .bottom-nav { width: 600px; } }
+
+/* Budget check (📊 Overview): each group's benchmark against what was spent or saved. */
+.budget-table th, .budget-table td { vertical-align: top; }
+.budget-table td { font-variant-numeric: tabular-nums; }
+.budget-table .b-name { display: grid; gap: 2px; }
+.budget-table .b-name small, .budget-table td small { color: var(--muted); font-weight: 400; font-size: 0.78rem; white-space: normal; }
+.budget-table .b-cats { display: block; margin-top: 4px; color: var(--muted); font-size: 0.76rem; font-weight: 400; white-space: normal; max-width: 260px; }
+.budget-table .meter { width: 100%; min-width: 80px; margin-top: 6px; }
+.budget-table tbody th { white-space: normal; min-width: 130px; }
+.budget-table .b-inline { display: none; margin-top: 6px; white-space: normal; }
+@media (max-width: 640px) {
+  .budget-table .b-st { display: none; }
+  .budget-table .b-inline { display: inline-block; }
+  .budget-table th, .budget-table td { padding: 10px 8px; }
+}
+.b-status { display: inline-block; padding: 3px 8px; border-radius: 999px; font-size: 0.8rem; font-weight: 600; white-space: nowrap; background: var(--surface-2); }
+.b-status.over { color: var(--accent); background: var(--accent-soft); }
+.b-status.near { color: var(--warn); background: color-mix(in srgb, var(--warn) 14%, transparent); }
+.b-status.ok { color: var(--good); background: color-mix(in srgb, var(--good) 14%, transparent); }
+.b-status.todo { color: var(--muted); }
+.budget-table tfoot th, .budget-table tfoot td { border-top: 2px solid var(--border); font-weight: 700; }
+.cat-list li.has-bucket { grid-template-columns: 52px 1fr minmax(110px, 40%) auto; }
+.cat-list select, .cat-add select { padding: 8px 6px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text); font: inherit; font-size: 0.85rem; min-width: 0; }
+.cat-add.has-bucket { grid-template-columns: 56px 1fr minmax(110px, 36%) auto; }
+
+/* 📈 Invest */
+.invest-goals { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.invest-goals li { display: grid; gap: 4px; }
+.invest-goals .g-top { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+.invest-goals .g-top b { font-variant-numeric: tabular-nums; }
+.invest-goals .meter { margin-top: 2px; }
+body.daily[data-view="invest"] .screen-tabs { display: none; }
+body.daily[data-view="invest"] .settle-box { display: none; }
 /* ✨ What's new: the latest features, each with a walkthrough */
 .new-intro { margin: 0 0 12px; }
 .new-filter { flex-wrap: wrap; width: fit-content; max-width: 100%; margin-bottom: 14px; }

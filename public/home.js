@@ -4,7 +4,7 @@
 
 import { $, esc, store, localToday, toast, fetchJson, setupIdentity, checkIdentity } from "/common.js";
 import { FEATURES } from "/new/features.js";
-import { dayTargets, exerciseAddsBack, settleUp } from "/calc.js";
+import { dayTargets, exerciseAddsBack, settleUp, spendingItems } from "/calc.js";
 
 const money = (c) => `S$${(c / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const fmt = (v) => Math.round(v).toLocaleString("en-US");
@@ -75,8 +75,9 @@ async function loadSpending() {
     dailyDoc = doc;
     if (fitDoc) renderCal();
     const today = localToday(), month = today.slice(0, 7);
-    const personal = doc.items.filter((i) => i.kind === "personal" && i.date.startsWith(month));
-    const shared = doc.items.filter((i) => i.kind === "shared" && i.date.startsWith(month));
+    const spending = spendingItems(doc); // investments (e.g. Syfe) aren't spending
+    const personal = spending.filter((i) => i.kind === "personal" && i.date.startsWith(month));
+    const shared = spending.filter((i) => i.kind === "shared" && i.date.startsWith(month));
     const owed = settleUp(doc);
     $("#gSpend .g-body").innerHTML = order(doc.people).map((p) => {
       const mine = personal.filter((i) => i.owner === p);
@@ -140,8 +141,8 @@ function dayInfo(p, d) {
   const burned = exerciseAddsBack(fitDoc, p) ? sum(fitDoc.exercises.filter((x) => x.person === p && x.date === d), "kcal") : 0;
   const goal = dayTargets(fitDoc, p, d).kcal + burned;
   const poops = (fitDoc.toilet ?? []).filter((x) => x.person === p && x.date === d);
-  const spent = dailyDoc ? sum(dailyDoc.items.filter((i) => i.date === d && i.kind === "personal" && i.owner === p), "a")
-    + dailyDoc.items.filter((i) => i.date === d && i.kind === "shared").reduce((a, i) => a + i.a * (i.shares?.[p] ?? 0), 0) : 0;
+  const spent = dailyDoc ? sum(spendingItems(dailyDoc).filter((i) => i.date === d && i.kind === "personal" && i.owner === p), "a")
+    + spendingItems(dailyDoc).filter((i) => i.date === d && i.kind === "shared").reduce((a, i) => a + i.a * (i.shares?.[p] ?? 0), 0) : 0;
   const cals = eaten > 0 && eaten <= goal; // calories met (today: so far)
   const pooped = poops.length > 0;
   return { eaten, goal, over: eaten - goal, poops, spent, cals, pooped, status: cals && pooped ? "all" : cals || pooped ? "some" : "none" };
