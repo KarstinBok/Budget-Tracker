@@ -127,6 +127,73 @@ function incomesFor(ym, who = filter) {
   return (doc.incomes ?? []).filter((i) => i.date.startsWith(ym) && (who === "all" || i.owner === who));
 }
 
+// The five budget groups, each with its benchmark share of income. "spend" groups are
+// limits (going over is overspending); "save" groups are targets to reach.
+const BUCKETS = [
+  { id: "needs", pct: 0.55, emoji: "🏠", name: "Non-negotiables", kind: "spend", hint: "Food, groceries, transport, bills, health" },
+  { id: "surplus", pct: 0.05, emoji: "🎉", name: "Surplus", kind: "spend", hint: "Shopping, fun and other wants" },
+  { id: "debt", pct: 0.1, emoji: "💳", name: "Debt", kind: "save", hint: "Paying off debt, or investing if there's no debt" },
+  { id: "short", pct: 0.15, emoji: "🐷", name: "Short-term savings / investment", kind: "save", hint: "Emergency fund, T-bills, fixed deposits, savings" },
+  { id: "long", pct: 0.15, emoji: "🌱", name: "Long-term savings / investment", kind: "save", hint: "Stocks, ETFs, CPF / SRS, retirement" },
+];
+const bucketInfo = (id) => BUCKETS.find((b) => b.id === id) ?? BUCKETS[0];
+const SAVE_BUCKETS = BUCKETS.filter((b) => b.kind === "save");
+const bucketOfCat = (id) => doc.categories.find((c) => c.id === id)?.bucket ?? "needs";
+
+// Kinds of investment, with the goal each counts toward unless picked otherwise.
+const INVEST_TYPES = [
+  ["stocks", "📈", "Stocks & ETFs", "long"], ["robo", "🤖", "Robo-advisor", "long"], ["fixed", "🏦", "Fixed deposit / T-bills / SSB", "short"],
+  ["savings", "💰", "Savings account", "short"], ["cpf", "🧓", "CPF / SRS top-up", "long"], ["insurance", "🛡️", "Insurance (endowment / ILP)", "long"],
+  ["crypto", "🪙", "Crypto", "long"], ["debt", "💳", "Paying off debt", "debt"], ["other", "📦", "Other", "long"],
+];
+const investType = (id) => INVEST_TYPES.find((x) => x[0] === id) ?? INVEST_TYPES.at(-1);
+
+const peopleIn = (who) => (who === "all" ? doc.people : doc.people.includes(who) ? [who] : doc.people);
+
+// A person's income for the budget check in a month: the salary recorded that month (or,
+// with none recorded, the take-home pay set in Settings), plus gifts, winnings and other
+// income. Transfers and refunds are money paid back, so they don't count.
+function budgetIncome(ym, who = filter) {
+  let total = 0, fromSettings = false;
+  for (const p of peopleIn(who)) {
+    const rec = (doc.incomes ?? []).filter((i) => i.owner === p && i.date.startsWith(ym));
+    const salary = sum(rec.filter((i) => i.source === "salary"));
+    const extra = sum(rec.filter((i) => ["gambling", "gift", "other"].includes(i.source)));
+    const set = doc.budget?.income?.[p] ?? 0;
+    if (!salary && set) fromSettings = true;
+    total += (salary || set) + extra;
+  }
+  return { total, fromSettings };
+}
+
+// What went into each budget group in a month: own expenses, each person's share of shared
+// expenses, and investments. { bucketId: { total, parts: [{ label, a }] } }
+function budgetActuals(ym, who = filter) {
+  const ps = peopleIn(who);
+  const out = Object.fromEntries(BUCKETS.map((b) => [b.id, { total: 0, parts: new Map() }]));
+  const add = (bucket, key, label, a) => {
+    if (!a) return;
+    const g = out[bucket] ?? out.needs;
+    g.total += a;
+    const part = g.parts.get(key) ?? { label, a: 0 };
+    part.a += a;
+    g.parts.set(key, part);
+  };
+  for (const i of doc.items) {
+    if (!i.date.startsWith(ym)) continue;
+    const a = i.kind === "personal" ? (ps.includes(i.owner) ? i.a : 0) : ps.reduce((s, p) => s + i.a * (i.shares?.[p] ?? 0), 0);
+    const c = catOf(i.cat);
+    add(bucketOfCat(i.cat), `c:${c.id}`, `${c.emoji} ${c.name}`, a);
+  }
+  for (const i of doc.investments ?? []) {
+    if (!i.date.startsWith(ym) || !ps.includes(i.owner)) continue;
+    const [id, emoji, name] = investType(i.type);
+    add(i.bucket, `i:${id}`, `${emoji} ${name}`, i.a);
+  }
+  for (const g of Object.values(out)) g.parts = [...g.parts.values()].sort((a, b) => b.a - a.a);
+  return out;
+}
+
 // Who owes whom over all time (shared expenses, borrowed cards and payments).
 const balances = () => settleUp(doc);
 
@@ -135,7 +202,7 @@ const balances = () => settleUp(doc);
 function render() {
   if (!doc) return;
   if (filter !== "all" && !doc.people.includes(filter)) filter = me() ?? "all";
-  for (const el of document.querySelectorAll("[data-only]")) el.hidden = el.dataset.only !== screen;
+  for (const el of document.querySelectorAll("[data-only]")) el.hidden = el.dataset.only !== screen && !(view === "invest" && el.id === "personFilter");
   for (const a of document.querySelectorAll(".screen-tabs a")) {
     a.classList.toggle("active", a.dataset.screen === screen);
     if (a.dataset.screen === screen) a.setAttribute("aria-current", "page");
@@ -164,8 +231,150 @@ function render() {
   renderSummary(items);
   renderLog();
   renderPayments();
+  renderBudget();
+  renderInvest();
+  $(".fab").setAttribute("aria-label", view === "invest" ? "Add investment" : "Add expense");
   if ($("#settingsDlg").open) renderSettings();
 }
+
+// ---------------------------------------------------------------- budget check (📊 Overview)
+
+function renderBudget() {
+  if (screen !== "personal") return;
+  const { total: income, fromSettings } = budgetIncome(month);
+  const act = budgetActuals(month);
+  const current = month === thisMonth();
+  const who = filter === "all" ? "both of you" : filter;
+  const pctOf = (a) => (income ? `${Math.round((a / income) * 100)}% of income` : "");
+  const rows = BUCKETS.map((b) => {
+    const a = act[b.id].total;
+    const bench = income * b.pct;
+    let status = "", cls = "todo", ratio = bench ? a / bench : 0;
+    if (!income) status = "—";
+    else if (b.kind === "spend") {
+      if (a > bench) [status, cls] = [`⚠️ Over by ${money(a - bench)}`, "over"];
+      else if (ratio >= 0.9) [status, cls] = [`${money(bench - a)} left`, "near"];
+      else [status, cls] = [`✅ ${money(bench - a)} left`, "ok"];
+    } else if (a >= bench) [status, cls] = [`✅ On target${a > bench ? ` (+${money(a - bench)})` : ""}`, "ok"];
+    else if (current) [status, cls] = [`${money(bench - a)} to go`, "todo"];
+    else [status, cls] = [`Short by ${money(bench - a)}`, "near"];
+    const meterCls = b.kind === "spend" ? (ratio > 1 ? " over" : ratio >= 0.9 ? " near" : "") : "";
+    const parts = act[b.id].parts.slice(0, 6).map((x) => `${esc(x.label)} ${money(x.a)}`).join(" · ");
+    return `<tr class="b-${b.kind}">
+      <th scope="row"><span class="b-name"><span>${b.emoji} ${esc(b.name)}</span><small>${Math.round(b.pct * 100)}% of income${b.id === "debt" ? " · investment if no debt" : ""}</small></span>
+        ${parts ? `<span class="b-cats">${parts}</span>` : ""}</th>
+      <td>${income ? money(bench) : "—"}</td>
+      <td><b>${money(a)}</b>${income ? `<br><small>${pctOf(a)}</small><div class="meter${meterCls}"><span style="width:${Math.min(ratio, 1) * 100}%"></span></div>
+        <span class="b-status b-inline ${cls}">${status}</span>` : ""}</td>
+      <td class="b-st"><span class="b-status ${cls}">${status}</span></td>
+    </tr>`;
+  }).join("");
+  const spent = BUCKETS.filter((b) => b.kind === "spend").reduce((s, b) => s + act[b.id].total, 0);
+  const saved = SAVE_BUCKETS.reduce((s, b) => s + act[b.id].total, 0);
+  const left = income - spent - saved;
+  const foot = income ? `<tr><th scope="row">Total<br><small>Spent ${money(spent)} · saved ${money(saved)}</small></th><td>${money(income)}</td><td>${money(spent + saved)}<br><small>${pctOf(spent + saved)}</small>
+    <span class="b-status b-inline ${left < 0 ? "over" : "todo"}">${left < 0 ? `⚠️ ${money(-left)} over income` : `${money(left)} not yet used`}</span></td>
+    <td class="b-st"><span class="b-status ${left < 0 ? "over" : "todo"}">${left < 0 ? `⚠️ ${money(-left)} more than income` : `${money(left)} not yet used`}</span></td></tr>` : "";
+  $("#budgetTable").innerHTML = `
+    <thead><tr><th scope="col">Group</th><th scope="col">Benchmark</th><th scope="col">Actual</th><th scope="col" class="b-st">Status</th></tr></thead>
+    <tbody>${rows}</tbody>${foot ? `<tfoot>${foot}</tfoot>` : ""}`;
+  $("#budgetNote").textContent = income
+    ? `${monthName(month)} · ${who} · income ${money(income)}${fromSettings ? " (take-home pay from Settings where no salary was recorded)" : ""}. Shared expenses count at each person's share; investments come from 📈 Invest.`
+    : `No income for ${monthName(month)} yet. Record your salary as 💰 Income, or set your monthly take-home pay under ⚙️ Income & groups, to compare against the benchmarks.`;
+}
+$("#budgetSettings").addEventListener("click", () => {
+  if (!doc) return;
+  renderSettings();
+  $("#settingsDlg").showModal();
+  $("#budgetHeading").scrollIntoView({ block: "start" });
+});
+
+// ---------------------------------------------------------------- 📈 invest
+
+function renderInvest() {
+  const ps = peopleIn(filter);
+  const all = (doc.investments ?? []).filter((i) => ps.includes(i.owner));
+  const inMonth = all.filter((i) => i.date.startsWith(month));
+  const year = month.slice(0, 4);
+  const inYear = all.filter((i) => i.date.startsWith(year) && i.date.slice(0, 7) <= month);
+  const who = filter === "all" ? "Both of you" : filter;
+  const last = sum(all.filter((i) => i.date.startsWith(shiftMonth(month, -1))));
+  $("#i1Label").textContent = `${who} · ${monthName(month, { month: "short" })}`;
+  $("#i1").textContent = money(sum(inMonth));
+  $("#i1Sub").textContent = `${inMonth.length} entr${inMonth.length === 1 ? "y" : "ies"} · ${monthName(shiftMonth(month, -1), { month: "short" })}: ${money(last)}`;
+
+  const { total: income } = budgetIncome(month);
+  const act = budgetActuals(month);
+  const target = income * SAVE_BUCKETS.reduce((s, b) => s + b.pct, 0);
+  const put = SAVE_BUCKETS.reduce((s, b) => s + act[b.id].total, 0);
+  $("#i2").textContent = income ? money(target) : "—";
+  $("#i2Sub").textContent = income ? `40% of income · ${Math.round((put / target) * 100)}% reached${put < target ? `, ${money(target - put)} to go` : " ✅"}` : "Add income to set a target";
+  $("#i2Meter").querySelector("span").style.width = `${income ? Math.min(put / target, 1) * 100 : 0}%`;
+
+  const monthsSoFar = Number(month.slice(5));
+  $("#i3Label").textContent = `${year} so far`;
+  $("#i3").textContent = money(sum(inYear));
+  $("#i3Sub").textContent = `${money(sum(inYear) / monthsSoFar)} a month on average`;
+  const first = [...all].sort((a, b) => a.date.localeCompare(b.date))[0];
+  $("#i4").textContent = money(sum(all));
+  $("#i4Sub").textContent = first ? `${all.length} entr${all.length === 1 ? "y" : "ies"} since ${fmtDay(first.date, { month: "short", day: "numeric", year: "numeric" })}` : "Nothing yet";
+
+  $("#investGoalNote").textContent = income
+    ? `${monthName(month)}: what went into each goal (investments here, plus any expense categories set to these groups) against its share of ${money(income)} income.`
+    : `${monthName(month)}: what went into each goal. Add income to compare against the benchmarks.`;
+  $("#investGoals").innerHTML = SAVE_BUCKETS.map((b) => {
+    const a = act[b.id].total;
+    const bench = income * b.pct;
+    const ever = sum(all.filter((i) => i.bucket === b.id));
+    return `<li>
+      <div class="g-top"><span>${b.emoji} <b>${esc(b.name)}</b> <span class="muted small">${Math.round(b.pct * 100)}%</span></span>
+        <span><b>${money(a)}</b>${income ? ` <span class="muted small">of ${money(bench)}</span>` : ""}</span></div>
+      <div class="meter"><span style="width:${bench ? Math.min(a / bench, 1) * 100 : 0}%"></span></div>
+      <span class="muted small">${esc(b.hint)} · ${money(ever)} invested in all</span>
+    </li>`;
+  }).join("");
+
+  const byType = INVEST_TYPES.map(([id, emoji, name], n) => ({ id, emoji, name, n, a: sum(all.filter((i) => investType(i.type)[0] === id)) })).filter((x) => x.a).sort((a, b) => b.a - a.a);
+  const total = sum(all);
+  $("#investTypes").innerHTML = byType.length ? byType.map((x) => `<li><span class="cat-icon" style="--c:${catColor(x.n)}"><span>${x.emoji}</span></span>
+    <span class="cat-main"><b>${esc(x.name)}</b><span class="muted small">${Math.round((x.a / total) * 100)}%</span></span>
+    <span class="cat-amt"><b>${money(x.a)}</b></span></li>`).join("") : `<li class="muted small">Nothing invested yet.</li>`;
+
+  $("#investListTitle").textContent = month === thisMonth() ? "This month" : monthName(month);
+  const byDay = new Map();
+  for (const i of [...inMonth].sort((a, b) => b.date.localeCompare(a.date) || b.t - a.t)) {
+    if (!byDay.has(i.date)) byDay.set(i.date, []);
+    byDay.get(i.date).push(i);
+  }
+  $("#investList").innerHTML = byDay.size ? [...byDay].map(([d, list]) => `
+    <section class="tx-day">
+      <h3 class="tx-date"><span>${dayHeading(d)}</span><span class="in">+${money(sum(list))}</span></h3>
+      <ul class="tx-card">${list.map(investRow).join("")}</ul>
+    </section>`).join("")
+    : `<div class="tx-empty"><span aria-hidden="true">📈</span><p>Nothing invested ${month === thisMonth() ? "this month" : `in ${monthName(month)}`} yet.</p><button type="button" class="btn" data-add>＋ Add investment</button></div>`;
+}
+
+function investRow(i) {
+  const [, emoji, name] = investType(i.type);
+  const chips = [];
+  if (filter === "all") chips.push(esc(i.owner));
+  if (i.where) chips.push(esc(i.where));
+  chips.push(`${bucketInfo(i.bucket).emoji} ${esc(bucketInfo(i.bucket).name)}`);
+  return `<li><button type="button" class="tx income" data-invest="${esc(i.id)}" aria-label="Edit ${esc(name)} ${money(i.a)}">
+    <span class="tx-icon in"><span>${emoji}</span></span>
+    <span class="tx-main">
+      <b>${esc(name)}</b>
+      <span class="tx-chips">${chips.map((x) => `<span class="tx-chip">${x}</span>`).join("")}</span>
+      ${i.note ? `<span class="tx-note">${esc(i.note)}</span>` : ""}
+    </span>
+    <span class="tx-amt in"><b>${money(i.a)}</b></span>
+  </button></li>`;
+}
+$("#investList").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-invest]");
+  if (b) openInvest(doc.investments.find((i) => i.id === b.dataset.invest));
+});
+$("#addInvestBtn").addEventListener("click", () => openInvest());
 
 // ---------------------------------------------------------------- 🏠 home view
 
@@ -385,6 +594,9 @@ $("#txList").addEventListener("click", (e) => {
 
 function setView(next, fold) {
   view = next;
+  // #invest opens 📈 Invest (e.g. from a notification); other views use #personal / #shared.
+  if (next === "invest") history.replaceState(null, "", `${location.pathname}#invest`);
+  else if (location.hash === "#invest") history.replaceState(null, "", `${location.pathname}#${screen}`);
   if (fold !== undefined) openFold(fold);
   render();
   if (fold) $(`#${fold}`)?.scrollIntoView({ block: "start" });
@@ -1111,13 +1323,73 @@ $("#incomeDelete").addEventListener("click", async () => {
   if (await sync.runOp({ op: "deleteIncome", id: editingIncome.id }, "Removed")) $("#incomeDlg").close();
 });
 
-// Expense / Income switch at the top of the add form (new personal entries only).
+// ---------------------------------------------------------------- add or edit an investment
+
+let editingInvest = null;
+const investForm = $("#investForm");
+let investBucketTouched = false;
+
+function openInvest(item = null, prefill = {}) {
+  if (!doc) return;
+  editingInvest = item;
+  investBucketTouched = !!item;
+  const f = investForm.elements;
+  investForm.reset();
+  f.date.value = item?.date ?? prefill.date ?? localToday();
+  f.date.max = localToday();
+  f.amount.value = item ? (item.a / 100).toFixed(2) : "";
+  f.where.value = item?.where ?? "";
+  f.note.value = item?.note ?? "";
+  const type = item?.type ?? store.get("daily.lastInvestType") ?? "stocks";
+  chips("#investTypeChoices", "investType", INVEST_TYPES.map(([id, e, n]) => ({ value: id, label: `<span class="emoji">${e}</span>${esc(n)}` })), type);
+  chips("#investBucketChoices", "investBucket", SAVE_BUCKETS.map((b) => ({ value: b.id, label: `<span class="emoji">${b.emoji}</span>${esc(b.name)} <span class="muted small">${Math.round(b.pct * 100)}%</span>` })),
+    item?.bucket ?? investType(type)[3]);
+  chips("#investOwners", "investOwner", doc.people.map((p) => ({ value: p, label: esc(p) })), item?.owner ?? me() ?? (filter !== "all" ? filter : doc.people[0]));
+  $("#investTitle").textContent = item ? "Edit investment" : "Add investment";
+  $("#investSubmit").textContent = item ? "Save" : "Add investment";
+  $("#investDelete").hidden = !item;
+  $("#investDlg").showModal();
+  if (!item) setTimeout(() => f.amount.focus(), 50);
+}
+
+// Picking a kind picks the goal it usually counts toward, until the goal is picked by hand.
+investForm.addEventListener("change", (e) => {
+  if (e.target.name === "investBucket") investBucketTouched = true;
+  if (e.target.name !== "investType" || investBucketTouched) return;
+  const input = investForm.querySelector(`input[name="investBucket"][value="${investType(e.target.value)[3]}"]`);
+  if (input) input.checked = true;
+});
+
+investForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const f = investForm.elements;
+  const a = parseCents(f.amount.value);
+  if (!(a > 0)) return toast("Enter an amount, e.g. 500");
+  const pick = (n) => investForm.querySelector(`input[name="${n}"]:checked`)?.value ?? "";
+  const body = { date: f.date.value, a, type: pick("investType"), bucket: pick("investBucket"), owner: pick("investOwner"), where: f.where.value, note: f.note.value };
+  const ok = editingInvest
+    ? await sync.runOp({ op: "updateInvestment", id: editingInvest.id, ...body }, `Saved ${money(a)}`)
+    : await sync.runOp({ op: "addInvestment", ...body }, `📈 Added ${money(a)}`);
+  if (!ok) return;
+  store.set("daily.lastInvestType", body.type);
+  if (body.date.slice(0, 7) !== month) month = body.date.slice(0, 7);
+  $("#investDlg").close();
+  render();
+});
+$("#investCancel").addEventListener("click", () => $("#investDlg").close());
+$("#investDelete").addEventListener("click", async () => {
+  if (!editingInvest || !confirm("Delete this investment?")) return;
+  if (await sync.runOp({ op: "deleteInvestment", id: editingInvest.id }, "Removed")) $("#investDlg").close();
+});
+
+// Expense / Income / Invest switch at the top of the add form (new personal entries only).
 $("#kindSwitch").addEventListener("change", (e) => {
-  if (e.target.value !== "income") return;
+  if (e.target.value === "expense") return;
   const date = form.elements.date.value;
   e.target.form.querySelector('input[name="entryKind"][value="expense"]').checked = true;
   $("#addDlg").close();
-  openIncome(null, { date });
+  if (e.target.value === "income") openIncome(null, { date });
+  else openInvest(null, { date });
 });
 
 function openAdd(prefill = {}, item = null) {
@@ -1164,7 +1436,7 @@ $("#addCancel").addEventListener("click", () => $("#addDlg").close());
 $("#addDelete").addEventListener("click", async () => {
   if (editing && (await sync.runOp({ op: "deleteItem", id: editing.id }, `Deleted ${money(editing.a)}`))) $("#addDlg").close();
 });
-document.addEventListener("click", (e) => { if (e.target.closest("[data-add]")) openAdd(); });
+document.addEventListener("click", (e) => { if (e.target.closest("[data-add]")) (view === "invest" ? openInvest() : openAdd()); });
 
 form.addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -1218,9 +1490,15 @@ function renderSettings() {
   renderGuideEdit();
   if ($("#settingsDlg").contains(document.activeElement)) return;
   $("#peopleInputs").innerHTML = doc.people.map((p, n) => `<label>Person ${n + 1} <input name="p${n}" value="${esc(p)}" maxlength="30" required /></label>`).join("");
-  $("#catList").innerHTML = doc.categories.map((c) => `<li data-id="${esc(c.id)}">
+  $("#budgetInputs").innerHTML = doc.people.map((p) => `<label>${esc(p)}'s monthly take-home pay (S$)
+    <input name="${esc(p)}" inputmode="decimal" autocomplete="off" placeholder="e.g. 4,500" value="${doc.budget?.income?.[p] ? (doc.budget.income[p] / 100).toFixed(2) : ""}" /></label>`).join("");
+  const bucketSelect = (sel) => BUCKETS.map((b) => `<option value="${b.id}" ${b.id === sel ? "selected" : ""}>${b.emoji} ${esc(b.name)}</option>`).join("");
+  $("#catAddBucket").innerHTML = bucketSelect("needs");
+  $("#catForm").classList.add("has-bucket");
+  $("#catList").innerHTML = doc.categories.map((c) => `<li data-id="${esc(c.id)}" class="has-bucket">
     <input class="emoji-in" name="emoji" value="${esc(c.emoji)}" maxlength="8" aria-label="Emoji" />
     <input name="name" value="${esc(c.name)}" maxlength="40" aria-label="Category name" />
+    <select name="bucket" aria-label="Budget group for ${esc(c.name)}">${bucketSelect(c.bucket ?? "needs")}</select>
     <span class="acts"><button type="button" class="icon-btn" data-remove-cat title="Remove">🗑</button></span></li>`).join("");
 }
 
@@ -1242,15 +1520,27 @@ $("#peopleForm").addEventListener("submit", (e) => {
 });
 $("#catList").addEventListener("change", (e) => {
   const li = e.target.closest("li");
-  sync.runOp({ op: "editCategory", id: li.dataset.id, name: li.querySelector('[name="name"]').value, emoji: li.querySelector('[name="emoji"]').value });
+  sync.runOp({ op: "editCategory", id: li.dataset.id, name: li.querySelector('[name="name"]').value, emoji: li.querySelector('[name="emoji"]').value, bucket: li.querySelector('[name="bucket"]').value });
 });
 $("#catList").addEventListener("click", (e) => {
   if (e.target.closest("[data-remove-cat]")) sync.runOp({ op: "removeCategory", id: e.target.closest("li").dataset.id }, "Category removed");
 });
 $("#catForm").addEventListener("submit", async (e) => {
   e.preventDefault();
-  const { name, emoji } = Object.fromEntries(new FormData(e.target));
-  if (await sync.runOp({ op: "addCategory", name, emoji }, `Added ${name}`)) e.target.reset();
+  const { name, emoji, bucket } = Object.fromEntries(new FormData(e.target));
+  if (await sync.runOp({ op: "addCategory", name, emoji, bucket }, `Added ${name}`)) e.target.reset();
+});
+$("#budgetForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const income = {};
+  for (const input of e.target.querySelectorAll("input")) {
+    const v = input.value.trim();
+    if (!v) continue;
+    const c = parseCents(v);
+    if (!(c > 0)) return toast(`Enter ${input.name}'s pay as a number, e.g. 4500`);
+    income[input.name] = c;
+  }
+  if (await sync.runOp({ op: "updateBudget", income }, "Incomes saved")) renderSettingsNow();
 });
 
 $("#csvBtn").addEventListener("click", () => {
@@ -1292,6 +1582,8 @@ $("#nextMonth").addEventListener("click", () => { month = shiftMonth(month, 1); 
 
 function readScreen() {
   screen = location.hash === "#shared" ? "shared" : "personal";
+  if (location.hash === "#invest") view = "invest";
+  else if (view === "invest") view = "home";
   openCell = null;
   gridToTop = true;
   render();

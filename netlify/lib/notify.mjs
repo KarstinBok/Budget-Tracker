@@ -67,6 +67,11 @@ const describers = {
       const a = actorOf(doc, by, entry.owner);
       return { a, text: `${a.label} imported ${entry.count} expenses (${money(entry.total)}) from ${entry.source}`, url: "/daily/#personal" };
     }
+    if (body.op === "addInvestment") {
+      const i = doc.investments.at(-1);
+      const a = actorOf(doc, by, i.owner);
+      return { a, text: `${a.label} invested ${money(i.a)}${i.where ? ` in ${i.where}` : ""}${a.person === i.owner ? "" : ` for ${i.owner}`}`, url: "/daily/#invest" };
+    }
     if (body.op === "addSettlement") {
       const s = doc.settlements.at(-1);
       const a = actorOf(doc, by, s.from);

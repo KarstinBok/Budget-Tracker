@@ -9,6 +9,10 @@
 // Cards: each belongs to one person and lists the categories it's meant for. An expense can
 // say which card paid. Using someone else's card on a personal expense means owing them the
 // whole amount; on a shared expense the card's owner is the one who paid.
+//
+// Budget check: each category belongs to one of five groups, each with a share of income
+// as its benchmark (BUCKETS). Investments are tracked on their own (doc.investments), each
+// counting toward debt / short-term / long-term.
 
 import { randomUUID } from "node:crypto";
 import { createDocHandler, fail, str } from "../lib/shared-doc.mjs";
@@ -25,14 +29,14 @@ function defaultDoc() {
     updatedAt: Date.now(),
     people: ["Karstin", "Lilin"],
     categories: [
-      { id: "food", name: "Food & Drinks", emoji: "🍜" },
-      { id: "groceries", name: "Groceries", emoji: "🛒" },
-      { id: "transport", name: "Transport", emoji: "🚇" },
-      { id: "bills", name: "Bills & Home", emoji: "🧾" },
-      { id: "shopping", name: "Shopping", emoji: "🛍️" },
-      { id: "health", name: "Health", emoji: "💊" },
-      { id: "fun", name: "Fun", emoji: "🎬" },
-      { id: "other", name: "Other", emoji: "📦" },
+      { id: "food", name: "Food & Drinks", emoji: "🍜", bucket: "needs" },
+      { id: "groceries", name: "Groceries", emoji: "🛒", bucket: "needs" },
+      { id: "transport", name: "Transport", emoji: "🚇", bucket: "needs" },
+      { id: "bills", name: "Bills & Home", emoji: "🧾", bucket: "needs" },
+      { id: "shopping", name: "Shopping", emoji: "🛍️", bucket: "surplus" },
+      { id: "health", name: "Health", emoji: "💊", bucket: "needs" },
+      { id: "fun", name: "Fun", emoji: "🎬", bucket: "surplus" },
+      { id: "other", name: "Other", emoji: "📦", bucket: "surplus" },
     ],
     // { id, kind: "personal" | "shared", date, cat, a: cents, note, by, t,
     //   owner (personal), paidBy + shares (shared) }
@@ -45,9 +49,25 @@ function defaultDoc() {
     settlements: [],
     // Money coming in (friends paying you back, winnings, pay, …)
     incomes: [],
+    // Money put into investments, savings or paying off debt:
+    // { id, owner, date, a, bucket: "debt" | "short" | "long", type, where, note, by, t }
+    investments: [],
+    // Monthly take-home pay per person (cents), used when no salary is recorded that month.
+    budget: { income: {} },
     log: [],
   };
 }
+
+// The five budget groups and their benchmark share of income.
+export const BUCKETS = { needs: 0.55, surplus: 0.05, debt: 0.1, short: 0.15, long: 0.15 };
+const BUCKET_NAMES = { needs: "Non-negotiables", surplus: "Surplus", debt: "Debt / investment", short: "Short-term savings", long: "Long-term savings" };
+const SAVING_BUCKETS = ["debt", "short", "long"];
+// Where the built-in categories go; any other category starts as a non-negotiable.
+const DEFAULT_BUCKET = { food: "needs", groceries: "needs", transport: "needs", bills: "needs", health: "needs", shopping: "surplus", fun: "surplus", other: "surplus" };
+const bucketOf = (value, fallback = "needs") => (value in BUCKETS ? value : fallback);
+
+// Kinds of investment and the goal each counts toward unless another is picked.
+const INVEST_TYPES = { stocks: "long", robo: "long", fixed: "short", savings: "short", cpf: "long", insurance: "long", crypto: "long", debt: "debt", other: "long" };
 
 const MAX_CARDS = 60;
 
@@ -70,6 +90,10 @@ function normalize(doc) {
   doc.incomes ??= [];
   // Imports from other apps (e.g. Spendee): { id, source, by, t, count, total }, so one can be undone.
   doc.imports ??= [];
+  doc.investments ??= [];
+  doc.budget ??= {};
+  doc.budget.income ??= {};
+  for (const c of doc.categories) c.bucket = bucketOf(c.bucket, DEFAULT_BUCKET[c.id] ?? "needs");
   return doc;
 }
 
@@ -150,6 +174,17 @@ function readIncome(doc, body) {
   }
   return inc;
 }
+function readInvestment(doc, body) {
+  const type = body.type in INVEST_TYPES ? body.type : "other";
+  return {
+    owner: person(doc, body.owner, "whose investment this is"),
+    date: date(body.date), a: cents(body.a),
+    bucket: SAVING_BUCKETS.includes(body.bucket) ? body.bucket : INVEST_TYPES[type],
+    type, where: str(body.where, 40), note: str(body.note, 80),
+  };
+}
+const describeInvestment = (i) => `${i.owner}'s ${money(i.a)} into ${i.where || "an investment"} (${BUCKET_NAMES[i.bucket].toLowerCase()})`;
+
 const describeIncome = (i) => `${i.owner}'s ${INCOME_NAMES[i.source]} of S$${(i.a / 100).toFixed(2)}${i.from ? ` from ${i.from}` : ""}`;
 
 function describe(doc, item, cat) {
@@ -243,6 +278,38 @@ function applyOp(doc, body, by) {
       return `removed ${describeIncome(old)}`;
     }
 
+    case "addInvestment": {
+      if (doc.investments.length >= MAX_ITEMS) fail("Too many entries");
+      const inv = readInvestment(doc, body);
+      doc.investments.push({ id: randomUUID(), ...inv, by, t: Date.now() });
+      return `added ${describeInvestment(inv)}`;
+    }
+
+    case "updateInvestment": {
+      const old = doc.investments.find((i) => i.id === body.id);
+      if (!old) fail("This investment was deleted by someone else", 409);
+      Object.assign(old, readInvestment(doc, body), { editedBy: by, editedAt: Date.now() });
+      return `edited ${describeInvestment(old)}`;
+    }
+
+    case "deleteInvestment": {
+      const old = doc.investments.find((i) => i.id === body.id);
+      if (!old) return null;
+      doc.investments = doc.investments.filter((i) => i !== old);
+      return `removed ${describeInvestment(old)}`;
+    }
+
+    case "updateBudget": {
+      // Monthly take-home pay per person, in cents (0 or blank: not set).
+      const income = {};
+      for (const p of doc.people) {
+        const c = Math.round(Number(body.income?.[p]));
+        if (Number.isFinite(c) && c > 0 && c <= MAX_CENTS) income[p] = c;
+      }
+      doc.budget.income = income;
+      return `updated the monthly incomes for the budget check`;
+    }
+
     case "addItem": {
       if (doc.items.length >= MAX_ITEMS) fail("Too many expenses");
       const { item, cat } = readItem(doc, body);
@@ -297,6 +364,9 @@ function applyOp(doc, body, by) {
       for (const s of doc.settlements) Object.assign(s, { from: rename(s.from), to: rename(s.to) });
       for (const g of doc.cardGuide ?? []) g.picks = Object.fromEntries(Object.entries(g.picks ?? {}).map(([p, v]) => [rename(p), v]));
       for (const c of doc.cards) c.owner = rename(c.owner);
+      for (const i of doc.incomes) i.owner = rename(i.owner);
+      for (const i of doc.investments) i.owner = rename(i.owner);
+      doc.budget.income = Object.fromEntries(Object.entries(doc.budget.income).map(([p, v]) => [rename(p), v]));
       doc.people = people;
       return `updated the people to ${people.join(" and ")}`;
     }
@@ -308,7 +378,7 @@ function applyOp(doc, body, by) {
       const base = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "cat";
       let id = base;
       for (let n = 2; doc.categories.some((c) => c.id === id); n++) id = `${base}-${n}`;
-      doc.categories.push({ id, name, emoji: str(body.emoji, 8) || "💸" });
+      doc.categories.push({ id, name, emoji: str(body.emoji, 8) || "💸", bucket: bucketOf(body.bucket) });
       return `added the category ${name}`;
     }
 
@@ -317,6 +387,11 @@ function applyOp(doc, body, by) {
       if (!cat) fail("That category was removed");
       cat.name = str(body.name, 40) || cat.name;
       cat.emoji = str(body.emoji, 8) || cat.emoji;
+      const bucket = bucketOf(body.bucket, cat.bucket);
+      if (bucket !== cat.bucket) {
+        cat.bucket = bucket;
+        return `moved ${cat.emoji} ${cat.name} to ${BUCKET_NAMES[bucket]}`;
+      }
       return `renamed a category to ${cat.emoji} ${cat.name}`;
     }
 
