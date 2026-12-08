@@ -63,7 +63,9 @@ export const BUCKETS = { needs: 0.55, surplus: 0.05, debt: 0.1, short: 0.15, lon
 const BUCKET_NAMES = { needs: "Non-negotiables", surplus: "Surplus", debt: "Debt / investment", short: "Short-term savings", long: "Long-term savings" };
 const SAVING_BUCKETS = ["debt", "short", "long"];
 // Where the built-in categories go; any other category starts as a non-negotiable.
-const DEFAULT_BUCKET = { food: "needs", groceries: "needs", transport: "needs", bills: "needs", health: "needs", shopping: "surplus", fun: "surplus", other: "surplus" };
+// Categories in a saving group (debt, short-term, long-term), like Syfe and Investment, are
+// money put aside, not spending: the app leaves them out of spending and shows them under 📈 Invest.
+const DEFAULT_BUCKET = { food: "needs", groceries: "needs", transport: "needs", bills: "needs", health: "needs", shopping: "surplus", fun: "surplus", other: "surplus", syfe: "long", investment: "long", investments: "long" };
 const bucketOf = (value, fallback = "needs") => (value in BUCKETS ? value : fallback);
 
 // Kinds of investment and the goal each counts toward unless another is picked.

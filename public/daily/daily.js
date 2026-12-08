@@ -8,7 +8,7 @@ import {
   $, esc, store, localToday, fmtDay, timeAgo, toast, downloadFile,
   myName, setupIdentity, createSync, launchAction, returnHomeAfter, fetchJson, postJson, checkIdentity,
 } from "/common.js";
-import { borrowedOf, settleUp } from "/calc.js";
+import { borrowedOf, settleUp, isSavingItem, spendingItems } from "/calc.js";
 
 let doc = null;
 let screen = "personal";
@@ -111,8 +111,10 @@ const catOf = (id) => doc.categories.find((c) => c.id === id) ?? { id, name: "Ot
 // ---------------------------------------------------------------- data
 
 // The expenses this screen shows for a month.
+// Expenses in a saving group's category (e.g. Syfe, Investment) are investments, not
+// spending: they're left out here and shown under 📈 Invest.
 function itemsFor(ym, who = filter) {
-  return doc.items.filter((i) => i.kind === screen && i.date.startsWith(ym) &&
+  return spendingItems(doc).filter((i) => i.kind === screen && i.date.startsWith(ym) &&
     (screen === "shared" || who === "all" || i.owner === who));
 }
 
@@ -291,9 +293,28 @@ $("#budgetSettings").addEventListener("click", () => {
 
 // ---------------------------------------------------------------- 📈 invest
 
+// Everything put into investments: entries made under 📈 Invest, plus expenses in a saving
+// group's category (e.g. Syfe, Investment), counted at the chosen people's share.
+function investEntries(who = filter) {
+  const ps = peopleIn(who);
+  const out = [];
+  for (const i of doc.investments ?? []) {
+    if (!ps.includes(i.owner)) continue;
+    const [id, emoji, name] = investType(i.type);
+    out.push({ key: `i:${id}`, emoji, name, a: i.a, date: i.date, t: i.t, bucket: i.bucket, owner: i.owner, where: i.where, note: i.note, inv: i });
+  }
+  for (const i of doc.items) {
+    if (!isSavingItem(doc, i)) continue;
+    const a = i.kind === "personal" ? (ps.includes(i.owner) ? i.a : 0) : ps.reduce((s, p) => s + i.a * (i.shares?.[p] ?? 0), 0);
+    if (!a) continue;
+    const c = catOf(i.cat);
+    out.push({ key: `c:${c.id}`, emoji: c.emoji, name: c.name, a, date: i.date, t: i.t, bucket: c.bucket, owner: i.owner ?? "Shared", where: cardOf(i.card)?.name ?? "", note: i.note, item: i });
+  }
+  return out;
+}
+
 function renderInvest() {
-  const ps = peopleIn(filter);
-  const all = (doc.investments ?? []).filter((i) => ps.includes(i.owner));
+  const all = investEntries();
   const inMonth = all.filter((i) => i.date.startsWith(month));
   const year = month.slice(0, 4);
   const inYear = all.filter((i) => i.date.startsWith(year) && i.date.slice(0, 7) <= month);
@@ -320,7 +341,7 @@ function renderInvest() {
   $("#i4Sub").textContent = first ? `${all.length} entr${all.length === 1 ? "y" : "ies"} since ${fmtDay(first.date, { month: "short", day: "numeric", year: "numeric" })}` : "Nothing yet";
 
   $("#investGoalNote").textContent = income
-    ? `${monthName(month)}: what went into each goal (investments here, plus any expense categories set to these groups) against its share of ${money(income)} income.`
+    ? `${monthName(month)}: what went into each goal (entries here, plus expenses in categories like Syfe) against its share of ${money(income)} income.`
     : `${monthName(month)}: what went into each goal. Add income to compare against the benchmarks.`;
   $("#investGoals").innerHTML = SAVE_BUCKETS.map((b) => {
     const a = act[b.id].total;
@@ -334,11 +355,26 @@ function renderInvest() {
     </li>`;
   }).join("");
 
-  const byType = INVEST_TYPES.map(([id, emoji, name], n) => ({ id, emoji, name, n, a: sum(all.filter((i) => investType(i.type)[0] === id)) })).filter((x) => x.a).sort((a, b) => b.a - a.a);
-  const total = sum(all);
-  $("#investTypes").innerHTML = byType.length ? byType.map((x) => `<li><span class="cat-icon" style="--c:${catColor(x.n)}"><span>${x.emoji}</span></span>
-    <span class="cat-main"><b>${esc(x.name)}</b><span class="muted small">${Math.round((x.a / total) * 100)}%</span></span>
-    <span class="cat-amt"><b>${money(x.a)}</b></span></li>`).join("") : `<li class="muted small">Nothing invested yet.</li>`;
+  const groupBy = (list) => {
+    const m = new Map();
+    for (const e of list) {
+      const g = m.get(e.key) ?? { emoji: e.emoji, name: e.name, a: 0, n: 0 };
+      g.a += e.a;
+      g.n++;
+      m.set(e.key, g);
+    }
+    return [...m.values()].sort((a, b) => b.a - a.a);
+  };
+  const typeRows = (list, empty) => {
+    const total = sum(list);
+    return list.length ? groupBy(list).map((x, n) => `<li><span class="cat-icon" style="--c:${catColor(n)}"><span>${esc(x.emoji)}</span></span>
+      <span class="cat-main"><b>${esc(x.name)}</b><span class="muted small">${Math.round((x.a / total) * 100)}% · ${x.n} entr${x.n === 1 ? "y" : "ies"}</span></span>
+      <span class="cat-amt"><b>${money(x.a)}</b></span></li>`).join("") : `<li class="muted small">${empty}</li>`;
+  };
+  $("#investSummaryTitle").textContent = `Investment summary · ${monthName(month)}`;
+  $("#investMonthTypes").innerHTML = typeRows(inMonth, `Nothing invested in ${monthName(month)} yet.`);
+  $("#investMonthTotal").textContent = inMonth.length ? `${money(sum(inMonth))} in ${inMonth.length} entr${inMonth.length === 1 ? "y" : "ies"}. Not counted as spending.` : "";
+  $("#investTypes").innerHTML = typeRows(all, "Nothing invested yet.");
 
   $("#investListTitle").textContent = month === thisMonth() ? "This month" : monthName(month);
   const byDay = new Map();
@@ -354,25 +390,28 @@ function renderInvest() {
     : `<div class="tx-empty"><span aria-hidden="true">📈</span><p>Nothing invested ${month === thisMonth() ? "this month" : `in ${monthName(month)}`} yet.</p><button type="button" class="btn" data-add>＋ Add investment</button></div>`;
 }
 
-function investRow(i) {
-  const [, emoji, name] = investType(i.type);
+function investRow(e) {
   const chips = [];
-  if (filter === "all") chips.push(esc(i.owner));
-  if (i.where) chips.push(esc(i.where));
-  chips.push(`${bucketInfo(i.bucket).emoji} ${esc(bucketInfo(i.bucket).name)}`);
-  return `<li><button type="button" class="tx income" data-invest="${esc(i.id)}" aria-label="Edit ${esc(name)} ${money(i.a)}">
-    <span class="tx-icon in"><span>${emoji}</span></span>
+  if (filter === "all") chips.push(esc(e.owner));
+  if (e.where) chips.push(esc(e.where));
+  chips.push(`${bucketInfo(e.bucket).emoji} ${esc(bucketInfo(e.bucket).name)}`);
+  if (e.item) chips.push("🧾 From expenses");
+  const target = e.inv ? `data-invest="${esc(e.inv.id)}"` : `data-tx="${esc(e.item.id)}"`;
+  return `<li><button type="button" class="tx income" ${target} aria-label="Edit ${esc(e.name)} ${money(e.a)}">
+    <span class="tx-icon in"><span>${esc(e.emoji)}</span></span>
     <span class="tx-main">
-      <b>${esc(name)}</b>
+      <b>${esc(e.name)}</b>
       <span class="tx-chips">${chips.map((x) => `<span class="tx-chip">${x}</span>`).join("")}</span>
-      ${i.note ? `<span class="tx-note">${esc(i.note)}</span>` : ""}
+      ${e.note ? `<span class="tx-note">${esc(e.note)}</span>` : ""}
     </span>
-    <span class="tx-amt in"><b>${money(i.a)}</b></span>
+    <span class="tx-amt in"><b>${money(e.a)}</b></span>
   </button></li>`;
 }
 $("#investList").addEventListener("click", (e) => {
   const b = e.target.closest("[data-invest]");
-  if (b) openInvest(doc.investments.find((i) => i.id === b.dataset.invest));
+  if (b) return openInvest(doc.investments.find((i) => i.id === b.dataset.invest));
+  const tx = e.target.closest("[data-tx]");
+  if (tx) openAdd({}, doc.items.find((i) => i.id === tx.dataset.tx));
 });
 $("#addInvestBtn").addEventListener("click", () => openInvest());
 
@@ -394,7 +433,7 @@ function daysCounted(ym) {
 // Every month with spending on this screen (newest first), always including this month.
 function dataMonths() {
   const set = new Set([thisMonth()]);
-  for (const i of doc.items) {
+  for (const i of spendingItems(doc)) {
     if (i.kind === screen && (screen === "shared" || filter === "all" || i.owner === filter)) set.add(i.date.slice(0, 7));
   }
   return [...set].filter((m) => m <= thisMonth()).sort().reverse();
@@ -411,7 +450,7 @@ function monthlyAverages() {
 
 // Total spending a month for the current screen and person filter.
 function monthTotal(ym) {
-  return sum(doc.items.filter((i) => i.kind === screen && i.date.startsWith(ym) &&
+  return sum(spendingItems(doc).filter((i) => i.kind === screen && i.date.startsWith(ym) &&
     (screen === "shared" || filter === "all" || i.owner === filter)));
 }
 
@@ -563,7 +602,7 @@ function renderMonths() {
   const months = dataMonths();
   const avg = monthlyAverages();
   const rows = months.map((m) => {
-    const list = doc.items.filter((i) => i.kind === screen && i.date.startsWith(m) && (screen === "shared" || filter === "all" || i.owner === filter));
+    const list = spendingItems(doc).filter((i) => i.kind === screen && i.date.startsWith(m) && (screen === "shared" || filter === "all" || i.owner === filter));
     const total = sum(list);
     const days = daysCounted(m);
     const diff = avg.perMonth && m < thisMonth() ? Math.round(((total - avg.perMonth) / avg.perMonth) * 100) : null;
@@ -956,7 +995,7 @@ $("#cardDelete").addEventListener("click", async () => {
 
 // The table's expenses: this screen's kind and person filter, any date.
 function gridItems() {
-  return doc.items.filter((i) => i.kind === screen && (screen === "shared" || filter === "all" || i.owner === filter));
+  return spendingItems(doc).filter((i) => i.kind === screen && (screen === "shared" || filter === "all" || i.owner === filter));
 }
 
 const shiftDay = (iso, by) => new Date(Date.parse(iso + "T00:00:00Z") + by * 86400000).toISOString().slice(0, 10);
@@ -1450,7 +1489,7 @@ form.addEventListener("submit", async (e) => {
   const submit = $("#addSubmit");
   submit.disabled = true;
   const ok = await sync.runOp(editing ? { op: "updateItem", id: editing.id, ...body } : { op: "addItem", ...body },
-    `${editing ? "Saved" : "Added"} ${money(a)}`);
+    `${editing ? "Saved" : "Added"} ${money(a)}${isSavingItem(doc, body) ? " · it's an investment, so it's under 📈 Invest" : ""}`);
   submit.disabled = false;
   if (!ok) return;
   store.set(`daily.lastCat.${kind}`, body.cat);

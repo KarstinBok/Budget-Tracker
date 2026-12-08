@@ -3,6 +3,13 @@
 
 // ---------------------------------------------------------------- everyday expenses (/daily/)
 
+// An expense in a category set to a saving group (debt, short-term or long-term savings /
+// investment), e.g. Syfe or Investment: money put aside, so it isn't counted as spending.
+const SAVING_GROUPS = ["debt", "short", "long"];
+export const isSavingItem = (doc, item) => SAVING_GROUPS.includes(doc.categories?.find((c) => c.id === item.cat)?.bucket);
+// The expenses that count as spending.
+export const spendingItems = (doc) => doc.items.filter((i) => !isSavingItem(doc, i));
+
 // A personal expense paid with someone else's card: { from, to, card }, else null.
 export function borrowedOf(doc, item) {
   const card = item.kind === "personal" && item.card && doc.cards?.find((c) => c.id === item.card);
