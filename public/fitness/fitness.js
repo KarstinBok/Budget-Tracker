@@ -516,7 +516,7 @@ const pickRow = (f, kind) => {
   return `<li data-${kind}="${esc(f.id)}" role="button" tabindex="0">
     <button type="button" class="star-btn${fav ? " on" : ""}" data-star title="${fav ? "Remove from favourites" : "Add to favourites"}" aria-label="${fav ? "Remove" : "Add"} ${esc(f.name)} ${fav ? "from" : "to"} favourites" aria-pressed="${fav}">${fav ? "★" : "☆"}</button>
     <div class="item-main"><span class="item-note"><b>${esc(f.name)}</b></span>
-      <span class="item-meta">${f.amount ? `${esc(f.amount)} · ` : ""}P ${g(f.p)} · C ${g(f.c)} · F ${g(f.f)}</span>
+      <span class="item-meta">${kind === "recent" && f.person && f.person !== who ? `${esc(f.person)}'s · ` : ""}${f.amount ? `${esc(f.amount)} · ` : ""}P ${g(f.p)} · C ${g(f.c)} · F ${g(f.f)}</span>
       ${kind === "saved" && (f.recipe || f.ingredients?.length) ? `<details class="saved-recipe"><summary>Recipe</summary>
         ${f.ingredients?.length ? `<ul>${f.ingredients.map((i) => `<li>${esc(i.name)}${i.grams ? ` · ${r1(i.grams)} g` : ""} · ${fmt(i.kcal)} kcal</li>`).join("")}</ul>` : ""}
         ${f.recipe ? `<p>${esc(f.recipe).replace(/\n/g, "<br>")}</p>` : ""}</details>` : ""}</div>
@@ -525,20 +525,21 @@ const pickRow = (f, kind) => {
     <span class="recent-add" aria-hidden="true">＋</span></li>`;
 };
 
-// 🕒 Recent: this person's favourites first, then foods they logged before (newest first,
-// one per name and amount, leaving out ones already in favourites).
+// 🕒 Recent: this person's favourites first, then foods either of them logged before (newest
+// first, one per name and amount, leaving out ones already in favourites), so whatever one
+// person eats is ready for the other to add too.
 function renderRecent() {
   const q = norm($("#recentSearch").value);
   const match = (f) => !q || norm(f.name).includes(q);
-  // Most-logged first (times this person logged it in the last 60 days, by name), then A–Z.
+  // Most-logged first (times either of them logged it in the last 60 days, by name), then A–Z.
   const since = shiftDay(localToday(), -60);
   const uses = new Map();
-  for (const f of doc.foods) if (f.person === who && f.date >= since) uses.set(norm(f.name), (uses.get(norm(f.name)) ?? 0) + 1);
+  for (const f of doc.foods) if (f.date >= since) uses.set(norm(f.name), (uses.get(norm(f.name)) ?? 0) + 1);
   const used = (f) => uses.get(norm(f.name)) ?? 0;
   const favs = favouritesOf().filter(match).sort((a, b) => used(b) - used(a) || a.name.localeCompare(b.name));
   const seen = new Set(favouritesOf().map(foodKey));
   const list = [];
-  for (const f of doc.foods.filter((x) => x.person === who).sort((a, b) => b.t - a.t)) {
+  for (const f of [...doc.foods].sort((a, b) => b.t - a.t)) {
     const key = foodKey(f);
     if (seen.has(key) || !match(f)) continue;
     seen.add(key);

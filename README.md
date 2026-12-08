@@ -93,7 +93,7 @@ A calorie and macro diary for Karstin and Lilin, in the same app as the everyday
 
 - **📒 Diary:** each day in four meals (🌅 Breakfast, 🍱 Lunch, 🍎 Snacks, 🍲 Dinner), plus 🏃 Exercise and ⚖️ Weight. The top shows **Goal − Food + Exercise = Remaining** calories, and protein, carbs and fat against their goals. Tap a food to edit, move or delete it.
 - **Adding food in the app:** pick the meal, then
-  - **🕒 Recent:** foods you logged before, one tap to add again. **✏️ Manual:** type the numbers in.
+  - **🕒 Recent:** foods either of you logged before (shared, marked with whose they were), one tap to add again. **✏️ Manual:** type the numbers in.
   - Everything lands in a **Check before logging** list first, where you can untick items, change the portion (× 0.5, × 2) or any number.
 - **🎯 Goals:** sex, year of birth, height, current and goal weight, weekly goal (lose or gain up to 1 kg a week) and activity level set the daily calorie goal (Mifflin-St Jeor, never below 1,200 kcal for women or 1,500 for men), or set your own. Macros are a % split of calories (30/40/30 to start).
 - **Exercise:** pick an activity and the minutes; calories burned are worked out from your weight, or enter your watch's number. Exercise calories are added back to the day's goal.
