@@ -1105,7 +1105,7 @@ function renderWoItems(focus) {
   if (one) renderWoNav();
   $("#woItems").innerHTML = wo.items.map((x, i) => {
     const last = x.name.trim() ? lastTime(x.name) : null;
-    const allDone = x.sets.length && x.sets.every((s) => s.done);
+    const allDone = x.cardio ? !!x.done : x.sets.length && x.sets.every((s) => s.done);
     return `<div class="wo-ex${one && i !== cur ? " wo-off" : ""}${allDone ? " all-done" : ""}" data-i="${i}">
       <div class="wo-ex-head">
         <input data-k="name" value="${esc(x.name)}" list="woNames" maxlength="60" placeholder="Exercise, e.g. Squat" aria-label="Exercise ${i + 1}" />
@@ -1113,7 +1113,7 @@ function renderWoItems(focus) {
       </div>
       <p class="wo-last" data-last="${i}">${lastHint(i)}</p>
       <label class="wo-note"><span aria-hidden="true">⚙️</span><input data-k="note" value="${esc(x.note ?? "")}" maxlength="200" placeholder="${x.cardio ? "Settings, e.g. hill program, fan on" : "Machine settings, e.g. seat 4, back pad 2"}" aria-label="Machine settings for exercise ${i + 1}" /></label>
-      ${x.cardio ? cardioFields(x, i) : `<label class="wo-note wo-base"><span aria-hidden="true">🏋️</span><span class="muted small">Unloaded resistance</span><input data-k="baseKg" value="${esc(x.baseKg ?? "")}" inputmode="decimal" placeholder="0" aria-label="Resistance when unloaded, in kg, for exercise ${i + 1}" /><span class="muted small">kg</span></label>
+      ${x.cardio ? cardioFields(x, i) + (wo.id ? "" : `<div class="wo-ex-actions"><button type="button" class="btn${x.done ? "" : " ghost"}" data-wo-cardio-done aria-pressed="${!!x.done}" title="${x.done ? "Done (tap to undo)" : "Mark done and start the timer to the next exercise"}">${x.done ? "✓ Done" : "✓ Done, rest before the next exercise"}</button></div>`) : `<label class="wo-note wo-base"><span aria-hidden="true">🏋️</span><span class="muted small">Unloaded resistance</span><input data-k="baseKg" value="${esc(x.baseKg ?? "")}" inputmode="decimal" placeholder="0" aria-label="Resistance when unloaded, in kg, for exercise ${i + 1}" /><span class="muted small">kg</span></label>
       <div class="wo-sets">${x.sets.map((s, j) => {
         const ls = last?.sets[j] ?? last?.sets.at(-1);
         return `<div class="wo-set${s.done ? " done" : ""}">
@@ -1252,10 +1252,18 @@ $("#woItems").addEventListener("click", (e) => {
       set.done = true;
       unlockSound();
       if (!wo.startedAt) startTimer();
-      const finished = x.sets.every((t) => t.done);
-      const next = wo.items[i + 1];
-      startRest();
-      if (finished) toast(`✓ ${x.name} done${next ? ` · next: ${next.name || "another exercise"}` : ""}`);
+      if (x.sets.every((t) => t.done)) exerciseDone(i);
+      else startRest("set");
+    }
+    renderWoItems();
+  } else if (b.dataset.woCardioDone !== undefined) {
+    if (x.done) x.done = false;
+    else {
+      if (!x.name.trim()) return toast("Name the exercise first");
+      x.done = true;
+      unlockSound();
+      if (!wo.startedAt) startTimer();
+      exerciseDone(i);
     }
     renderWoItems();
   } else if (b.dataset.woAddSet !== undefined) {
@@ -1352,6 +1360,11 @@ $("#woDlg").addEventListener("close", () => {
 
 const woView = () => store.get("fitness.woView") || "all";
 const restSecs = () => Math.min(600, Math.max(15, Number(store.get("fitness.restSecs")) || 90));
+// Between exercises (moving to the next machine, setting it up) is its own, longer rest.
+const exRestSecs = () => Math.min(900, Math.max(15, Number(store.get("fitness.exRestSecs")) || 180));
+const REST_KEYS = { set: "fitness.restSecs", ex: "fitness.exRestSecs" };
+// The exercise after this one that isn't done yet.
+const nextExercise = (w, i) => w.items.findIndex((x, k) => k > i && !(x.cardio ? x.done : x.sets.length && x.sets.every((s) => s.done)));
 const clock = (ms) => {
   const t = Math.max(0, Math.round(ms / 1000));
   const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), sec = String(t % 60).padStart(2, "0");
@@ -1382,7 +1395,19 @@ function startTimer() {
   liveTick();
   updateWoHint();
 }
-function startRest(secs = restSecs()) {
+// An exercise's last set (or the cardio) is done: rest until the next exercise, and in
+// one-at-a-time view show it, so it can be set up during the rest.
+function exerciseDone(i) {
+  let n = nextExercise(wo, i);
+  if (n < 0) n = nextExercise(wo, -1); // one skipped earlier
+  const next = wo.items[n];
+  if (next && woView() === "one") wo.cur = n;
+  startRest("ex");
+  toast(`✓ ${wo.items[i].name} done${next ? ` · next: ${next.name || "another exercise"} in ${clock(exRestSecs() * 1000)}` : ""}`);
+}
+function startRest(kind = "set") {
+  const secs = kind === "ex" ? exRestSecs() : restSecs();
+  wo.restKind = kind;
   wo.restStart = Date.now();
   wo.restEnd = wo.restStart + secs * 1000;
   saveDraft();
@@ -1401,6 +1426,7 @@ const REST_WARN_MS = 10000;
 function restAlertText() {
   const w = wo && !wo.id ? wo : readDraft();
   for (const x of w?.items ?? []) {
+    if (x.cardio) { if (x.name && !x.done) return `Next: ${x.name}`; continue; }
     const j = x.sets.findIndex((s) => !s.done);
     if (x.name && j >= 0) {
       const s = x.sets[j];
@@ -1408,7 +1434,7 @@ function restAlertText() {
       return `Next: ${x.name}, set ${j + 1}${what}`;
     }
   }
-  return "Rest is nearly over. Get ready for your next set!";
+  return `Rest is nearly over. Get ready for your next ${w?.restKind === "ex" ? "exercise" : "set"}!`;
 }
 async function pushEndpoint() {
   try {
@@ -1446,8 +1472,8 @@ function liveTick() {
   const now = Date.now();
   if (w?.restEnd && now >= w.restEnd && restAlertedFor !== w.restEnd) {
     restAlertedFor = w.restEnd;
-    restOver();
-    changeLive((d) => { d.restStart = d.restEnd = null; });
+    restOver(w.restKind);
+    changeLive((d) => { d.restStart = d.restEnd = null; d.restKind = null; });
   } else if (w?.restEnd && w.restEnd - now <= REST_WARN_MS && restWarnedFor !== w.restEnd && !document.hidden) {
     restWarnedFor = w.restEnd;
     navigator.vibrate?.(250);
@@ -1461,6 +1487,8 @@ function liveTick() {
     $("#woRest").hidden = !resting;
     if (resting) {
       $("#woRestLeft").textContent = clock(wo.restEnd - now);
+      const n = wo.restKind === "ex" ? nextExercise(wo, -1) : -1;
+      $("#woRestWhat").textContent = wo.restKind !== "ex" ? "😮‍💨 Rest" : n >= 0 ? `🚶 Next: ${wo.items[n].name || "exercise"} in` : "🚶 Next exercise in";
       $("#woRest .wo-rest-bar span").style.width = `${Math.max(0, Math.min(100, ((wo.restEnd - now) / (wo.restEnd - wo.restStart)) * 100))}%`;
     }
     if (!num(wo.minutes) && wo.startedAt && now % 60000 < 1000) updateWoHint();
@@ -1493,12 +1521,14 @@ function beep() {
     o.stop(audio.currentTime + at + 0.25);
   }
 }
-function restOver() {
+function restOver(kind) {
   navigator.vibrate?.([400, 150, 400, 150, 400]);
   beep();
-  toast("⏰ Rest's over: next set!");
+  const what = kind === "ex" ? "next exercise" : "next set";
+  const next = restAlertText();
+  toast(`⏰ Rest's over: ${what}!`);
   if (document.hidden && "Notification" in window && Notification.permission === "granted") {
-    navigator.serviceWorker?.ready.then((r) => r.showNotification("⏰ Rest's over", { body: "Time for your next set", tag: "rest-timer", renotify: true })).catch(() => {});
+    navigator.serviceWorker?.ready.then((r) => r.showNotification("⏰ Rest's over", { body: next.startsWith("Next: ") ? next : `Time for your ${what}`, tag: "rest-timer", renotify: true })).catch(() => {});
   }
 }
 
@@ -1516,12 +1546,13 @@ $("#woStartTimer").addEventListener("click", () => { unlockSound(); startTimer()
 $("#woRest").addEventListener("click", (e) => {
   const b = e.target.closest("[data-wo-rest]");
   if (!b || !wo) return;
-  if (b.dataset.woRest === "skip") wo.restStart = wo.restEnd = null;
+  if (b.dataset.woRest === "skip") wo.restStart = wo.restEnd = wo.restKind = null;
   else if (b.dataset.woRest === "push") { $("#woRestPush").hidden = true; return document.querySelector(".bell")?.click(); }
   else {
     const by = Number(b.dataset.woRest);
     wo.restEnd = Math.max(Date.now() + 5000, wo.restEnd + by * 1000);
-    store.set("fitness.restSecs", String(restSecs() + by)); // remembered for the next rest
+    const ex = wo.restKind === "ex";
+    store.set(REST_KEYS[ex ? "ex" : "set"], String((ex ? exRestSecs() : restSecs()) + by)); // remembered for the next rest of this kind
   }
   saveDraft();
   restAlert(wo.restEnd);

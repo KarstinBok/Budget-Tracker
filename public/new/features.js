@@ -6,6 +6,15 @@
 
 export const FEATURES = [
   {
+    id: "exercise-rest",
+    shot: "/new/img/exercise-rest.jpg", // a screenshot is enough for this one
+    where: "🍔 Food → 🏋️ Workouts → ＋ Log a workout: finish an exercise's last set",
+    date: "2026-12-09",
+    app: "🍔 Food & fitness",
+    title: "A timer between exercises",
+    why: "When you tick the last set of an exercise (or ✓ Done on the treadmill), a longer countdown starts for moving to the next machine, showing what's next (3 minutes to start; −15s / +15s and it remembers, separately from your rest between sets). In One at a time it also jumps to the next exercise so you can set it up.",
+  },
+  {
     id: "rest-heads-up",
     shot: "/new/img/workout-timers.jpg", // the rest timer, same screenshot
     where: "🍔 Food → 🏋️ Workouts: start a rest, then switch to another app",
