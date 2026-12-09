@@ -1,4 +1,4 @@
-// Home page (/): our life by category (each opens its page of apps and lists), quick-add
+// Home page (/home/): our life by category (each opens its page of apps and lists), quick-add
 // buttons, what's coming up, what needs attention, progress on the big goals and pinned
 // shortcuts. The day-to-day dashboard (calories, spending, calendar) is at /overview/.
 // Categories and their items are defined in /life.js.

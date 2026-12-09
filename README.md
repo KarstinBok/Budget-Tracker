@@ -1,6 +1,6 @@
 # Karstin & Lilin's apps
 
-Shared, live-updating apps hosted on Netlify. The home page (https://japan-trip-budget.netlify.app/) is our life by category:
+Shared, live-updating apps hosted on Netlify. The app (https://japan-trip-budget.netlify.app/) opens on 📊 Overview (`/` redirects to `/overview/`, set in `netlify.toml`). The home page (`/home/`, 🏠 on the Overview) is our life by category:
 
 - **Categories:** 💰 Finances, 🛡️ Insurance, 💪 Health & fitness, ✈️ Travels, 🎉 Big events (Reno, Wedding), 🧧 Yearly, 👫 Personal (Karbu, Libu) and 🎮 Interests & misc. Each opens a page (`/category/?c=finances`) listing what's in it. Items that are already apps (expenses, insurance, food & fitness, toilet, the Japan trip) say **Live** and open them; the rest say **Empty** and show a greyed-out preview of how they'll look, with their own page (`/category/?c=finances&i=buincome`). The categories and items are listed in `public/life.js`: give an item an `href` once it has a page.
 - **Also on the home page:** quick add (expense, food, weight, poop), 📅 Upcoming (insurance payments due in the next 90 days, for now), ⚠️ Needs attention (insurance due within 14 days or overdue, and who owes whom), 📈 Our progress (BTO & reno, wedding, next trip: placeholders until they have data) and ⭐ Quick access.
@@ -20,7 +20,7 @@ The apps themselves:
 | 🍔 Food & fitness | `/fitness/` |
 | 🗾 Japan trip budget and journal | `/japan/` (journal at `/journal.html`) |
 
-Each app has a 🏠 button back to the home page. Installed on a phone from the home page, it's called **Our Apps**; installed from `/daily/` it's **Our Expenses**, and from `/japan/` it's **Japan Trip Budget**. The installed app (from the home page or `/daily/`) and the Android APK open on 📊 Overview (`/overview/`); 🏠 goes to the category home page.
+Installed on a phone from the home page, it's called **Our Apps**; installed from `/daily/` it's **Our Expenses**, and from `/japan/` it's **Japan Trip Budget**. The installed app and the Android APK open on 📊 Overview. The 🏠 button in each app goes back to the Overview, and the Overview's 🏠 opens the category home page (`/home/`).
 
 ## 🇯🇵 Japan trip budget (`/japan/`)
 

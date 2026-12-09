@@ -33,3 +33,9 @@
   for = "/daily/manifest.webmanifest"
   [headers.values]
     Content-Type = "application/manifest+json"
+
+# The app opens on the Overview; the categories home page is at /home/.
+[[redirects]]
+  from = "/"
+  to = "/overview/"
+  status = 302

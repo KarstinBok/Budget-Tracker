@@ -79,7 +79,7 @@ export const FEATURES = [
   },
   {
     id: "shared-switch",
-    page: "/", // where its walkthrough (/tour/tours.js) starts
+    page: "/overview/", // where its walkthrough (/tour/tours.js) starts
     date: "2026-11-25",
     app: "💸 Expenses",
     title: "Shared expenses from the same Expense form",
@@ -173,7 +173,7 @@ export const FEATURES = [
   },
   {
     id: "toilet-insurance",
-    page: "/",
+    page: "/overview/",
     date: "2026-11-09",
     app: "🚽 Toilet · 🛡️ Insurance",
     title: "Toilet log and insurance tracker",

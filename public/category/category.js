@@ -61,7 +61,7 @@ function renderItem() {
 }
 
 if (!cat) {
-  location.replace("/");
+  location.replace("/home/");
 } else if (item?.href) {
   location.replace(itemUrl(cat, item));
 } else if (item) {

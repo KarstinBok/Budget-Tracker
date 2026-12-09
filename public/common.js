@@ -81,7 +81,7 @@ if ("serviceWorker" in navigator && !inAndroidApp()) {
 // returnHomeAfter(dialog) goes back to that page when the dialog closes (it shows the last
 // saved message).
 const launch = new URLSearchParams(location.search);
-const RETURN_TO = { home: "/", overview: "/overview/" };
+const RETURN_TO = { home: "/home/", overview: "/overview/" };
 const returnTo = RETURN_TO[launch.get("from")] ?? null;
 export const fromHome = !!returnTo;
 let launchUsed = false;
