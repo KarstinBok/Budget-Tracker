@@ -1623,6 +1623,8 @@ dialog label.wo-note { color: var(--text); }
 .wo-settings { display: block; font-size: 0.8rem; color: var(--muted); overflow-wrap: anywhere; }
 .wo-card li span:first-child { min-width: 0; }
 .wo-rest-push { flex-basis: 100%; margin: 2px 0 0; }
+.wo-rest-why { flex-basis: 100%; margin: 0; }
+.wo-rest-why:empty { display: none; }
 .wo-rest-push .link-btn { padding: 0; }
 .wo-last-note { display: block; margin-top: 3px; color: var(--text); overflow-wrap: anywhere; }
 .wo-comment { color: var(--text); opacity: 0.85; }
