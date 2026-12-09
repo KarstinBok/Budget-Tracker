@@ -20,7 +20,7 @@ The apps themselves:
 | 🍔 Food & fitness | `/fitness/` |
 | 🗾 Japan trip budget and journal | `/japan/` (journal at `/journal.html`) |
 
-Each app has a 🏠 button back to the home page. Installed on a phone from the home page, it's called **Our Apps**; installed from `/daily/` it's **Our Expenses**, and from `/japan/` it's **Japan Trip Budget**. The Android APK opens the home page.
+Each app has a 🏠 button back to the home page. Installed on a phone from the home page, it's called **Our Apps**; installed from `/daily/` it's **Our Expenses**, and from `/japan/` it's **Japan Trip Budget**. The installed app (from the home page or `/daily/`) and the Android APK open on 📊 Overview (`/overview/`); 🏠 goes to the category home page.
 
 ## 🇯🇵 Japan trip budget (`/japan/`)
 
