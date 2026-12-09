@@ -17,7 +17,7 @@
     return click('.screen-tabs a[data-screen="personal"]').then(function () { return click('.fab[data-add]'); });
   }
   T.define("shared-switch", [
-    { page: "/", sel: '.quick[href^="/daily/?add=personal"]', title: "Start an expense", text: "Quick add 💸 Expense, or ＋ in Expenses." },
+    { page: "/overview/", sel: '.quick[href^="/daily/?add=personal"]', title: "Start an expense", text: "Quick add 💸 Expense, or ＋ in Expenses." },
     { page: "/daily/", sel: "#sharedSwitch", title: "Shared? switch", text: "Every expense now has this switch.", before: function () { return openExpense().then(function () { return pick('input[name="entryShared"][value="personal"]'); }); } },
     { page: "/daily/", sel: "#sharedSwitch", title: "Tap 🤝 Shared", text: "The title changes to Add shared expense.", before: function () { return openExpense().then(function () { return pick('input[name="entryShared"][value="shared"]'); }); } },
     { page: "/daily/", sel: "#payerPick", title: "Who paid", text: "Skipped when you pick a card: its owner paid.", before: function () { return openExpense().then(function () { pick('input[name="entryShared"][value="shared"]'); return pick('input[name="card"][value=""]'); }); } },
@@ -68,7 +68,7 @@
   // ---------------------------------------------------------------- 🚽 Toilet · 🛡️ Insurance
 
   T.define("toilet-insurance", [
-    { page: "/", sel: '.quick[href^="/toilet/"]', title: "Log a poop", text: "From Quick add on the home page." },
+    { page: "/overview/", sel: '.quick[href^="/toilet/"]', title: "Log a poop", text: "From Quick add on the overview." },
     { page: "/toilet/", sel: "#bristolPick", title: "Pick the type", text: "The Bristol stool scale, drawn.", before: function () { return $("#bowelDlg").open ? null : click(".fab[data-add-bowel]"); } },
     { page: "/toilet/", sel: 'details:has(#bristolGuide)', title: "What types mean", text: "Open it for the scale explained.", before: function () { closeDialogs(); return wait(100); } },
     { page: "/insurance/", sel: "#fab", title: "Add a plan", text: "Insurer, cost, how it's paid, next date." },

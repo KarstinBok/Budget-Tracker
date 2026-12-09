@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, interactive-widget=resizes-content" />
+  <title>Life Kalicc</title>
+  <link rel="icon" type="image/png" href="/icons/favicon-64.png?v=4" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <meta name="theme-color" content="#bc002d" />
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=4" />
+  <link rel="stylesheet" href="/style.css" />
+  <script src="/theme.js"></script>
+</head>
+<body class="home hub cat-page">
+  <header class="topbar">
+    <div class="brand">
+      <a class="btn ghost" id="backBtn" href="/" title="Home" aria-label="Back">🏠</a>
+      <div>
+        <h1 id="pageTitle">Life Kalicc</h1>
+        <p class="muted" id="pageSub"></p>
+      </div>
+    </div>
+    <div class="top-actions"></div>
+  </header>
+
+  <main id="page"></main>
+
+  <nav class="bottom-nav app-nav hub-nav" aria-label="Main">
+    <a href="/"><span aria-hidden="true">🏠</span>Home</a>
+    <a href="/overview/"><span aria-hidden="true">📊</span>Overview</a>
+    <a href="/daily/"><span aria-hidden="true">💸</span>Expenses</a>
+    <a href="/fitness/"><span aria-hidden="true">🥗</span>Food</a>
+    <a href="/settings/"><span aria-hidden="true">⚙️</span>Settings</a>
+  </nav>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="/category/category.js" type="module"></script>
+  <script src="/notify.js" type="module"></script>
+</body>
+</html>

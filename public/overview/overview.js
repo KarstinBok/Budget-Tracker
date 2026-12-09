@@ -1,6 +1,6 @@
-// Home page (/): today at a glance (each card opens its app), quick-add buttons (above the habits
-// calendar) that open an
-// app straight into its dialog (it comes back here afterwards), and the apps in the bottom bar.
+// Overview (/overview/): today at a glance (each card opens its app), quick-add buttons (above
+// the habits calendar) that open an app straight into its dialog (it comes back here
+// afterwards), and the apps in the bottom bar. The home page (/) is the categories hub.
 
 import { $, esc, store, localToday, toast, fetchJson, setupIdentity, checkIdentity } from "/common.js";
 import { FEATURES } from "/new/features.js";
