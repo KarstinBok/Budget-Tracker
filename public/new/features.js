@@ -6,6 +6,15 @@
 
 export const FEATURES = [
   {
+    id: "recommended-rest",
+    shot: "/new/img/exercise-rest.jpg", // the rest timer, same screenshot
+    where: "🍔 Food → 🏋️ Workouts → ＋ Log a workout: tick ✓ on a set",
+    date: "2026-12-09",
+    app: "🍔 Food & fitness",
+    title: "Rest timers that fit the exercise",
+    why: "The rest after each set now follows the usual guidance: about 3 minutes after heavy squats or presses, around 1.5 minutes after curls or leg extensions, 45 seconds for core, and a bit longer when the weight is near your best or it felt hard. The reason shows under the timer. Your −15s / +15s are remembered for each exercise.",
+  },
+  {
     id: "exercise-rest",
     shot: "/new/img/exercise-rest.jpg", // a screenshot is enough for this one
     where: "🍔 Food → 🏋️ Workouts → ＋ Log a workout: finish an exercise's last set",

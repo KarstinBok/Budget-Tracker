@@ -1253,7 +1253,7 @@ $("#woItems").addEventListener("click", (e) => {
       unlockSound();
       if (!wo.startedAt) startTimer();
       if (x.sets.every((t) => t.done)) exerciseDone(i);
-      else startRest("set");
+      else startRest("set", i);
     }
     renderWoItems();
   } else if (b.dataset.woCardioDone !== undefined) {
@@ -1359,10 +1359,44 @@ $("#woDlg").addEventListener("close", () => {
 // going when the dialog is closed or the page reloads.
 
 const woView = () => store.get("fitness.woView") || "all";
-const restSecs = () => Math.min(600, Math.max(15, Number(store.get("fitness.restSecs")) || 90));
-// Between exercises (moving to the next machine, setting it up) is its own, longer rest.
-const exRestSecs = () => Math.min(900, Math.max(15, Number(store.get("fitness.exRestSecs")) || 180));
-const REST_KEYS = { set: "fitness.restSecs", ex: "fitness.exRestSecs" };
+
+// ---- recommended rest. From the usual guidance (NSCA; Schoenfeld et al. 2016 on rest and
+// growth): heavy, low-rep sets of big multi-joint lifts need the longest rest (about 3 min),
+// moderate sets 1.5-2.5 min, light high-rep and single-joint work 1-1.5 min, core about 45 s.
+// It goes up 30 s for a set near your best weight and for an exercise that felt hard. Your
+// −15s / +15s taps are remembered per exercise and added on top.
+const COMPOUND = /squat|dead ?lift|\brdl\b|bench|(over ?head|shoulder|military|chest|leg|incline|decline|machine|dumbbell|db) ?press|press$|^press|\brow|pull ?-?up|chin ?-?up|lat ?pull|pull ?down|dip|lunge|split squat|step ?-?up|hip thrust|glute bridge|good ?morning|clean|snatch|jerk|thruster|hack|push ?-?up|kettlebell swing|farmer/;
+const CORE = /plank|crunch|sit ?-?up|ab |abs|\bab\b|leg raise|knee raise|russian twist|dead ?bug|bird ?dog|hollow|oblique|woodchop|back extension|hyperextension|ab wheel|rollout/;
+const restAdj = () => { try { return JSON.parse(store.get("fitness.restAdj") || "{}"); } catch { return {}; } };
+function recommendRest(x, set) {
+  const name = exKey(x?.name);
+  const reps = num(set?.reps) || 10;
+  const kind = CORE.test(name) ? "core" : COMPOUND.test(name) ? "compound" : "isolation";
+  let secs, why;
+  if (kind === "core") { secs = 45; why = "Core"; }
+  else if (kind === "compound") {
+    secs = reps <= 5 ? 180 : reps <= 8 ? 150 : reps <= 12 ? 120 : 90;
+    why = reps <= 5 ? "Heavy compound lift" : reps <= 12 ? "Compound lift" : "Light compound lift";
+  } else {
+    secs = reps <= 6 ? 120 : reps <= 12 ? 90 : 60;
+    why = reps <= 6 ? "Heavy isolation" : reps <= 12 ? "Isolation" : "Light isolation";
+  }
+  why += ` · ${reps} reps`;
+  const kg = num(set?.kg);
+  const best = bestSet(exerciseHistory().get(name)?.entries.filter((e) => e.workout.id !== wo?.id).flatMap((e) => e.sets) ?? []);
+  if (kg > 0 && best?.kg > 0 && kg >= best.kg * 0.95) { secs += 30; why += kg > best.kg ? " · a new best" : " · near your best"; }
+  if (x?.feel === "hard") { secs += 30; why += " · felt hard"; }
+  const adj = restAdj()[name] || 0;
+  if (adj) why += ` · ${adj > 0 ? "+" : "−"}${Math.abs(adj)}s yours`;
+  return { secs: Math.min(600, Math.max(15, secs + adj)), why };
+}
+// Between exercises: the rest after that set, plus a minute to get to the next machine and set
+// it up (after cardio, 2 min to get your breath back). Your taps are remembered for all exercises.
+function recommendExRest(x, set) {
+  const adj = Number(store.get("fitness.exRestAdj")) || 0;
+  const base = x?.cardio ? { secs: 120, why: "After cardio" } : recommendRest(x, set);
+  return { secs: Math.min(900, Math.max(30, base.secs + 60 + adj)), why: `${base.why} · +1 min to move${adj ? ` · ${adj > 0 ? "+" : "−"}${Math.abs(adj)}s yours` : ""}` };
+}
 // The exercise after this one that isn't done yet.
 const nextExercise = (w, i) => w.items.findIndex((x, k) => k > i && !(x.cardio ? x.done : x.sets.length && x.sets.every((s) => s.done)));
 const clock = (ms) => {
@@ -1402,12 +1436,17 @@ function exerciseDone(i) {
   if (n < 0) n = nextExercise(wo, -1); // one skipped earlier
   const next = wo.items[n];
   if (next && woView() === "one") wo.cur = n;
-  startRest("ex");
-  toast(`✓ ${wo.items[i].name} done${next ? ` · next: ${next.name || "another exercise"} in ${clock(exRestSecs() * 1000)}` : ""}`);
+  const secs = startRest("ex", i);
+  toast(`✓ ${wo.items[i].name} done${next ? ` · next: ${next.name || "another exercise"} in ${clock(secs * 1000)}` : ""}`);
 }
-function startRest(kind = "set") {
-  const secs = kind === "ex" ? exRestSecs() : restSecs();
+// Rest after exercise i's last ✓ set: its recommended time.
+function startRest(kind, i) {
+  const x = wo.items[i];
+  const set = x?.sets.filter((s) => s.done).at(-1);
+  const { secs, why } = kind === "ex" ? recommendExRest(x, set) : recommendRest(x, set);
   wo.restKind = kind;
+  wo.restWhy = why;
+  wo.restEx = exKey(x?.name);
   wo.restStart = Date.now();
   wo.restEnd = wo.restStart + secs * 1000;
   saveDraft();
@@ -1415,6 +1454,7 @@ function startRest(kind = "set") {
   liveTick();
   // In the browser, the heads-up when away needs notifications on: say so if they're off.
   if (!inAndroidApp()) pushEndpoint().then((e) => { $("#woRestPush").hidden = !!e; });
+  return secs;
 }
 
 // ---- the heads-up 10 seconds before a rest ends. On screen, the page warns itself (liveTick).
@@ -1488,6 +1528,7 @@ function liveTick() {
     if (resting) {
       $("#woRestLeft").textContent = clock(wo.restEnd - now);
       const n = wo.restKind === "ex" ? nextExercise(wo, -1) : -1;
+      $("#woRestWhy").textContent = wo.restWhy || "";
       $("#woRestWhat").textContent = wo.restKind !== "ex" ? "😮‍💨 Rest" : n >= 0 ? `🚶 Next: ${wo.items[n].name || "exercise"} in` : "🚶 Next exercise in";
       $("#woRest .wo-rest-bar span").style.width = `${Math.max(0, Math.min(100, ((wo.restEnd - now) / (wo.restEnd - wo.restStart)) * 100))}%`;
     }
@@ -1551,8 +1592,14 @@ $("#woRest").addEventListener("click", (e) => {
   else {
     const by = Number(b.dataset.woRest);
     wo.restEnd = Math.max(Date.now() + 5000, wo.restEnd + by * 1000);
-    const ex = wo.restKind === "ex";
-    store.set(REST_KEYS[ex ? "ex" : "set"], String((ex ? exRestSecs() : restSecs()) + by)); // remembered for the next rest of this kind
+    // Remembered: between exercises for all of them, between sets for this exercise.
+    if (wo.restKind === "ex") store.set("fitness.exRestAdj", String((Number(store.get("fitness.exRestAdj")) || 0) + by));
+    else if (wo.restEx) {
+      const adj = restAdj();
+      adj[wo.restEx] = (adj[wo.restEx] || 0) + by;
+      if (!adj[wo.restEx]) delete adj[wo.restEx];
+      store.set("fitness.restAdj", JSON.stringify(adj));
+    }
   }
   saveDraft();
   restAlert(wo.restEnd);
