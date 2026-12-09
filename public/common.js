@@ -76,11 +76,14 @@ if ("serviceWorker" in navigator && !inAndroidApp()) {
 
 // ---------------------------------------------------------------- quick actions from the home page
 
-// The home page's quick buttons open an app at e.g. /daily/?add=personal&from=home.
-// launchAction() is that "add" value, once; returnHomeAfter(dialog) goes back to the home
-// page when that dialog closes (the home page shows the last saved message).
+// The quick buttons on the home page (/) and the overview (/overview/) open an app at e.g.
+// /daily/?add=personal&from=overview. launchAction() is that "add" value, once;
+// returnHomeAfter(dialog) goes back to that page when the dialog closes (it shows the last
+// saved message).
 const launch = new URLSearchParams(location.search);
-export const fromHome = launch.get("from") === "home";
+const RETURN_TO = { home: "/", overview: "/overview/" };
+const returnTo = RETURN_TO[launch.get("from")] ?? null;
+export const fromHome = !!returnTo;
 let launchUsed = false;
 
 export function launchAction() {
@@ -92,7 +95,7 @@ export function launchAction() {
 }
 
 export function returnHomeAfter(dialog) {
-  if (fromHome) dialog.addEventListener("close", () => location.assign("/"), { once: true });
+  if (fromHome) dialog.addEventListener("close", () => location.assign(returnTo), { once: true });
 }
 
 // ---------------------------------------------------------------- who's using the page

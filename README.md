@@ -1,9 +1,12 @@
 # Karstin & Lilin's apps
 
-Shared, live-updating apps hosted on Netlify. The home page (https://japan-trip-budget.netlify.app/) is for everyday use:
+Shared, live-updating apps hosted on Netlify. The home page (https://japan-trip-budget.netlify.app/) is our life by category:
 
-- **Quick add:** 💸 Expense, 🤝 Shared expense, 🍽️ Food, ⚖️ Weight and 🏃 Exercise each open the right app straight into its dialog, then come back to the home page with a confirmation. 📷 Food photo opens Claude, which logs it through the Food diary connector.
-- **Our apps:** a tab per app, opened with a tap. 💸 Expenses shows each person's spending this month and today, shared spending and who owes whom. 🥗 Food & fitness shows each person's calories left today and weight. 🗾 Japan trip links to the budget and journal. Each tab has links into its app.
+- **Categories:** 💰 Finances, 🛡️ Insurance, 💪 Health & fitness, ✈️ Travels, 🎉 Big events (Reno, Wedding), 🧧 Yearly, 👫 Personal (Karbu, Libu) and 🎮 Interests & misc. Each opens a page (`/category/?c=finances`) listing what's in it. Items that are already apps (expenses, insurance, food & fitness, toilet, the Japan trip) say **Live** and open them; the rest say **Empty** and show a greyed-out preview of how they'll look, with their own page (`/category/?c=finances&i=buincome`). The categories and items are listed in `public/life.js`: give an item an `href` once it has a page.
+- **Also on the home page:** quick add (expense, food, weight, poop), 📅 Upcoming (insurance payments due in the next 90 days, for now), ⚠️ Needs attention (insurance due within 14 days or overdue, and who owes whom), 📈 Our progress (BTO & reno, wedding, next trip: placeholders until they have data) and ⭐ Quick access.
+- **📊 Overview (`/overview/`):** the day-to-day dashboard that used to be the home page.
+  - **Quick add:** 💸 Expense, 🤝 Shared expense, 🍽️ Food, ⚖️ Weight and 🏃 Exercise each open the right app straight into its dialog, then come back with a confirmation (to the overview, or to the home page when started there). 📷 Food photo opens Claude, which logs it through the Food diary connector.
+  - **Today:** 💸 each person's spending this month and today, shared spending and who owes whom; 🥗 calories left today; 🚽 toilet; 📅 a calendar of calories met, toilet visits and spending; 🛡️ the next insurance payment.
 
 - **🔔 Notifications:** whenever either of you adds an expense, shared expense, payment, food, exercise or weight (in the app or through Claude), a one-line summary like "Lilin added 500 kcal of Chicken rice for lunch" goes into the 🔔 list at the top of every page. It also pops up if the app is open, with a red count of what's new to you. In 🔔, **Turn on notifications** sends these to your phone even when the app is closed. Each person gets the other's additions, not their own. On iPhone, add the app to your Home Screen first and turn notifications on from there. This doesn't need setting up on Netlify: the keys are made and kept in Netlify Blobs on first use (`netlify/lib/notify.mjs`).
 
