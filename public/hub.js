@@ -6,6 +6,7 @@
 import { $, esc, store, localToday, toast, fetchJson, setupIdentity, checkIdentity, fmtDay } from "/common.js";
 import { dayTargets, exerciseAddsBack, settleUp } from "/calc.js";
 import { FEATURES } from "/new/features.js";
+import { mountInsights } from "/insights.js";
 import { CATEGORIES, itemsOf, findCategory, categoryUrl, itemUrl } from "/life.js";
 
 const money = (c) => `S$${(c / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -149,3 +150,4 @@ $("#access").innerHTML = PINNED.map(([c, i]) => {
   const item = itemsOf(cat).find((x) => x.id === i);
   return `<a href="${itemUrl(cat, item)}"><span aria-hidden="true">${item.icon}</span>${esc(item.name)}</a>`;
 }).join("");
+mountInsights(document.getElementById("insights"));
