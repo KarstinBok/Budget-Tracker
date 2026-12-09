@@ -820,6 +820,17 @@ body.daily[data-view="cards"] [data-view]:not([data-view~="cards"]),
 body.daily[data-view="invest"] [data-view]:not([data-view~="invest"]),
 body.daily[data-view="income"] [data-view]:not([data-view~="income"]) { display: none !important; }
 body.daily[data-view="income"] .screen-tabs, body.daily[data-view="income"] .settle-box { display: none; }
+.income-pills { margin: 12px 0; }
+#incomeYearTable tbody tr { cursor: pointer; }
+#incomeYearTable tbody tr.on > * { background: var(--surface-2); }
+#incomeYearTable td, #incomeYearTable tfoot th { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.payslip { display: grid; gap: 6px; padding: 12px 14px; border-radius: 14px; background: var(--surface-2); font-size: 0.9rem; }
+.payslip h3 { margin: 0; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+.payslip table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.payslip td { padding: 3px 0; vertical-align: top; }
+.payslip td:last-child { text-align: right; white-space: nowrap; padding-left: 12px; }
+.payslip tr.sum td { border-top: 1px solid var(--border); font-weight: 600; padding-top: 6px; }
+.payslip tr.sub td { color: var(--muted); }
 .daily main { padding-bottom: 96px; }
 .flow { display: grid; gap: 14px; }
 .flow-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }

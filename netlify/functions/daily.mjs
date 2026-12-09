@@ -179,7 +179,28 @@ function readIncome(doc, body) {
     if (!doc.cards.some((c) => c.id === body.account)) fail("That account was removed, pick another");
     inc.account = body.account;
   }
+  if (body.payslip) inc.payslip = readPayslip(body.payslip);
   return inc;
+}
+
+// What a payslip says about the pay it explains (cents), kept with that income:
+// { kind: pay|bonus|overtime, period, gross, cpf (yours), cpfEr (employer's),
+//   earnings: [[name, cents]], deductions: [[name, cents]] }. Editing the income keeps it.
+const PAY_KINDS = ["pay", "bonus", "overtime"];
+function readPayslip(p) {
+  const amount = (v) => {
+    const c = Math.round(Number(v ?? 0));
+    if (!Number.isFinite(c) || c < 0 || c > MAX_CENTS) fail("Check the payslip amounts");
+    return c;
+  };
+  const lines = (list) => (Array.isArray(list) ? list : []).slice(0, 15)
+    .map((l) => [str(l?.[0], 50), amount(l?.[1])]).filter(([n]) => n);
+  return {
+    kind: PAY_KINDS.includes(p.kind) ? p.kind : "pay",
+    period: str(p.period, 40),
+    gross: amount(p.gross), cpf: amount(p.cpf), cpfEr: amount(p.cpfEr),
+    earnings: lines(p.earnings), deductions: lines(p.deductions),
+  };
 }
 function readInvestment(doc, body) {
   const type = INVEST_TYPES.includes(body.type) ? body.type : "other";

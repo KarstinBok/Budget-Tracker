@@ -88,6 +88,15 @@
       <ul class="tx-card" id="incomeList"></ul>
     </section>
 
+    <section class="panel" id="incomeYearPanel" data-view="income">
+      <div class="panel-head">
+        <div><h2 id="incomeYearH">📅 Income by year</h2><p class="muted small" id="incomeYearSub"></p></div>
+      </div>
+      <div class="flow-chips" id="incomeYears" role="radiogroup" aria-label="Year"></div>
+      <div class="flow-pills income-pills" id="incomeYearPills"></div>
+      <div class="guide-wrap"><table class="card-guide months-table" id="incomeYearTable"></table></div>
+    </section>
+
     <section class="panel" data-view="income">
       <div class="panel-head">
         <div><h2>🏠 Fixed expenses</h2><p class="muted small">Bills that come every month, like rent, phone or insurance, or a one-off for this month. Don't also add them as expenses, or they'll count twice.</p></div>
@@ -291,6 +300,7 @@
   <dialog id="incomeDlg">
     <form id="incomeForm">
       <h2 id="incomeTitle">Add income</h2>
+      <div class="payslip" id="incomePayslip" hidden></div>
       <label>Date <input name="date" type="date" required /></label>
       <fieldset class="cat-pick">
         <legend>What is it</legend>

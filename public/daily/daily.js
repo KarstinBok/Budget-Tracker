@@ -513,10 +513,9 @@ function renderFlow(items) {
   $("#flowChips .flow-chip.on")?.scrollIntoView({ block: "nearest", inline: "nearest" });
   renderMonths();
 
-  // Expenses by day, newest first, each day in its own card.
+  // Expenses by day, newest first, each day in its own card. Income is on the 💰 Income view.
   const byDay = new Map();
-  const incomes = incomesFor(month).map((i) => ({ ...i, isIncome: true }));
-  for (const i of [...items, ...incomes].sort((a, b) => b.date.localeCompare(a.date) || b.t - a.t)) {
+  for (const i of [...items].sort((a, b) => b.date.localeCompare(a.date) || b.t - a.t)) {
     if (!byDay.has(i.date)) byDay.set(i.date, []);
     byDay.get(i.date).push(i);
   }
@@ -536,8 +535,11 @@ function incomeRow(i) {
   const acct = cardOf(i.account);
   const chips = [];
   if (filter === "all") chips.push(esc(i.owner));
+  if (i.payslip?.kind === "bonus") chips.push("🎉 Bonus");
+  else if (i.payslip?.kind === "overtime") chips.push("⏱ Overtime");
   if (i.from) chips.push(`from ${esc(i.from)}`);
   if (acct) chips.push(`${isAccount(acct) ? "🏦" : "💳"} ${esc(acct.name)}`);
+  if (i.payslip) chips.push("📄 Payslip");
   return `<li><button type="button" class="tx income" data-income="${esc(i.id)}" aria-label="Edit ${esc(name)} ${money(i.a)}">
     <span class="tx-icon in"><span>${emoji}</span></span>
     <span class="tx-main">
@@ -1408,6 +1410,76 @@ function renderIncomeTab() {
   $("#incomeList").innerHTML = incomes.map(incomeRow).join("") || empty(`No income ${month === now ? "this month" : `in ${monthName(month)}`} yet.`);
   $("#fixedList").innerHTML = fixedL.map(budgetRow).join("") || empty("No fixed expenses yet.");
   $("#savingList").innerHTML = savingL.map(budgetRow).join("") || empty("No savings yet.");
+  renderIncomeYear();
+}
+
+// 📅 Income by year: take-home, gross pay and CPF from the payslips, bonuses and overtime,
+// and a row per month (tap one to see it above).
+let incomeYear = null; // the year picked, or null for the month being shown
+function renderIncomeYear() {
+  const all = (doc.incomes ?? []).filter((i) => filter === "all" || i.owner === filter);
+  const years = [...new Set([...all.map((i) => i.date.slice(0, 4)), month.slice(0, 4)])].sort().reverse();
+  const year = incomeYear && years.includes(incomeYear) ? incomeYear : month.slice(0, 4);
+  const list = all.filter((i) => i.date.startsWith(year));
+  const total = (l, f = (i) => i.a) => l.reduce((s, i) => s + f(i), 0);
+  const pay = list.filter((i) => i.payslip);
+  const ofKind = (k) => list.filter((i) => i.payslip?.kind === k);
+
+  $("#incomeYearH").textContent = `📅 Income in ${year}`;
+  $("#incomeYearSub").textContent = `${filter === "all" ? "Both of you" : filter}. Take-home is what was paid in; gross pay and CPF come from the payslips. Tap a month to see it, and an income for its payslip.`;
+  $("#incomeYears").innerHTML = years.map((y) => `<button type="button" class="flow-chip${y === year ? " on" : ""}" data-year="${y}" role="radio" aria-checked="${y === year}">${y}</button>`).join("");
+
+  const months = new Set(list.map((i) => i.date.slice(0, 7))).size;
+  const pills = [["Take-home", total(list), "in"]];
+  if (pay.length) pills.push(["Gross pay", total(pay, (i) => i.payslip.gross)], ["Your CPF", total(pay, (i) => i.payslip.cpf)], ["Employer CPF", total(pay, (i) => i.payslip.cpfEr)]);
+  if (ofKind("bonus").length) pills.push(["Bonuses", total(ofKind("bonus"))]);
+  if (ofKind("overtime").length) pills.push(["Overtime", total(ofKind("overtime"))]);
+  if (months) pills.push([`Avg / month (${months} mo)`, total(list) / months]);
+  $("#incomeYearPills").innerHTML = pills.map(([k, v, cls]) => `<span class="flow-pill${cls ? ` ${cls}` : ""}"><span>${esc(k)}</span><b>${cls ? "+" : ""}${money(v)}</b></span>`).join("");
+
+  const byMonth = new Map();
+  for (const i of [...list].sort((a, b) => b.date.localeCompare(a.date))) {
+    const m = i.date.slice(0, 7);
+    if (!byMonth.has(m)) byMonth.set(m, []);
+    byMonth.get(m).push(i);
+  }
+  const cols = (l) => {
+    const p = l.filter((i) => i.payslip);
+    const dash = (f) => (p.length ? money(total(p, f)) : "–");
+    const bonus = total(l.filter((i) => i.payslip?.kind === "bonus"));
+    return `<td>${money(total(l))}</td><td>${dash((i) => i.payslip.gross)}</td><td>${dash((i) => i.payslip.cpf)}</td><td>${bonus ? money(bonus) : "–"}</td>`;
+  };
+  $("#incomeYearTable").innerHTML = list.length ? `
+    <thead><tr><th scope="col">Month</th><th scope="col">Take-home</th><th scope="col">Gross</th><th scope="col">Your CPF</th><th scope="col">Bonus</th></tr></thead>
+    <tbody>${[...byMonth].map(([m, l]) => `<tr data-month="${m}" class="${m === month ? "on" : ""}"><th scope="row">${monthName(m, { month: "short", year: "numeric" })}</th>${cols(l)}</tr>`).join("")}</tbody>
+    <tfoot><tr><th scope="row">${year}</th>${cols(list)}</tr></tfoot>`
+    : `<tbody><tr><td class="muted">No income in ${year} yet.</td></tr></tbody>`;
+}
+$("#incomeYears").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-year]");
+  if (b) { incomeYear = b.dataset.year; renderIncomeYear(); }
+});
+$("#incomeYearTable").addEventListener("click", (e) => {
+  const tr = e.target.closest("tr[data-month]");
+  if (!tr) return;
+  month = tr.dataset.month;
+  incomeYear = month.slice(0, 4);
+  openCell = null;
+  render();
+  window.scrollTo({ top: 0, behavior: "smooth" });
+});
+
+// The payslip behind a pay entry, shown in its dialog.
+function payslipHtml(p, net) {
+  const kind = { pay: "Pay", bonus: "Bonus", overtime: "Overtime pay" }[p.kind] ?? "Pay";
+  return `<h3>📄 Payslip${p.period ? ` · ${esc(p.period)}` : ""} · ${kind}</h3>
+    <table>
+      ${p.earnings.map(([n, c]) => `<tr><td>${esc(n)}</td><td>${money(c)}</td></tr>`).join("")}
+      <tr class="sum"><td>Gross</td><td>${money(p.gross)}</td></tr>
+      ${p.deductions.map(([n, c]) => `<tr><td>− ${esc(n)}</td><td>${money(c)}</td></tr>`).join("")}
+      <tr class="sum"><td>Take-home</td><td>${money(net)}</td></tr>
+      ${p.cpfEr ? `<tr class="sub"><td>Employer CPF (on top, not paid to you)</td><td>${money(p.cpfEr)}</td></tr>` : ""}
+    </table>`;
 }
 
 function budgetRow(b) {
@@ -1525,6 +1597,8 @@ function openIncome(item = null, prefill = {}) {
   chips("#incomeAccounts", "incomeAccount", [{ value: "", label: "💵 Cash / other" },
     ...[...mine, ...others].map((c) => ({ value: c.id, label: `${isAccount(c) ? "🏦" : "💳"} ${esc(c.name)}${c.owner !== owner ? ` <span class="muted small">${esc(c.owner)}</span>` : ""}` }))],
     item?.account ?? "");
+  $("#incomePayslip").hidden = !item?.payslip;
+  $("#incomePayslip").innerHTML = item?.payslip ? payslipHtml(item.payslip, item.a) : "";
   $("#incomeTitle").textContent = item ? "Edit income" : "Add income";
   $("#incomeSubmit").textContent = item ? "Save" : "Add income";
   $("#incomeDelete").hidden = !item;
