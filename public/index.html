@@ -12,6 +12,7 @@
   <meta name="theme-color" content="#bc002d" />
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=4" />
   <link rel="stylesheet" href="/style.css" />
+  <link rel="stylesheet" href="/tour/tour.css" />
   <script src="/theme.js"></script>
 </head>
 <body class="home hub">
@@ -24,6 +25,7 @@
       </div>
     </div>
     <div class="top-actions">
+      <a id="newTab" class="btn ghost new-btn" href="/new/" title="What's new" aria-label="What's new">✨</a>
       <button id="whoBtn" class="chip" type="button" title="Who's using this phone">👤 <span id="whoName">You</span></button>
     </div>
   </header>
@@ -40,7 +42,7 @@
 
     <nav class="hub-quick" aria-label="Quick add">
       <a href="/daily/?add=personal&amp;from=home"><span>💸</span>Expense</a>
-      <a href="/fitness/?add=food&amp;from=home"><span>🍽️</span>Food</a>
+      <a href="/fitness/?add=food&amp;from=home"><span>🍔</span>Food</a>
       <a href="/fitness/?add=weight&amp;from=home"><span>⚖️</span>Weight</a>
       <a href="/toilet/?add=1&amp;from=home"><span>🚽</span>Poop</a>
       <a href="/overview/" class="hub-quick-more"><span>📊</span>Overview</a>
@@ -102,5 +104,7 @@
   </dialog>
   <script src="/hub.js" type="module"></script>
   <script src="/notify.js" type="module"></script>
+  <script src="/tour/tour.js" defer></script>
+  <script src="/tour/tours.js" defer></script>
 </body>
 </html>

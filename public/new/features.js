@@ -1,0 +1,182 @@
+// ✨ What's new: the latest features, newest first. Add new ones at the top. Each has either
+// `shot` (a screenshot in /new/img/ and `where` to find it) when a picture is enough, or `page`
+// and a walkthrough with the same id in /tour/tours.js that spotlights the real buttons.
+// `id` must be unique and never change: the ✨ button at the top right of the home page shows a dot until the newest
+// id has been seen on this phone.
+
+export const FEATURES = [
+  {
+    id: "recommended-rest",
+    shot: "/new/img/exercise-rest.jpg", // the rest timer, same screenshot
+    where: "🍔 Food → 🏋️ Workouts → ＋ Log a workout: tick ✓ on a set",
+    date: "2026-12-09",
+    app: "🍔 Food & fitness",
+    title: "Rest timers that fit the exercise",
+    why: "The rest after each set now follows the usual guidance: about 3 minutes after heavy squats or presses, around 1.5 minutes after curls or leg extensions, 45 seconds for core, and a bit longer when the weight is near your best or it felt hard. The reason shows under the timer. Your −15s / +15s are remembered for each exercise.",
+  },
+  {
+    id: "exercise-rest",
+    shot: "/new/img/exercise-rest.jpg", // a screenshot is enough for this one
+    where: "🍔 Food → 🏋️ Workouts → ＋ Log a workout: finish an exercise's last set",
+    date: "2026-12-09",
+    app: "🍔 Food & fitness",
+    title: "A timer between exercises",
+    why: "When you tick the last set of an exercise (or ✓ Done on the treadmill), a longer countdown starts for moving to the next machine, showing what's next (3 minutes to start; −15s / +15s and it remembers, separately from your rest between sets). In One at a time it also jumps to the next exercise so you can set it up.",
+  },
+  {
+    id: "rest-heads-up",
+    shot: "/new/img/workout-timers.jpg", // the rest timer, same screenshot
+    where: "🍔 Food → 🏋️ Workouts: start a rest, then switch to another app",
+    date: "2026-12-07",
+    app: "🍔 Food & fitness",
+    title: "A heads-up 10 seconds before your rest ends",
+    why: "Switch to another app between sets and your phone still buzzes with a notification 10 seconds before the rest is over, showing your next set. In the Android app, update to the latest version and allow notifications; in the installed web app, turn on 🔔 notifications.",
+  },
+  {
+    id: "machine-settings",
+    shot: "/new/img/machine-settings.jpg", // a screenshot is enough for this one
+    where: "🍔 Food → 🏋️ Workouts → ＋ Log a workout, under each exercise's name",
+    date: "2026-12-07",
+    app: "🍔 Food & fitness",
+    title: "Note your machine settings",
+    why: "Write down the seat height, pin or pad position for each exercise. Next time you do it, the settings fill themselves in.",
+  },
+  {
+    id: "workout-timers",
+    shot: "/new/img/workout-timers.jpg", // a screenshot is enough for this one
+    where: "🍔 Food → 🏋️ Workouts → ＋ Log a workout",
+    date: "2026-12-07",
+    app: "🍔 Food & fitness",
+    title: "Workout timer, rest timer and one exercise at a time",
+    why: "Tap ▶ Start timer when you begin. Tap ✓ after each set and a rest countdown starts (−15s / +15s / Skip, and it remembers your rest), then your phone buzzes and beeps when it's time for the next set. Choose One at a time to see just the exercise you're on, with ‹ › to move between them. The timer's minutes are used when you save.",
+  },
+  {
+    id: "gym-workouts",
+    shot: "/new/img/gym-workouts.jpg", // a screenshot is enough for this one
+    where: "🍔 Food → 🏋️ Workouts",
+    date: "2026-12-04",
+    app: "🍔 Food & fitness",
+    title: "Log your gym workouts: sets, reps and kg",
+    why: "No more screenshots from another app. Log each exercise's sets as you go (it's kept on your phone between sets), see what you lifted last time, tap 🔁 to do a workout again, and see your best set of each exercise. Add the minutes and the calories go into the diary too.",
+  },
+  {
+    id: "habits-calendar",
+    shot: "/new/img/habits-calendar.jpg", // a screenshot is enough for this one
+    where: "🏠 Home, under Today. Tap a day for its details",
+    date: "2026-11-25",
+    app: "🏠 Home",
+    title: "Habits: a ✓ when both are done",
+    why: "The home calendar ticks a day when calories stayed within the goal and you pooped (○ when only one), switches between week and month, and shows how many days each habit was kept. Tap Calories or Poop in the progress list to see one habit on its own: ✓ met, ✕ not met, with its success rate.",
+  },
+  {
+    id: "home-redesign",
+    shot: "/new/img/home-redesign.jpg",
+    where: "🏠 Home",
+    date: "2026-11-25",
+    app: "🏠 Home",
+    title: "A brighter home page on one screen",
+    why: "Coloured cards and buttons, everything on one screen, a Home tab in the bottom bar, and the next insurance payment as a line in Spending.",
+  },
+  {
+    id: "shared-switch",
+    page: "/", // where its walkthrough (/tour/tours.js) starts
+    date: "2026-11-25",
+    app: "💸 Expenses",
+    title: "Shared expenses from the same Expense form",
+    why: "No separate Shared expense button any more: mark any expense as shared while you add it.",
+  },
+  {
+    id: "calorie-overview",
+    shot: "/new/img/calorie-overview.jpg", // a screenshot is enough for this one
+    where: "🍔 Food → 📈 Progress → Calorie overview",
+    date: "2026-11-23",
+    app: "🍔 Food & fitness",
+    title: "Calorie overview by day, week or month",
+    why: "See what you ate and burned over a whole week or month against your goal.",
+  },
+  {
+    id: "make-up-week",
+    shot: "/new/img/make-up-week.jpg", // a screenshot is enough for this one
+    where: "🍔 Food → 🎯 Goals",
+    date: "2026-11-23",
+    app: "🍔 Food & fitness",
+    title: "Make up for a big day within the week",
+    why: "Going over lowers the rest of the week's goal a little, and every Monday starts fresh.",
+  },
+  {
+    id: "exercise-and-alerts",
+    shot: "/new/img/exercise-and-alerts.jpg", // a screenshot is enough for this one
+    where: "🍔 Food → 🎯 Goals. For the alert, also tap 🔔 → Turn on notifications",
+    date: "2026-11-16",
+    app: "🍔 Food & fitness",
+    title: "Exercise calories and over-the-limit alerts",
+    why: "Choose whether exercise earns extra calories, and get a nudge on your phone when you go over.",
+  },
+  {
+    id: "income-surplus",
+    page: "/daily/",
+    date: "2026-11-15",
+    app: "💸 Expenses",
+    title: "Income tab: fixed bills, savings and your surplus",
+    why: "Work out what's left each month after bills, savings and spending.",
+  },
+  {
+    id: "favourites-recipes",
+    page: "/fitness/",
+    date: "2026-11-15",
+    app: "🍔 Food & fitness",
+    title: "Favourites first, and recipes in their own tab",
+    why: "Log the things you eat every day in one tap.",
+  },
+  {
+    id: "feedback-screenshots",
+    shot: "/new/img/feedback-screenshots.jpg", // a screenshot is enough for this one
+    where: "⚙️ Settings → 💬 Feedback",
+    date: "2026-11-14",
+    app: "⚙️ Settings",
+    title: "Feedback with screenshots you can mark up",
+    why: "Show exactly what's wrong instead of describing it.",
+  },
+  {
+    id: "today-glance",
+    shot: "/new/img/today-glance.jpg", // a screenshot is enough for this one
+    where: "🏠 Home, at the top",
+    date: "2026-11-14",
+    app: "🏠 Home",
+    title: "Today at a glance",
+    why: "The home page opens on today's calories and spending for both of you.",
+  },
+  {
+    id: "record-income",
+    page: "/daily/",
+    date: "2026-11-12",
+    app: "💸 Expenses",
+    title: "Record money coming in",
+    why: "Transfers from friends, winnings, pay, gifts and refunds sit next to your spending.",
+  },
+  {
+    id: "who-and-map",
+    shot: "/new/img/who-and-map.jpg", // a screenshot is enough for this one
+    where: "⚙️ Settings. You can also tap 👤 at the top of any page",
+    date: "2026-11-10",
+    app: "⚙️ Settings",
+    title: "Who's using this phone, light or dark, and the app map",
+    why: "Everything you add goes under the right person, and you can always find your way around.",
+  },
+  {
+    id: "cards-accounts",
+    page: "/daily/",
+    date: "2026-11-10",
+    app: "💸 Expenses",
+    title: "Cards and accounts, with pictures",
+    why: "Bank accounts, PayNow and e-wallets sit alongside cards, and each card can show its real picture.",
+  },
+  {
+    id: "toilet-insurance",
+    page: "/",
+    date: "2026-11-09",
+    app: "🚽 Toilet · 🛡️ Insurance",
+    title: "Toilet log and insurance tracker",
+    why: "Two new apps on the home page's bottom bar.",
+  },
+];

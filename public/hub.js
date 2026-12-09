@@ -3,8 +3,9 @@
 // shortcuts. The day-to-day dashboard (calories, spending, calendar) is at /overview/.
 // Categories and their items are defined in /life.js.
 
-import { $, esc, localToday, toast, fetchJson, setupIdentity, checkIdentity, fmtDay } from "/common.js";
+import { $, esc, store, localToday, toast, fetchJson, setupIdentity, checkIdentity, fmtDay } from "/common.js";
 import { dayTargets, exerciseAddsBack, settleUp } from "/calc.js";
+import { FEATURES } from "/new/features.js";
 import { CATEGORIES, itemsOf, findCategory, categoryUrl, itemUrl } from "/life.js";
 
 const money = (c) => `S$${(c / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -12,6 +13,17 @@ const fmt = (v) => Math.round(v).toLocaleString("en-US");
 const sum = (list, k) => list.reduce((s, x) => s + (Number(x[k]) || 0), 0);
 const today = localToday();
 const daysUntil = (iso) => Math.round((Date.parse(`${iso}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86400000);
+
+// ✨ What's new button (top right): a dot until the latest features have been seen on this phone.
+{
+  let seen = [];
+  try { seen = JSON.parse(store.get("new.seen") || "[]"); } catch { /* ignore */ }
+  const unseen = FEATURES.filter((f) => !seen.includes(f.id)).length;
+  if (unseen) {
+    $("#newTab").classList.add("has-new");
+    $("#newTab").setAttribute("aria-label", `What's new, ${unseen} feature${unseen === 1 ? "" : "s"} you haven't seen`);
+  }
+}
 
 setupIdentity();
 checkIdentity(["Karstin", "Lilin"]);

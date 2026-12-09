@@ -1,10 +1,12 @@
 package app.netlify.japantripbudget;
 
+import android.Manifest;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.ContentResolver;
 import android.content.ContentValues;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -29,7 +31,8 @@ import java.nio.charset.StandardCharsets;
 /**
  * The whole app: a full-screen WebView showing the live site, so it always has the
  * latest data and features. The page talks to {@link Bridge} (window.AndroidBridge)
- * for the things a WebView can't do on its own: saving downloads and printing.
+ * for the things a WebView can't do on its own: saving downloads, printing and the
+ * workout rest timer's alarm ({@link RestAlarmReceiver}).
  */
 public class MainActivity extends Activity {
 
@@ -45,6 +48,9 @@ public class MainActivity extends Activity {
             + "border-radius:8px;background:#bc002d;color:#fff;text-decoration:none'>Try again</a></p></body>";
 
     static final int PICK_FILE = 1;
+
+    /** Whether the app is on screen: the rest alarm only notifies when it isn't. */
+    static volatile boolean onScreen = false;
 
     private WebView web;
     private ValueCallback<Uri[]> pendingFiles; // the page's <input type=file> waiting for a pick
@@ -119,6 +125,18 @@ public class MainActivity extends Activity {
     }
 
     @Override
+    protected void onResume() {
+        super.onResume();
+        onScreen = true;
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        onScreen = false;
+    }
+
+    @Override
     protected void onSaveInstanceState(Bundle outState) {
         super.onSaveInstanceState(outState);
         web.saveState(outState);
@@ -173,6 +191,26 @@ public class MainActivity extends Activity {
             } catch (Exception e) {
                 toast("Couldn't save " + name + ": " + e.getMessage());
             }
+        }
+
+        /** Sets the rest timer's heads-up for `at` (ms since 1970, as text), replacing any other. */
+        @JavascriptInterface
+        public void scheduleRest(String at, String title, String text) {
+            try {
+                RestAlarmReceiver.schedule(MainActivity.this, Long.parseLong(at), title, text);
+            } catch (NumberFormatException e) {
+                return;
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                    && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                runOnUiThread(() -> requestPermissions(new String[] {Manifest.permission.POST_NOTIFICATIONS}, 2));
+            }
+        }
+
+        /** Cancels the rest timer's heads-up (rest skipped, changed or over). */
+        @JavascriptInterface
+        public void cancelRest() {
+            RestAlarmReceiver.cancel(MainActivity.this);
         }
 
         /** Opens Android's print dialog for the current page (print or save as PDF). */
