@@ -1,5 +1,6 @@
-// Home page (/): today at a glance (each card opens its app), quick-add buttons that open an
-// app straight into its dialog (it comes back here afterwards), and the apps in the bottom bar.
+// Home page (/): today at a glance (each card opens its app), and the apps in the bottom bar with
+// a ＋ in the middle that fans out quick-add pills, each opening an app straight into its dialog
+// (it comes back here afterwards).
 
 import { $, esc, localToday, toast, fetchJson, setupIdentity, checkIdentity } from "/common.js";
 import { dayTargets, exerciseAddsBack, settleUp } from "/calc.js";
@@ -20,6 +21,31 @@ try {
     toast(`✅ ${msg}`);
   }
 } catch { /* private mode */ }
+
+// ---------------------------------------------------------------- quick add (＋ in the bottom bar)
+
+{
+  const fab = $("#addFab");
+  const menu = $("#addMenu");
+  menu.querySelectorAll(".add-pill").forEach((a, i) => a.style.setProperty("--i", i));
+  const setOpen = (open) => {
+    fab.setAttribute("aria-expanded", String(open));
+    fab.setAttribute("aria-label", open ? "Close quick add" : "Quick add");
+    if (open) {
+      menu.hidden = false;
+      requestAnimationFrame(() => requestAnimationFrame(() => menu.classList.add("open")));
+      menu.querySelector(".add-pill:last-child")?.focus({ preventScroll: true });
+    } else {
+      menu.classList.remove("open");
+      setTimeout(() => { if (!menu.classList.contains("open")) menu.hidden = true; }, 250);
+    }
+  };
+  fab.addEventListener("click", () => setOpen(fab.getAttribute("aria-expanded") !== "true"));
+  menu.addEventListener("click", (e) => { if (e.target.closest("[data-close], .add-pill")) setOpen(false); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !menu.hidden) { setOpen(false); fab.focus(); } });
+  // Coming back with the back button: start closed.
+  window.addEventListener("pageshow", () => { menu.classList.remove("open"); menu.hidden = true; fab.setAttribute("aria-expanded", "false"); });
+}
 
 // ---------------------------------------------------------------- today at a glance
 // Shown straight away at the top; each card opens its app.

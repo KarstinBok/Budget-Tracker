@@ -40,20 +40,6 @@
       </div>
     </section>
 
-    <section aria-labelledby="quickTitle">
-      <h2 class="home-h" id="quickTitle">Quick add</h2>
-      <nav class="quick-grid" aria-label="Quick add">
-        <a class="quick" href="/daily/?add=personal&amp;from=home"><span>💸</span><b>Expense</b></a>
-        <a class="quick" href="/daily/?add=shared&amp;from=home"><span>🤝</span><b>Shared expense</b></a>
-        <a class="quick" href="/fitness/?add=food&amp;from=home"><span>🍽️</span><b>Food</b></a>
-        <a class="quick" href="https://claude.ai/new" target="_blank" rel="noopener"><span>📷</span><b>Food photo</b><small>in Claude</small></a>
-        <a class="quick" href="/fitness/?add=weight&amp;from=home"><span>⚖️</span><b>Weight</b></a>
-        <a class="quick" href="/fitness/?add=exercise&amp;from=home"><span>🏃</span><b>Exercise</b></a>
-        <a class="quick" href="/daily/?add=income&amp;from=home"><span>💰</span><b>Income</b></a>
-        <a class="quick" href="/daily/?add=payment&amp;from=home"><span>🔁</span><b>Record a payment</b></a>
-        <a class="quick" href="/toilet/?add=1&amp;from=home"><span>🚽</span><b>Poop</b></a>
-      </nav>
-    </section>
 
   </main>
 
@@ -61,10 +47,27 @@
     <a href="/daily/"><span aria-hidden="true">💸</span>Expenses</a>
     <a href="/fitness/"><span aria-hidden="true">🥗</span>Food</a>
     <a href="/toilet/"><span aria-hidden="true">🚽</span>Toilet</a>
+    <span class="nav-fab-slot"><button type="button" class="nav-fab" id="addFab" aria-label="Quick add" aria-expanded="false" aria-controls="addMenu"><i aria-hidden="true">＋</i></button></span>
     <a href="/insurance/"><span aria-hidden="true">🛡️</span>Insurance</a>
     <a href="/japan/"><span aria-hidden="true">🗾</span>Japan</a>
     <a href="/settings/"><span aria-hidden="true">⚙️</span>Settings</a>
   </nav>
+
+  <!-- Quick add: the ＋ in the bottom bar fans out these pills; each opens its app straight into the dialog -->
+  <div class="add-menu" id="addMenu" hidden>
+    <div class="add-scrim" data-close></div>
+    <nav class="add-pills" aria-label="Quick add">
+      <a class="add-pill" href="/toilet/?add=1&amp;from=home"><span>🚽</span>Poop</a>
+      <a class="add-pill" href="/daily/?add=payment&amp;from=home"><span>🔁</span>Record a payment</a>
+      <a class="add-pill" href="/daily/?add=income&amp;from=home"><span>💰</span>Income</a>
+      <a class="add-pill" href="/fitness/?add=exercise&amp;from=home"><span>🏃</span>Exercise</a>
+      <a class="add-pill" href="/fitness/?add=weight&amp;from=home"><span>⚖️</span>Weight</a>
+      <a class="add-pill" href="https://claude.ai/new" target="_blank" rel="noopener"><span>📷</span>Food photo <small>in Claude</small></a>
+      <a class="add-pill" href="/fitness/?add=food&amp;from=home"><span>🍽️</span>Food</a>
+      <a class="add-pill" href="/daily/?add=shared&amp;from=home"><span>🤝</span>Shared expense</a>
+      <a class="add-pill" href="/daily/?add=personal&amp;from=home"><span>💸</span>Expense</a>
+    </nav>
+  </div>
 
   <dialog id="calDlg" class="wide-dlg cal-dlg">
     <div class="cal-top">
