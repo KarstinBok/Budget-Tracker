@@ -4,11 +4,12 @@
 // worked out from body details and a weight goal. In the app, food can be added again from
 // foods logged before, or typed in. Photos and descriptions go to Claude in the Claude app,
 // which works out the nutrition and logs it through the connector (netlify/functions/mcp.mjs).
+// 🏋️ Workouts logs gym sessions: each exercise's sets of reps × kg, with last time and best sets.
 // 📈 Progress shows weight against the goal and recent calories.
 
 import {
   $, esc, store, localToday, fmtDay, timeAgo, toast, myName, setupIdentity, createSync,
-  launchAction, returnHomeAfter, checkIdentity
+  launchAction, returnHomeAfter, checkIdentity, inAndroidApp, sendBeaconJson, postJson
 } from "/common.js";
 import { dayTargets, exerciseAddsBack, fitnessTargets, latestWeightOf, weekBalance, weekNote, weighInsOf } from "/calc.js";
 
@@ -30,6 +31,9 @@ let day = localToday();
 let who = store.get("fitness.person") || "";
 let review = []; // foods waiting to be logged in the add dialog
 let editing = null; // food being edited
+let ovMode = store.get("fitness.ov") || "week"; // calorie overview: day | week | month
+let ovAt = localToday(); // a day inside the period shown
+let editingEx = null; // exercise being edited
 
 const sync = createSync({
   path: "/api/fitness",
@@ -75,6 +79,8 @@ function me() {
 
 const foodsOn = (d, p = who) => doc.foods.filter((f) => f.person === p && f.date === d);
 const exercisesOn = (d, p = who) => doc.exercises.filter((x) => x.person === p && x.date === d);
+const waterOn = (d, p = who) => doc.water.filter((x) => x.person === p && x.date === d);
+const waterGoal = (p = who) => doc.profiles[p]?.waterMl || 2000;
 const sum = (list, k) => list.reduce((s, x) => s + (Number(x[k]) || 0), 0);
 
 const weighIns = (p = who) => weighInsOf(doc, p);
@@ -101,8 +107,13 @@ function render() {
   }
   $("#personPick").innerHTML = doc.people.map((p) => `<label><input type="radio" name="who" value="${esc(p)}"
     ${p === who ? "checked" : ""} /><span>${esc(p)}</span></label>`).join("");
-  $("#subtitle").textContent = `${who}'s ${screen === "diary" ? "food diary" : "progress"}`;
+  $("#subtitle").textContent = `${who}'s ${{ diary: "food diary", workouts: "workouts" }[screen] ?? "progress"}`;
+  // ＋ starts a workout on 🏋️ Workouts, and adds food everywhere else.
+  const fab = $(".fab");
+  if (screen === "workouts") { fab.removeAttribute("data-add-food"); fab.setAttribute("data-start-workout", ""); fab.setAttribute("aria-label", "Log a workout"); }
+  else { fab.removeAttribute("data-start-workout"); fab.setAttribute("data-add-food", ""); fab.setAttribute("aria-label", "Add food"); }
   if (screen === "diary") renderDiary();
+  else if (screen === "workouts") renderWorkouts();
   else renderProgress();
   renderLog();
 }
@@ -151,18 +162,44 @@ function renderDiary() {
   }
 
   $("#exerciseKcal").textContent = ex.length ? `${fmt(burned)} kcal` : "";
-  $("#exerciseList").innerHTML = ex.map((x) => `<li>
-    <div class="item-main"><span class="item-note"><b>${esc(x.name)}</b>${x.note ? ` · ${esc(x.note)}` : ""}</span>
-      <span class="item-meta">${x.minutes} min · added by ${esc(x.by)} ${timeAgo(x.t)}</span></div>
+  $("#exerciseList").innerHTML = ex.map((x) => `<li class="food-row" data-edit-ex="${esc(x.id)}" tabindex="0" role="button" aria-label="Edit ${esc(x.name)}">
+    <div class="item-main"><span class="item-note">${x.stravaId ? `<span title="Synced from Strava">⌚</span> ` : ""}<b>${esc(x.name)}</b>${x.note ? ` · ${esc(x.note)}` : ""}</span>
+      <span class="item-meta">${x.minutes} min · ${x.source === "strava" ? "from Strava" : `added by ${esc(x.by)}`} ${timeAgo(x.t)}${x.edited ? " · edited" : ""}</span></div>
     <div class="item-amt">${fmt(x.kcal)} kcal</div>
     <button type="button" class="icon-btn" data-del-ex="${esc(x.id)}" title="Delete" aria-label="Delete ${esc(x.name)}">🗑</button>
   </li>`).join("");
+
+  renderWater();
+  renderStrava();
 
   const w = latestWeight(who, day);
   const goal = doc.profiles[who]?.goalKg;
   $("#weighNow").innerHTML = w
     ? `<b>${w.kg} kg</b> <span class="muted small">on ${fmtDay(w.date)}${goal ? ` · ${r1(Math.abs(w.kg - goal))} kg ${w.kg > goal ? "to lose" : w.kg < goal ? "to gain" : "— at goal 🎉"}` : ""}</span>`
     : `<span class="muted">No weigh-ins yet.</span>`;
+}
+
+function renderWater() {
+  const cups = doc.profiles[who]?.waterCups ?? [];
+  $("#waterAdds").innerHTML = [
+    ...cups.map((c) => `<div class="water-cup">
+      <button type="button" class="btn ghost" data-add-water="${c.ml}">🥤 ${esc(c.name)}<small>${fmt(c.ml)} ml</small></button>
+      <button type="button" class="water-cup-del" data-del-cup="${esc(c.id)}" title="Remove this button" aria-label="Remove the ${esc(c.name)} button">✕</button>
+    </div>`),
+    `<button type="button" class="btn ghost" id="addWaterOther">✏️ Other<small>any amount · save new</small></button>`,
+  ].join("");
+  const list = waterOn(day).sort((a, b) => a.t - b.t);
+  const drunk = sum(list, "ml");
+  const goal = waterGoal();
+  $("#waterTotal").textContent = `${fmt(drunk)} / ${fmt(goal)} ml`;
+  $("#waterMeter span").style.width = `${Math.min(100, (drunk / goal) * 100)}%`;
+  $("#waterMeter").classList.toggle("done", drunk >= goal);
+  $("#waterNote").textContent = drunk >= goal ? `🎉 ${who} reached the water goal` : `${fmt(goal - drunk)} ml to go · about ${Math.ceil((goal - drunk) / 250)} more glass${Math.ceil((goal - drunk) / 250) === 1 ? "" : "es"}`;
+  $("#waterList").innerHTML = list.map((x) => `<li>
+    <div class="item-main"><span class="item-note"><b>${fmt(x.ml)} ml</b></span>
+      <span class="item-meta">${new Date(x.t).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })} · added by ${esc(x.by)}</span></div>
+    <button type="button" class="icon-btn" data-del-water="${esc(x.id)}" title="Delete" aria-label="Delete ${fmt(x.ml)} ml of water">🗑</button>
+  </li>`).join("");
 }
 
 function foodRow(f) {
@@ -206,8 +243,8 @@ function renderCalendar() {
     const r = d <= today ? dayResult(d) : null;
     let cls = "", mark = "", sub = "";
     if (r && d === today && r.diff <= 0) { cls = "now"; mark = "•"; sub = `${fmt(r.goal - r.eaten)} left`; }
-    else if (r && r.diff <= 0) { cls = "ok"; mark = "✓"; sub = fmt(r.eaten); under++; }
-    else if (r) { cls = "over"; mark = "✕"; sub = `+${fmt(r.diff)}`; over++; }
+    else if (r && r.diff <= 0) { cls = "ok"; mark = `<img class="cal-icon" src="/icons/cal-tick.png" alt="✓" />`; sub = fmt(r.eaten); under++; }
+    else if (r) { cls = "over"; mark = `<img class="cal-icon" src="/icons/cal-x-red.png" alt="✕" />`; sub = `+${fmt(r.diff)}`; over++; }
     cells.push(`<button type="button" class="cal-day ${cls}${d === today ? " today" : ""}" data-day="${d}" ${d > today ? "disabled" : ""}
       title="${r ? `${fmt(r.eaten)} of ${fmt(r.goal)} kcal` : "Nothing logged"}"><b>${n}</b><span class="cal-mark ${cls}">${mark}</span><small>${sub}</small></button>`);
   }
@@ -235,6 +272,7 @@ $("#calGrid").addEventListener("click", (e) => {
 });
 
 function renderProgress() {
+  renderOverview();
   renderCalendar();
   const ws = weighIns();
   const pr = doc.profiles[who] ?? {};
@@ -284,6 +322,125 @@ function renderProgress() {
   }).join("") || `<li class="muted small">No weigh-ins yet.</li>`;
 }
 
+// ---------------------------------------------------------------- calorie overview
+
+const mondayOf = (d) => shiftDay(d, -((new Date(`${d}T00:00:00Z`).getUTCDay() + 6) % 7));
+const monthEnd = (d) => new Date(Date.UTC(+d.slice(0, 4), +d.slice(5, 7), 0)).toISOString().slice(0, 10);
+
+function ovPeriod(mode = ovMode, at = ovAt) {
+  if (mode === "day") return { from: at, to: at };
+  if (mode === "week") { const from = mondayOf(at); return { from, to: shiftDay(from, 6) }; }
+  return { from: `${at.slice(0, 7)}-01`, to: monthEnd(at) };
+}
+
+// One day's actual calories. `net` is food minus exercise when exercise is added back.
+function dayStats(d) {
+  const eaten = sum(foodsOn(d), "kcal");
+  const burned = sum(exercisesOn(d), "kcal");
+  const net = eaten - (exerciseAddsBack(doc, who) ? burned : 0);
+  return { d, eaten, burned, net, goal: targets(who, d).kcal, logged: eaten > 0 };
+}
+
+// Totals over [from, to], up to today. Goal and over/under count logged days only.
+function rangeStats(from, to) {
+  const days = [];
+  const last = to < localToday() ? to : localToday();
+  for (let d = from; d <= last; d = shiftDay(d, 1)) days.push(dayStats(d));
+  const logged = days.filter((x) => x.logged);
+  return {
+    days, logged: logged.length, eaten: sum(days, "eaten"), burned: sum(days, "burned"), net: sum(days, "net"),
+    goal: sum(logged, "goal"), diff: logged.reduce((s, x) => s + x.net - x.goal, 0),
+    p: doc.foods.filter((f) => f.person === who && f.date >= from && f.date <= last).reduce((a, f) => a + (f.p || 0), 0),
+  };
+}
+
+function ovTitle(from, to) {
+  if (ovMode === "day") return dayLabel(from);
+  if (ovMode === "month") return fmtDay(from, { month: "long", year: "numeric" });
+  const thisWeek = mondayOf(localToday());
+  const name = from === thisWeek ? "This week" : from === shiftDay(thisWeek, -7) ? "Last week" : "Week";
+  return `${name}, ${fmtDay(from, { month: "short", day: "numeric" })} – ${fmtDay(to, { month: "short", day: "numeric" })}`;
+}
+
+const diffText = (v) => `${fmt(Math.abs(v))} ${v > 0 ? "over" : "under"}`;
+
+function ovRow({ label, sub, net, goal, logged, diff, attrs = "" }) {
+  const pct = goal ? Math.min(100, (net / goal) * 100) : 0;
+  return `<li class="ov-row" ${attrs}><div class="item-main"><span class="item-note"><b>${label}</b>${sub ? ` <span class="muted small">${sub}</span>` : ""}</span>
+      ${logged ? `<div class="meter ${diff > 0 ? "over" : ""}"><span style="width:${Math.max(pct, 0)}%"></span></div>` : ""}</div>
+    <div class="ov-nums">${logged
+      ? `<b>${fmt(net)}</b><span class="muted small">of ${fmt(goal)}</span><span class="ov-diff ${diff > 0 ? "over" : "under"}">${diffText(diff)}</span>`
+      : `<span class="muted small">Not logged</span>`}</div></li>`;
+}
+
+function renderOverview() {
+  for (const r of document.querySelectorAll('input[name="ovMode"]')) r.checked = r.value === ovMode;
+  const { from, to } = ovPeriod();
+  const today = localToday();
+  $("#ovTitle").textContent = ovTitle(from, to);
+  $("#ovNext").disabled = to >= today;
+  const s = rangeStats(from, to);
+  const addsBack = exerciseAddsBack(doc, who);
+  const avg = s.logged ? s.eaten / s.logged : 0;
+  const tile = (name, v, cls = "") => `<div class="ov-stat ${cls}"><span>${name}</span><b>${v}</b></div>`;
+  $("#ovStats").innerHTML = [
+    tile("Food eaten", `${fmt(s.eaten)} kcal`),
+    tile("Exercise", `${fmt(s.burned)} kcal`),
+    tile(addsBack ? "Net (food − exercise)" : "Net (exercise not added back)", `${fmt(s.net)} kcal`),
+    tile(ovMode === "day" ? "Goal" : "Goal (logged days)", s.logged ? `${fmt(s.goal)} kcal` : "—"),
+    tile("Over / under goal", s.logged ? diffText(s.diff) : "—", s.logged ? (s.diff > 0 ? "over" : "under") : ""),
+    ovMode === "day" ? tile("Protein", s.logged ? `${fmt(s.p)}g` : "—") : tile("Average a logged day", s.logged ? `${fmt(avg)} kcal` : "—"),
+  ].join("");
+  const span = s.days.length;
+  $("#ovNote").textContent = from > today ? "This period hasn't started yet."
+    : ovMode === "day" ? (s.logged ? "" : "No food logged on this day.")
+    : `${s.logged} of ${span} day${span === 1 ? "" : "s"} logged${to > today ? " so far" : ""}. Days without food logged don't count towards the goal. Tap a row to open it.`;
+
+  let rows = "";
+  if (ovMode === "day") {
+    rows = MEALS.map((m) => {
+      const kcal = sum(foodsOn(from).filter((f) => f.meal === m.id), "kcal");
+      return `<li class="ov-row"><div class="item-main"><span class="item-note"><b>${m.emoji} ${m.name}</b></span></div><div class="ov-nums"><b>${fmt(kcal)}</b><span class="muted small">kcal</span></div></li>`;
+    }).join("") + `<li class="ov-row"><div class="item-main"><span class="item-note"><b>🏃 Exercise</b>${addsBack ? "" : ' <span class="muted small">not added back</span>'}</span></div><div class="ov-nums"><b>−${fmt(s.burned)}</b><span class="muted small">kcal</span></div></li>`
+      + `<li class="ov-row" data-ov-day="${from}"><div class="item-main"><span class="item-note"><b>📒 Open this day's diary</b></span></div><div class="ov-nums">›</div></li>`;
+  } else if (ovMode === "week") {
+    rows = s.days.map((x) => ovRow({
+      label: fmtDay(x.d, { weekday: "long" }), sub: fmtDay(x.d, { month: "short", day: "numeric" }) + (x.d === today ? " · today so far" : ""),
+      net: x.net, goal: x.goal, logged: x.logged, diff: x.net - x.goal, attrs: `data-ov-day="${x.d}" tabindex="0"`,
+    })).join("");
+  } else {
+    for (let w = mondayOf(from); w <= to && w <= today; w = shiftDay(w, 7)) {
+      const a = w < from ? from : w, b = shiftDay(w, 6) > to ? to : shiftDay(w, 6);
+      const ws = rangeStats(a, b);
+      rows += ovRow({
+        label: a === b ? fmtDay(a, { weekday: "short", month: "short", day: "numeric" }) : `${fmtDay(a, { month: "short", day: "numeric" })} – ${fmtDay(b, { month: "short", day: "numeric" })}`,
+        sub: ws.logged ? `${ws.logged} day${ws.logged === 1 ? "" : "s"} logged · ${fmt(ws.eaten)} eaten` : "",
+        net: ws.days.filter((x) => x.logged).reduce((t, x) => t + x.net, 0), goal: ws.goal, logged: ws.logged > 0, diff: ws.diff,
+        attrs: `data-ov-week="${a}" tabindex="0"`,
+      });
+    }
+  }
+  $("#ovRows").innerHTML = rows || `<li class="muted small">Nothing to show yet.</li>`;
+}
+
+$("#ovMode").addEventListener("change", (e) => { ovMode = e.target.value; store.set("fitness.ov", ovMode); renderOverview(); });
+$("#ovPrev").addEventListener("click", () => {
+  const { from } = ovPeriod();
+  ovAt = shiftDay(from, -1);
+  if (ovMode !== "month") ovAt = ovPeriod(ovMode, ovAt).from;
+  renderOverview();
+});
+$("#ovNext").addEventListener("click", () => { ovAt = shiftDay(ovPeriod().to, 1); renderOverview(); });
+$("#ovRows").addEventListener("click", (e) => {
+  const d = e.target.closest("[data-ov-day]");
+  if (d) { day = d.dataset.ovDay; location.hash = "#diary"; return; }
+  const w = e.target.closest("[data-ov-week]");
+  if (w) { ovMode = "week"; ovAt = w.dataset.ovWeek; renderOverview(); }
+});
+$("#ovRows").addEventListener("keydown", (e) => {
+  if ((e.key === "Enter" || e.key === " ") && e.target.closest(".ov-row[tabindex]")) { e.preventDefault(); e.target.closest(".ov-row").click(); }
+});
+
 function renderWeightChart(ws, goal) {
   const svg = $("#weightChart");
   const title = svg.querySelector("title").outerHTML;
@@ -296,19 +453,36 @@ function renderWeightChart(ws, goal) {
     return;
   }
   const vals = pts.map((w) => w.kg).concat(goal ? [goal] : []);
-  let lo = Math.floor(Math.min(...vals) - 1), hi = Math.ceil(Math.max(...vals) + 1);
-  const W = 600, H = 240, L = 52, R = 12, T = 16, B = 30;
-  const t0 = Date.parse(from), t1 = Date.parse(localToday());
+  // Whole-kilo axis with 3–5 ticks, padded so the lines never touch the edges.
+  const span = Math.max(...vals) - Math.min(...vals);
+  const step = span > 12 ? 5 : span > 5 ? 2 : 1;
+  const lo = Math.floor((Math.min(...vals) - 0.5) / step) * step, hi = Math.ceil((Math.max(...vals) + 0.5) / step) * step;
+  const W = 600, H = 260, L = 44, R = 44, T = 40, B = 30;
+  // Start the axis at the first weigh-in in the range, not the start of the range,
+  // so a few weeks of data fill the width instead of bunching up on the right.
+  const start = pts[0].date > from ? pts[0].date : from;
+  const t0 = Date.parse(start), t1 = Math.max(Date.parse(localToday()), t0 + 864e5);
+  const mid = new Date((t0 + t1) / 2).toISOString().slice(0, 10);
   const x = (d) => L + ((Date.parse(d) - t0) / (t1 - t0 || 1)) * (W - L - R);
   const y = (v) => T + ((hi - v) / (hi - lo || 1)) * (H - T - B);
-  const ticks = [hi, (hi + lo) / 2, lo];
+  const ticks = []; for (let v = lo; v <= hi + 1e-9; v += step) ticks.push(v);
   const line = pts.map((w, n) => `${n ? "L" : "M"}${x(w.date).toFixed(1)},${y(w.kg).toFixed(1)}`).join("");
-  svg.innerHTML = title +
-    ticks.map((v) => `<line class="chart-grid" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" /><text class="chart-axis" x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${r1(v)}</text>`).join("") +
-    (goal ? `<line class="chart-goal" x1="${L}" x2="${W - R}" y1="${y(goal)}" y2="${y(goal)}" /><text class="chart-goal-label" x="${W - R}" y="${y(goal) - 5}" text-anchor="end">Goal ${goal} kg</text>` : "") +
+  const last = pts.at(-1);
+  // Legend: the two lines, weight and goal.
+  const legend = `<g class="chart-legend">
+      <line class="chart-line" x1="${L}" x2="${L + 22}" y1="14" y2="14" /><circle class="chart-dot" cx="${L + 11}" cy="14" r="3.5" />
+      <text x="${L + 30}" y="19">Weight</text>
+      ${goal ? `<line class="chart-goal" x1="${L + 104}" x2="${L + 126}" y1="14" y2="14" /><text x="${L + 134}" y="19">Goal ${goal} kg</text>` : ""}
+    </g>`;
+  svg.innerHTML = title + legend +
+    ticks.map((v) => `<line class="chart-grid" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" /><text class="chart-axis" x="${L - 8}" y="${y(v) + 5}" text-anchor="end">${v}</text>`).join("") +
+    (goal ? `<line class="chart-goal" x1="${L}" x2="${W - R}" y1="${y(goal)}" y2="${y(goal)}"><title>Goal: ${goal} kg</title></line>` : "") +
     `<path class="chart-line" d="${line}" />` +
     pts.map((w) => `<circle class="chart-dot" cx="${x(w.date)}" cy="${y(w.kg)}" r="3.5"><title>${fmtDay(w.date)}: ${w.kg} kg</title></circle>`).join("") +
-    `<text class="chart-axis" x="${L}" y="${H - 6}">${fmtDay(from, { month: "short", day: "numeric" })}</text><text class="chart-axis" x="${W - R}" y="${H - 6}" text-anchor="end">Today</text>`;
+    `<text class="chart-last" x="${x(last.date) + 8}" y="${y(last.kg) + 5}">${last.kg}</text>` +
+    `<text class="chart-axis" x="${L}" y="${H - 6}">${fmtDay(start, { month: "short", day: "numeric" })}</text>` +
+    `<text class="chart-axis" x="${x(mid)}" y="${H - 6}" text-anchor="middle">${fmtDay(mid, { month: "short", day: "numeric" })}</text>` +
+    `<text class="chart-axis" x="${W - R}" y="${H - 6}" text-anchor="end">Today</text>`;
 }
 
 function showTip(html, x, y) {
@@ -516,7 +690,7 @@ const pickRow = (f, kind) => {
   return `<li data-${kind}="${esc(f.id)}" role="button" tabindex="0">
     <button type="button" class="star-btn${fav ? " on" : ""}" data-star title="${fav ? "Remove from favourites" : "Add to favourites"}" aria-label="${fav ? "Remove" : "Add"} ${esc(f.name)} ${fav ? "from" : "to"} favourites" aria-pressed="${fav}">${fav ? "★" : "☆"}</button>
     <div class="item-main"><span class="item-note"><b>${esc(f.name)}</b></span>
-      <span class="item-meta">${f.amount ? `${esc(f.amount)} · ` : ""}P ${g(f.p)} · C ${g(f.c)} · F ${g(f.f)}</span>
+      <span class="item-meta">${kind === "recent" && f.person && f.person !== who ? `${esc(f.person)}'s · ` : ""}${f.amount ? `${esc(f.amount)} · ` : ""}P ${g(f.p)} · C ${g(f.c)} · F ${g(f.f)}</span>
       ${kind === "saved" && (f.recipe || f.ingredients?.length) ? `<details class="saved-recipe"><summary>Recipe</summary>
         ${f.ingredients?.length ? `<ul>${f.ingredients.map((i) => `<li>${esc(i.name)}${i.grams ? ` · ${r1(i.grams)} g` : ""} · ${fmt(i.kcal)} kcal</li>`).join("")}</ul>` : ""}
         ${f.recipe ? `<p>${esc(f.recipe).replace(/\n/g, "<br>")}</p>` : ""}</details>` : ""}</div>
@@ -525,20 +699,21 @@ const pickRow = (f, kind) => {
     <span class="recent-add" aria-hidden="true">＋</span></li>`;
 };
 
-// 🕒 Recent: this person's favourites first, then foods they logged before (newest first,
-// one per name and amount, leaving out ones already in favourites).
+// 🕒 Recent: this person's favourites first, then foods either of them logged before (newest
+// first, one per name and amount, leaving out ones already in favourites), so whatever one
+// person eats is ready for the other to add too.
 function renderRecent() {
   const q = norm($("#recentSearch").value);
   const match = (f) => !q || norm(f.name).includes(q);
-  // Most-logged first (times this person logged it in the last 60 days, by name), then A–Z.
+  // Most-logged first (times either of them logged it in the last 60 days, by name), then A–Z.
   const since = shiftDay(localToday(), -60);
   const uses = new Map();
-  for (const f of doc.foods) if (f.person === who && f.date >= since) uses.set(norm(f.name), (uses.get(norm(f.name)) ?? 0) + 1);
+  for (const f of doc.foods) if (f.date >= since) uses.set(norm(f.name), (uses.get(norm(f.name)) ?? 0) + 1);
   const used = (f) => uses.get(norm(f.name)) ?? 0;
   const favs = favouritesOf().filter(match).sort((a, b) => used(b) - used(a) || a.name.localeCompare(b.name));
   const seen = new Set(favouritesOf().map(foodKey));
   const list = [];
-  for (const f of doc.foods.filter((x) => x.person === who).sort((a, b) => b.t - a.t)) {
+  for (const f of [...doc.foods].sort((a, b) => b.t - a.t)) {
     const key = foodKey(f);
     if (seen.has(key) || !match(f)) continue;
     seen.add(key);
@@ -678,15 +853,67 @@ function updateExHint() {
     : est ? `About ${fmt(est)} kcal for ${who} at ${latestWeight().kg} kg. Enter your watch's number to use that instead.`
       : latestWeight() ? "" : "Log your weight to have calories burned worked out for you.";
 }
-$("#addExercise").addEventListener("click", () => {
+// ⌚ Strava: workouts from Garmin, Life Fitness etc. come in by themselves once connected.
+function renderStrava() {
+  const link = doc.strava?.[who];
+  $("#stravaLine").innerHTML = link
+    ? `⌚ Workouts from ${esc(who)}'s Strava (${esc(link.name)}) are added automatically. <button type="button" class="linkish" data-strava="sync">Sync now</button> · <button type="button" class="linkish" data-strava="disconnect">Disconnect</button>`
+    : `⌚ <button type="button" class="linkish" data-strava="connect">Connect ${esc(who)}'s Strava</button> to add workouts automatically.`;
+}
+async function stravaAction(action) {
+  try {
+    if (action === "connect") {
+      if (me() && me() !== who && !confirm(`Log in to Strava as ${who}? Their workouts will go into ${who}'s diary.`)) return;
+      location.href = (await postJson("/api/strava/connect", { person: who })).url;
+    } else if (action === "sync") {
+      toast("Checking Strava…");
+      const { added } = await postJson("/api/strava/sync", { person: who });
+      toast(added ? `Added ${added} workout${added === 1 ? "" : "s"} from Strava` : "Up to date with Strava");
+    } else if (action === "disconnect") {
+      if (!confirm(`Stop syncing ${who}'s Strava? Workouts already added stay in the diary.`)) return;
+      await postJson("/api/strava/disconnect", { person: who });
+      toast("Strava disconnected");
+    }
+  } catch (err) {
+    toast(err.message);
+  }
+}
+// Back from Strava's login page: /fitness/?strava=connected|error
+(function stravaReturn() {
+  const q = new URLSearchParams(location.search);
+  const state = q.get("strava");
+  if (!state) return;
+  if (state === "connected") {
+    const n = Number(q.get("added")) || 0;
+    toast(`⌚ ${q.get("person") ?? "Strava"} connected${n ? ` · added ${n} recent workout${n === 1 ? "" : "s"}` : ""}`);
+    if (q.get("person")) { who = q.get("person"); store.set("fitness.person", who); }
+  } else toast(q.get("msg") || "Strava wasn't connected");
+  history.replaceState(null, "", `${location.pathname}${location.hash || "#diary"}`);
+})();
+
+function openExercise(x = null) {
+  editingEx = x;
   exForm.reset();
+  $("#exTitle").textContent = x ? "Edit exercise" : "Add exercise";
+  $("#exSave").textContent = x ? "Save" : "Add";
+  $("#exChoices").hidden = !!x;
+  if (x) {
+    const f = exForm.elements;
+    f.name.value = x.name;
+    f.minutes.value = x.minutes;
+    f.kcal.value = x.kcal;
+    f.note.value = x.note ?? "";
+    $("#exHint").textContent = x.stravaId ? "From Strava. Change the calories to match Garmin if they differ; later Strava changes won't overwrite them." : "";
+    return $("#exDlg").showModal();
+  }
   $("#exChoices").innerHTML = EXERCISES.map(([e, n]) => `<label class="cat-choice"><input type="radio" name="exPick" value="${esc(n)}" /><span><span class="emoji">${e}</span>${esc(n)}</span></label>`).join("");
   updateExHint();
   $("#exDlg").showModal();
-});
+}
+$("#addExercise").addEventListener("click", () => openExercise());
 exForm.addEventListener("input", (e) => {
   if (e.target.name === "exPick") exForm.elements.name.value = e.target.value;
-  updateExHint();
+  if (!editingEx) updateExHint();
 });
 exForm.addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -695,9 +922,32 @@ exForm.addEventListener("submit", async (e) => {
   if (!(minutes > 0)) return toast("Enter the minutes");
   const kcal = f.kcal.value.trim() ? num(f.kcal.value) : exEstimate();
   if (!(kcal >= 0)) return toast("Enter the calories burned, or log your weight so they can be worked out");
-  if (await sync.runOp({ op: "addExercise", person: who, date: day, name: f.name.value, minutes, kcal, note: f.note.value }, `Added ${f.name.value}`)) $("#exDlg").close();
+  const op = editingEx
+    ? { op: "updateExercise", id: editingEx.id, name: f.name.value, minutes, kcal, note: f.note.value }
+    : { op: "addExercise", person: who, date: day, name: f.name.value, minutes, kcal, note: f.note.value };
+  if (await sync.runOp(op, editingEx ? "Exercise saved" : `Added ${f.name.value}`)) $("#exDlg").close();
 });
 $("#exCancel").addEventListener("click", () => $("#exDlg").close());
+
+const addWater = (ml) => sync.runOp({ op: "addWater", person: who, date: day, ml }, `💧 Added ${fmt(ml)} ml`);
+const showWaterSave = () => {
+  const on = $("#waterForm").elements.save.checked;
+  $("#waterNameRow").hidden = !on;
+  $("#waterSaveNote").hidden = !on;
+};
+$("#waterForm").elements.save.addEventListener("change", showWaterSave);
+$("#waterForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const f = e.target.elements;
+  const ml = num(f.ml.value);
+  if (!(ml > 0 && ml <= 5000)) return toast("Enter the amount in ml");
+  if (f.save.checked) {
+    const name = f.name.value.trim() || `${fmt(ml)} ml`;
+    if (!(await sync.runOp({ op: "addWaterCup", person: who, name, ml }, `Saved the ${name} button`))) return;
+  }
+  if (await addWater(ml)) $("#waterDlg").close();
+});
+$("#waterCancel").addEventListener("click", () => $("#waterDlg").close());
 
 $("#addWeight").addEventListener("click", () => {
   const f = $("#weightForm").elements;
@@ -715,6 +965,713 @@ $("#weightForm").addEventListener("submit", async (e) => {
   if (await sync.runOp({ op: "addWeight", person: who, date: f.date.value, kg }, `Logged ${kg} kg`)) $("#weightDlg").close();
 });
 $("#weightCancel").addEventListener("click", () => $("#weightDlg").close());
+
+// ---------------------------------------------------------------- 🏋️ workouts
+// Gym sessions: each exercise with its sets (reps × kg). A new workout is kept on this phone
+// as a draft while it's filled in at the gym, until it's saved. With minutes, its calories
+// are added to the diary's Exercise like any other exercise (the server keeps that row).
+
+const GYM_MET = 5;
+let wo = null; // the workout in the dialog: { id?, date, name, minutes, kcal, note, items: [{ name, sets: [{ reps, kg }] }] }
+let woShown = 10;
+const blankSet = () => ({ reps: "", kg: "" });
+const draftKey = () => `fitness.woDraft.${who}`;
+function readDraft() {
+  try { return JSON.parse(store.get(draftKey()) || "null"); } catch { return null; }
+}
+const woHasContent = (w) => !!w && (w.startedAt || w.name || w.note || w.items.some((x) => x.name || x.note || x.baseKg || x.comment || x.feel || (x.cardio && Object.values(x.cardio).some((v) => v !== "")) || x.sets.some((s) => s.reps !== "" || s.kg !== "")));
+function saveDraft() {
+  if (wo && !wo.id) store.set(draftKey(), woHasContent(wo) ? JSON.stringify(wo) : "");
+}
+const workoutsOf = (p = who) => (doc.workouts ?? []).filter((w) => w.person === p).sort((a, b) => b.date.localeCompare(a.date) || b.t - a.t);
+const kgTxt = (kg) => `${+Number(kg).toFixed(2)} kg`;
+const setTxt = (s) => s.kg ? `${kgTxt(s.kg)} × ${s.reps}` : `${s.reps} reps`;
+
+// "3×8 @ 40 kg, 1×6 @ 45 kg": runs of the same set grouped together.
+function setsText(sets) {
+  const runs = [];
+  for (const s of sets) {
+    const last = runs.at(-1);
+    if (last && last.reps === s.reps && (last.kg || 0) === (s.kg || 0)) last.n++;
+    else runs.push({ ...s, n: 1 });
+  }
+  return runs.map((r) => `${r.n}×${r.reps}${r.kg ? ` @ ${kgTxt(r.kg)}` : ""}`).join(", ") || "no sets";
+}
+// ---- 🏃 treadmill / cardio: an exercise with time, distance, speed, incline and heart rate
+// instead of sets. Distance or speed is worked out from the other with the minutes, and the
+// calories (when not typed in, e.g. from a Garmin) from speed, incline and weight (ACSM).
+const CARDIO_KEYS = ["minutes", "km", "kmh", "incline", "hrAvg", "hrMax", "kcal"];
+const blankCardio = () => Object.fromEntries(CARDIO_KEYS.map((k) => [k, ""]));
+const cardioSpeed = (c) => num(c.kmh) > 0 ? num(c.kmh) : num(c.km) > 0 && num(c.minutes) > 0 ? r1(num(c.km) / (num(c.minutes) / 60)) : NaN;
+const cardioKm = (c) => num(c.km) > 0 ? num(c.km) : num(c.kmh) > 0 && num(c.minutes) > 0 ? Math.round(num(c.kmh) * num(c.minutes) / 60 * 100) / 100 : NaN;
+function cardioEstimate(c, kg = latestWeight()?.kg) {
+  const kmh = cardioSpeed(c), min = num(c.minutes);
+  if (!(kmh > 0 && min > 0 && kg)) return null;
+  const v = (kmh * 1000) / 60, grade = (num(c.incline) || 0) / 100; // metres a minute, slope
+  const walk = 0.1 * v + 1.8 * v * grade + 3.5, run = 0.2 * v + 0.9 * v * grade + 3.5; // VO2 ml/kg/min
+  const vo2 = kmh <= 6.5 ? walk : kmh >= 8 ? run : walk + ((run - walk) * (kmh - 6.5)) / 1.5;
+  return r0(((vo2 * kg) / 1000) * 5 * min);
+}
+const cardioKcal = (c) => String(c.kcal ?? "").trim() !== "" && num(c.kcal) >= 0 ? num(c.kcal) : cardioEstimate(c);
+function cardioText(c) {
+  if (!c) return "";
+  const km = cardioKm(c), kmh = cardioSpeed(c);
+  return [num(c.minutes) > 0 && `${num(c.minutes)} min`, km > 0 && `${km} km`, kmh > 0 && `${kmh} km/h`,
+    num(c.incline) > 0 && `${num(c.incline)}% incline`,
+    num(c.hrAvg) > 0 && `♥ ${num(c.hrAvg)}${num(c.hrMax) > 0 ? `/${num(c.hrMax)}` : ""} bpm`,
+    num(c.kcal) > 0 && `${fmt(c.kcal)} kcal`].filter(Boolean).join(" · ") || "no details";
+}
+const itemText = (x) => x.cardio ? cardioText(x.cardio) : setsText(x.sets);
+
+const exKey = (name) => String(name ?? "").trim().toLowerCase();
+
+// Every exercise this person has done: name -> { name, entries (newest first): [{ workout, sets }] }.
+function exerciseHistory(p = who) {
+  const map = new Map();
+  for (const w of workoutsOf(p)) for (const x of w.items) {
+    const k = exKey(x.name);
+    if (!map.has(k)) map.set(k, { key: k, name: x.name, entries: [] });
+    map.get(k).entries.push({ workout: w, sets: x.sets, cardio: x.cardio ?? null, note: x.note || "", baseKg: x.baseKg ?? null, comment: x.comment || "", feel: x.feel || "" });
+  }
+  return map;
+}
+const bestSet = (sets) => sets.reduce((b, s) => !b || (s.kg || 0) > (b.kg || 0) || ((s.kg || 0) === (b.kg || 0) && s.reps > b.reps) ? s : b, null);
+// The last time an exercise was done, outside the workout being edited.
+// The latest machine settings noted for an exercise.
+const lastBaseKg = (name) => exerciseHistory().get(exKey(name))?.entries.find((e) => e.baseKg != null && e.workout.id !== wo?.id)?.baseKg ?? "";
+const lastSettings = (name) => exerciseHistory().get(exKey(name))?.entries.find((e) => e.note && e.workout.id !== wo?.id)?.note ?? "";
+// Machine settings and its resistance unloaded: "⚙️ Seat 4 · unloaded 10 kg".
+const settingsLine = (note, baseKg) => {
+  const parts = [note && esc(note), baseKg != null && baseKg !== "" && `unloaded ${kgTxt(baseKg)}`].filter(Boolean);
+  return parts.length ? `<span class="wo-settings">⚙️ ${parts.join(" · ")}</span>` : "";
+};
+const commentLine = (c) => c ? `<span class="wo-settings wo-comment">📝 ${esc(c)}</span>` : "";
+// How an exercise felt, and what that means for next time.
+const FEELS = {
+  easy: { emoji: "😌", name: "Easy", next: "go up" },
+  medium: { emoji: "🙂", name: "Medium", next: "stay the same" },
+  hard: { emoji: "😣", name: "Hard", next: "go down" },
+};
+const feelLine = (f, withNext = false) => FEELS[f] ? `<span class="wo-settings wo-feel wo-feel-${f}">${FEELS[f].emoji} ${FEELS[f].name}${withNext ? ` → ${FEELS[f].next}` : ""}</span>` : "";
+const lastTime = (name) => exerciseHistory().get(exKey(name))?.entries.find((e) => e.workout.id !== wo?.id) ?? null;
+
+function renderWorkouts() {
+  const list = workoutsOf();
+  const week = list.filter((w) => w.date > shiftDay(localToday(), -7) && w.date <= localToday()).length;
+  $("#woSummary").textContent = list.length ? `${week} in the last 7 days · ${list.length} in all` : "Log each exercise's sets, reps and weight";
+  const draft = readDraft();
+  $("#startWorkout").textContent = draft ? "▶ Carry on workout" : "＋ Log a workout";
+  $("#woDraftNote").hidden = !draft;
+  $("#woDraftNote").textContent = draft ? draftNote(draft) : "";
+
+  $("#woList").innerHTML = list.slice(0, woShown).map((w) => `<li class="wo-card">
+      <div class="wo-card-head">
+        <div><b>${esc(w.name || "Workout")}</b><span class="item-meta">${fmtDay(w.date)}${w.minutes ? ` · ${w.minutes} min · ${fmt(w.kcal)} kcal` : ""} · by ${esc(w.by)}</span></div>
+        <button type="button" class="icon-btn" data-wo-repeat="${esc(w.id)}" title="Do this workout again" aria-label="Do ${esc(w.name || "this workout")} again">🔁</button>
+        <button type="button" class="icon-btn" data-wo-edit="${esc(w.id)}" title="Edit" aria-label="Edit workout">✏️</button>
+        <button type="button" class="icon-btn" data-wo-del="${esc(w.id)}" title="Delete" aria-label="Delete workout">🗑</button>
+      </div>
+      <ul>${w.items.map((x) => `<li><span>${esc(x.name)}${settingsLine(x.note, x.baseKg)}${feelLine(x.feel)}${commentLine(x.comment)}</span><span>${esc(itemText(x))}</span></li>`).join("")}</ul>
+      ${w.note ? `<p class="muted small">${esc(w.note)}</p>` : ""}
+    </li>`).join("") || `<li class="muted">No workouts yet. Tap ＋ Log a workout at the gym and fill in each set as you go, or afterwards.</li>`;
+  $("#woMore").hidden = list.length <= woShown;
+
+  const exs = [...exerciseHistory().values()];
+  $("#woExercises").innerHTML = exs.map((x) => {
+    const last = x.entries[0];
+    const best = bestSet(x.entries.flatMap((e) => e.sets));
+    const far = Math.max(0, ...x.entries.map((e) => (e.cardio ? cardioKm(e.cardio) || 0 : 0)));
+    return `<li data-wo-hist="${esc(x.key)}" role="button" tabindex="0">
+      <div class="item-main"><span class="item-note"><b>${esc(x.name)}</b></span>
+        <span class="item-meta">Last ${fmtDay(last.workout.date)}: ${esc(itemText(last))}</span>${settingsLine(x.entries.find((e) => e.note)?.note, x.entries.find((e) => e.baseKg != null)?.baseKg)}${feelLine(last.feel, true)}${commentLine(last.comment)}</div>
+      <div class="item-amt">${best ? `<span class="wo-best">🏆 ${esc(setTxt(best))}</span>` : far ? `<span class="wo-best">🏆 ${far} km</span>` : ""}</div>
+    </li>`;
+  }).join("") || `<li class="muted">The exercises you log show here with your best set.</li>`;
+}
+
+function openHistory(key) {
+  const x = exerciseHistory().get(key);
+  if (!x) return;
+  const best = bestSet(x.entries.flatMap((e) => e.sets));
+  $("#woHistTitle").textContent = x.name;
+  $("#woHistSub").textContent = `${who} · done ${x.entries.length} time${x.entries.length === 1 ? "" : "s"}${best ? ` · best ${setTxt(best)}` : ""}`;
+  $("#woHistList").innerHTML = x.entries.map((e) => `<li class="wo-card">
+      <div class="wo-card-head"><div><b>${fmtDay(e.workout.date)}</b><span class="item-meta">${esc(e.workout.name || "Workout")}</span>${settingsLine(e.note, e.baseKg)}${feelLine(e.feel)}${commentLine(e.comment)}${e.workout.note ? `<span class="wo-settings">🗒 ${esc(e.workout.note)}</span>` : ""}</div></div>
+      <ul>${e.cardio ? `<li><span>${esc(cardioText(e.cardio))}</span></li>` : e.sets.map((s, i) => `<li><span>Set ${i + 1}</span><span>${esc(setTxt(s))}</span></li>`).join("")}</ul>
+    </li>`).join("");
+  $("#woHistDlg").showModal();
+}
+
+// keepComment: when editing. A repeat starts with no notes (last time's show in the hint).
+const copyCardio = (c, all) => c ? Object.fromEntries(CARDIO_KEYS.map((k) => [k, all || !["hrAvg", "hrMax", "kcal"].includes(k) ? String(c[k] ?? "") : ""])) : undefined;
+const copyItems = (items, keepComment = false) => items.map((x) => ({ name: x.name, ...(x.cardio ? { cardio: copyCardio(x.cardio, keepComment) } : {}), note: x.note ?? "", baseKg: x.baseKg ?? "", comment: keepComment ? x.comment ?? "" : "", feel: keepComment ? x.feel ?? "" : "", sets: x.sets.map((s) => ({ reps: s.reps ?? "", kg: s.kg ?? "" })) }));
+
+// New (carrying on this phone's draft), `repeat` (a past workout's exercises and numbers, for today) or `edit`.
+function openWorkout({ repeat = null, edit = null } = {}) {
+  const draft = readDraft();
+  if (edit) {
+    wo = { id: edit.id, date: edit.date, name: edit.name, minutes: edit.minutes ?? "", kcal: edit.minutes ? edit.kcal : "", note: edit.note, items: copyItems(edit.items, true) };
+  } else if (repeat) {
+    if (woHasContent(draft) && !confirm("Replace the workout in progress with this one?")) return;
+    wo = { date: localToday(), name: repeat.name, minutes: "", kcal: "", note: "", items: copyItems(repeat.items) };
+    saveDraft();
+  } else {
+    wo = draft ?? { date: localToday(), name: "", minutes: "", kcal: "", note: "", items: [{ name: "", sets: [blankSet()] }] };
+  }
+  const f = $("#woForm").elements;
+  for (const k of ["date", "name", "minutes", "kcal", "note"]) f[k].value = wo[k] ?? "";
+  f.date.max = localToday();
+  $("#woTitle").textContent = wo.id ? "Edit workout" : `${who}'s workout`;
+  $("#woDiscard").hidden = !!wo.id;
+  $("#woCancel").textContent = wo.id ? "Cancel" : "Close";
+  $("#woDraftHint").textContent = wo.id ? "" : "Kept on this phone as you go, so you can close this between sets.";
+  $("#woNames").innerHTML = [...exerciseHistory().values()].map((x) => `<option value="${esc(x.name)}"></option>`).join("");
+  wo.cur = Math.min(wo.cur ?? 0, wo.items.length - 1);
+  $("#woLive").hidden = !!wo.id; // the timers are for a workout in progress
+  for (const r of f.woView) r.checked = r.value === woView();
+  renderWoItems();
+  updateWoHint();
+  $("#woDlg").showModal();
+  liveTick();
+  if (wo.startedAt) keepAwake(true);
+}
+
+function lastHint(i) {
+  const x = wo.items[i];
+  const last = x.name.trim() && lastTime(x.name);
+  if (!last) return "";
+  const empty = x.cardio ? CARDIO_KEYS.every((k) => x.cardio[k] === "") : x.sets.every((s) => s.reps === "" && s.kg === "");
+  const entry = exerciseHistory().get(exKey(x.name))?.entries.find((e) => e.workout.id === last.workout.id);
+  const f = FEELS[entry?.feel];
+  const notes = [f && `<b>${f.emoji} Felt ${f.name.toLowerCase()} → ${f.next}</b>`, entry?.comment && `📝 ${esc(entry.comment)}`, last.workout.note && `🗒 ${esc(last.workout.note)}`].filter(Boolean);
+  return `Last time (${fmtDay(last.workout.date)}): ${esc(itemText(last))}${empty ? ` <button type="button" class="link-btn" data-wo-same="${i}">Same again</button>` : ""}`
+    + notes.map((n) => `<span class="wo-last-note">${n}</span>`).join("");
+}
+
+function renderWoNav() {
+  const cur = wo.cur ?? 0;
+  $("#woNav").innerHTML = `<button type="button" class="icon-btn" data-wo-go="-1" aria-label="Previous exercise" ${cur ? "" : "disabled"}>‹</button>
+    <span>${esc(wo.items[cur].name || "New exercise")}<small>Exercise ${cur + 1} of ${wo.items.length}</small></span>
+    <button type="button" class="icon-btn" data-wo-go="1" aria-label="Next exercise" ${cur < wo.items.length - 1 ? "" : "disabled"}>›</button>`;
+}
+
+function renderWoItems(focus) {
+  const one = woView() === "one" && !wo.id;
+  const cur = wo.cur ?? 0;
+  $("#woNav").hidden = !one;
+  if (one) renderWoNav();
+  $("#woItems").innerHTML = wo.items.map((x, i) => {
+    const last = x.name.trim() ? lastTime(x.name) : null;
+    const allDone = x.cardio ? !!x.done : x.sets.length && x.sets.every((s) => s.done);
+    return `<div class="wo-ex${one && i !== cur ? " wo-off" : ""}${allDone ? " all-done" : ""}" data-i="${i}">
+      <div class="wo-ex-head">
+        <input data-k="name" value="${esc(x.name)}" list="woNames" maxlength="60" placeholder="Exercise, e.g. Squat" aria-label="Exercise ${i + 1}" />
+        <button type="button" class="icon-btn" data-wo-rm-ex="${i}" title="Remove exercise" aria-label="Remove exercise">✕</button>
+      </div>
+      <p class="wo-last" data-last="${i}">${lastHint(i)}</p>
+      <label class="wo-note"><span aria-hidden="true">⚙️</span><input data-k="note" value="${esc(x.note ?? "")}" maxlength="200" placeholder="${x.cardio ? "Settings, e.g. hill program, fan on" : "Machine settings, e.g. seat 4, back pad 2"}" aria-label="Machine settings for exercise ${i + 1}" /></label>
+      ${x.cardio ? cardioFields(x, i) + (wo.id ? "" : `<div class="wo-ex-actions"><button type="button" class="btn${x.done ? "" : " ghost"}" data-wo-cardio-done aria-pressed="${!!x.done}" title="${x.done ? "Done (tap to undo)" : "Mark done and start the timer to the next exercise"}">${x.done ? "✓ Done" : "✓ Done, rest before the next exercise"}</button></div>`) : `<label class="wo-note wo-base"><span aria-hidden="true">🏋️</span><span class="muted small">Unloaded resistance</span><input data-k="baseKg" value="${esc(x.baseKg ?? "")}" inputmode="decimal" placeholder="0" aria-label="Resistance when unloaded, in kg, for exercise ${i + 1}" /><span class="muted small">kg</span></label>
+      <div class="wo-sets">${x.sets.map((s, j) => {
+        const ls = last?.sets[j] ?? last?.sets.at(-1);
+        return `<div class="wo-set${s.done ? " done" : ""}">
+          <b>${j + 1}</b>
+          <input data-s="${j}" data-k="kg" value="${esc(s.kg)}" inputmode="decimal" placeholder="${ls?.kg ?? "kg"}" aria-label="Set ${j + 1} weight in kg" />
+          <span class="muted">kg ×</span>
+          <input data-s="${j}" data-k="reps" value="${esc(s.reps)}" inputmode="numeric" placeholder="${ls?.reps ?? "reps"}" aria-label="Set ${j + 1} reps" />
+          <span class="muted">reps</span>
+          ${wo.id ? "<span></span>" : `<button type="button" class="wo-done${s.done ? " on" : ""}" data-wo-done="${j}" title="${s.done ? "Done (tap to undo)" : "Mark done and start the rest timer"}" aria-pressed="${!!s.done}" aria-label="Set ${j + 1} done">✓</button>`}
+          <button type="button" class="icon-btn" data-wo-rm-set="${j}" title="Remove set" aria-label="Remove set ${j + 1}">✕</button>
+        </div>`;
+      }).join("")}</div>
+      <div class="wo-ex-actions"><button type="button" class="btn ghost" data-wo-add-set="${i}">＋ Set</button>${one && allDone && i < wo.items.length - 1 ? `<button type="button" class="btn" data-wo-go="1">Next: ${esc(wo.items[i + 1].name || "exercise")} ›</button>` : ""}</div>`}
+      <div class="wo-feels" role="group" aria-label="How did ${esc(x.name || "it")} feel?">
+        <span class="muted small">How did it feel?</span>
+        ${Object.entries(FEELS).map(([k, f]) => `<button type="button" class="wo-feel-btn${x.feel === k ? " on" : ""}" data-wo-feel="${k}" aria-pressed="${x.feel === k}">${f.emoji} ${f.name}</button>`).join("")}
+      </div>
+      <label class="wo-note"><span aria-hidden="true">📝</span><input data-k="comment" value="${esc(x.comment ?? "")}" maxlength="300" placeholder="Notes, e.g. watch posture next time" aria-label="Notes on exercise ${i + 1}" /></label>
+    </div>`;
+  }).join("");
+  if (focus) $(`#woItems ${focus}`)?.focus();
+}
+
+// The minutes typed in, or else the timer's.
+// The minutes typed in, or else the timer's, or else the cardio's.
+const cardioMinutes = () => wo.items.reduce((s, x) => s + (x.cardio && num(x.cardio.minutes) > 0 ? num(x.cardio.minutes) : 0), 0);
+const woMinutes = () => num(wo.minutes) > 0 ? num(wo.minutes) : wo.startedAt ? Math.max(1, Math.round((Date.now() - wo.startedAt) / 60000)) : cardioMinutes() || NaN;
+// Cardio's own calories, plus weight training (MET 5) for the rest of the time.
+function woEstimate() {
+  const kg = latestWeight()?.kg;
+  const min = woMinutes();
+  if (!(kg && min > 0)) return null;
+  const cardio = wo.items.reduce((s, x) => s + (x.cardio ? cardioKcal(x.cardio) ?? 0 : 0), 0);
+  return r0(cardio + (GYM_MET * kg * Math.max(0, min - cardioMinutes())) / 60);
+}
+
+function cardioFields(x, i) {
+  const c = x.cardio;
+  const field = (k, label, mode, ph) => `<label>${label}<input data-c="${k}" value="${esc(c[k])}" inputmode="${mode}" placeholder="${ph}" /></label>`;
+  return `<div class="wo-cardio">
+      ${field("minutes", "Minutes", "decimal", "30")}${field("km", "Distance km", "decimal", "treadmill's")}
+      ${field("kmh", "Avg speed km/h", "decimal", "e.g. 6.5")}${field("incline", "Incline %", "decimal", "0")}
+      ${field("hrAvg", "Avg heart rate", "numeric", "Garmin")}${field("hrMax", "Max heart rate", "numeric", "Garmin")}
+      ${field("kcal", "Calories", "numeric", "Garmin, or worked out")}
+    </div>
+    <p class="wo-last wo-cardio-calc" data-calc="${i}">${cardioCalc(c)}</p>`;
+}
+// What's worked out from what was typed: the missing distance or speed, and the calories.
+function cardioCalc(c) {
+  const out = [];
+  if (!(num(c.km) > 0) && cardioKm(c) > 0) out.push(`≈ ${cardioKm(c)} km`);
+  if (!(num(c.kmh) > 0) && cardioSpeed(c) > 0) out.push(`≈ ${cardioSpeed(c)} km/h`);
+  if (String(c.kcal).trim() === "") {
+    const est = cardioEstimate(c);
+    out.push(est ? `≈ ${fmt(est)} kcal (from speed, incline and ${latestWeight().kg} kg)` : latestWeight() ? "" : "Log your weight to have the calories worked out");
+  }
+  return out.filter(Boolean).join(" · ");
+}
+function updateWoHint() {
+  const est = woEstimate();
+  $("#woHint").textContent = !(woMinutes() > 0) ? "Add the minutes (or start the timer) to count this workout's calories in the diary."
+    : String(wo.kcal).trim() ? (num(wo.minutes) > 0 ? "" : `${wo.startedAt ? "⏱ The timer's" : "🏃 The cardio's"} ${woMinutes()} min are used when you save.`)
+      : !(num(wo.minutes) > 0) && est ? `${wo.startedAt ? "⏱ The timer's" : "🏃 The cardio's"} ${woMinutes()} min are used when you save: about ${fmt(est)} kcal for ${who}.`
+      : est ? `About ${fmt(est)} kcal for ${who} at ${latestWeight().kg} kg. Enter your watch's number to use that instead.`
+        : "Log your weight to have calories burned worked out for you.";
+}
+
+$("#woItems").addEventListener("input", (e) => {
+  const box = e.target.closest(".wo-ex");
+  if (!box) return;
+  const x = wo.items[Number(box.dataset.i)];
+  const { k, s } = e.target.dataset;
+  if (e.target.dataset.c) {
+    x.cardio[e.target.dataset.c] = e.target.value.trim();
+    box.querySelector("[data-calc]").textContent = cardioCalc(x.cardio);
+    updateWoHint();
+  } else if (k === "note") x.note = e.target.value;
+  else if (k === "baseKg") x.baseKg = e.target.value.trim();
+  else if (k === "comment") x.comment = e.target.value;
+  else if (s === undefined) {
+    x.name = e.target.value;
+    if (!$("#woNav").hidden) renderWoNav();
+    const p = box.querySelector("[data-last]");
+    p.innerHTML = lastHint(Number(box.dataset.i));
+  } else {
+    x.sets[Number(s)][k] = e.target.value.trim();
+    const p = box.querySelector("[data-last]");
+    if (p.querySelector("[data-wo-same]")) p.innerHTML = lastHint(Number(box.dataset.i));
+  }
+  saveDraft();
+});
+// A name picked from the list: fill in the placeholders from last time.
+// (in place, so focus moving to the next box isn't lost).
+$("#woItems").addEventListener("change", (e) => {
+  const box = e.target.closest(".wo-ex");
+  if (e.target.dataset.k !== "name" || !box) return;
+  const last = lastTime(e.target.value);
+  const x = wo.items[Number(box.dataset.i)];
+  // Done as cardio before (e.g. Treadmill): switch this one to cardio too, if nothing's typed yet.
+  if (last?.cardio && !x.cardio && x.sets.every((s) => s.reps === "" && s.kg === "")) {
+    x.cardio = blankCardio();
+    x.sets = [];
+    saveDraft();
+    return renderWoItems(`.wo-ex[data-i="${box.dataset.i}"] input[data-c="minutes"]`);
+  }
+  const noteBox = box.querySelector('input[data-k="note"]');
+  if (!x.note?.trim()) { x.note = lastSettings(e.target.value); noteBox.value = x.note; saveDraft(); } // same machine, same settings
+  if (x.baseKg === undefined || x.baseKg === "") { x.baseKg = String(lastBaseKg(e.target.value)); const bk = box.querySelector('input[data-k="baseKg"]'); if (bk) bk.value = x.baseKg; saveDraft(); }
+  for (const input of box.querySelectorAll("input[data-s]")) {
+    const ls = last?.sets[Number(input.dataset.s)] ?? last?.sets.at(-1);
+    input.placeholder = ls?.[input.dataset.k] ?? input.dataset.k;
+  }
+});
+$("#woItems").addEventListener("click", (e) => {
+  const box = e.target.closest(".wo-ex");
+  if (!box) return;
+  const i = Number(box.dataset.i);
+  const x = wo.items[i];
+  const b = e.target.closest("button");
+  if (!b) return;
+  if (b.dataset.woFeel !== undefined) {
+    x.feel = x.feel === b.dataset.woFeel ? "" : b.dataset.woFeel; // tap again to clear
+    renderWoItems();
+  } else if (b.dataset.woDone !== undefined) {
+    const j = Number(b.dataset.woDone);
+    const set = x.sets[j];
+    if (set.done) set.done = false;
+    else {
+      // Empty boxes take last time's numbers (shown in grey).
+      for (const k of ["kg", "reps"]) {
+        const ph = box.querySelector(`input[data-s="${j}"][data-k="${k}"]`)?.placeholder;
+        if (set[k] === "" && num(ph) >= 0) set[k] = String(num(ph));
+      }
+      if (!(num(set.reps) > 0)) return toast("Enter the reps first");
+      if (!x.name.trim()) return toast("Name the exercise first");
+      set.done = true;
+      unlockSound();
+      if (!wo.startedAt) startTimer();
+      if (x.sets.every((t) => t.done)) exerciseDone(i);
+      else startRest("set", i);
+    }
+    renderWoItems();
+  } else if (b.dataset.woCardioDone !== undefined) {
+    if (x.done) x.done = false;
+    else {
+      if (!x.name.trim()) return toast("Name the exercise first");
+      x.done = true;
+      unlockSound();
+      if (!wo.startedAt) startTimer();
+      exerciseDone(i);
+    }
+    renderWoItems();
+  } else if (b.dataset.woAddSet !== undefined) {
+    x.sets.push({ ...(x.sets.at(-1) ?? blankSet()), done: false }); // same as the set before, to change if needed
+    renderWoItems(`.wo-ex[data-i="${i}"] .wo-set:last-child input[data-k="kg"]`);
+  } else if (b.dataset.woRmSet !== undefined) {
+    x.sets.splice(Number(b.dataset.woRmSet), 1);
+    if (!x.sets.length) x.sets.push(blankSet());
+    renderWoItems();
+  } else if (b.dataset.woRmEx !== undefined) {
+    if (woHasContent({ items: [x] }) && !confirm(`Remove ${x.name || "this exercise"}?`)) return;
+    wo.items.splice(i, 1);
+    if (!wo.items.length) wo.items.push({ name: "", sets: [blankSet()] });
+    wo.cur = Math.min(wo.cur ?? 0, wo.items.length - 1);
+    renderWoItems();
+  } else if (b.dataset.woSame !== undefined) {
+    const last = lastTime(x.name);
+    if (last?.cardio) x.cardio = copyCardio(last.cardio, false);
+    else if (last) x.sets = last.sets.map((s) => ({ reps: s.reps, kg: s.kg ?? "" }));
+    renderWoItems();
+  } else return;
+  saveDraft();
+});
+$("#woAddCardio").addEventListener("click", () => {
+  wo.items.push({ name: "Treadmill", cardio: blankCardio(), sets: [] });
+  wo.cur = wo.items.length - 1;
+  renderWoItems(`.wo-ex:last-child input[data-c="minutes"]`);
+  updateWoHint();
+  saveDraft();
+});
+$("#woAddEx").addEventListener("click", () => {
+  wo.items.push({ name: "", sets: [blankSet()] });
+  wo.cur = wo.items.length - 1;
+  renderWoItems(`.wo-ex:last-child input[data-k="name"]`);
+  saveDraft();
+});
+$("#woForm").addEventListener("input", (e) => {
+  if (e.target.name === "woView") {
+    store.set("fitness.woView", e.target.value);
+    return renderWoItems();
+  }
+  if (!["date", "name", "minutes", "kcal", "note"].includes(e.target.name)) return;
+  wo[e.target.name] = e.target.value;
+  if (["minutes", "kcal"].includes(e.target.name)) updateWoHint();
+  saveDraft();
+});
+$("#woForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const items = wo.items.map((x) => ({ name: x.name.trim(), note: (x.note ?? "").trim(), baseKg: String(x.baseKg ?? "").trim(), feel: x.feel ?? "", comment: (x.comment ?? "").trim(), cardio: x.cardio, sets: x.cardio ? [] : x.sets.filter((s) => s.reps !== "" || s.kg !== "") }))
+    .filter((x) => x.name || x.sets.length || (x.cardio && CARDIO_KEYS.some((k) => x.cardio[k] !== "")));
+  if (!items.length) return toast("Add an exercise");
+  if (items.some((x) => !x.name)) return toast("Name each exercise");
+  for (const x of items) if (x.baseKg !== "" && !(num(x.baseKg) >= 0)) return toast(`Check the unloaded weight for ${x.name}`);
+  for (const x of items) if (x.cardio) {
+    if (!(num(x.cardio.minutes) > 0)) return toast(`Enter the minutes for ${x.name}`);
+    for (const k of CARDIO_KEYS) if (x.cardio[k] !== "" && !(num(x.cardio[k]) >= 0)) return toast(`Check the numbers for ${x.name}`);
+  }
+  for (const x of items) for (const s of x.sets) {
+    if (!(num(s.reps) > 0)) return toast(`Enter the reps for each set of ${x.name}`);
+    if (s.kg !== "" && !(num(s.kg) >= 0)) return toast(`Check the weight for ${x.name}`);
+  }
+  const minutes = woMinutes() > 0 ? woMinutes() : "";
+  const kcal = !minutes ? "" : String(wo.kcal).trim() ? num(wo.kcal) : woEstimate() ?? 0;
+  const body = {
+    op: "saveWorkout", id: wo.id, person: who, date: wo.date || localToday(), name: wo.name.trim(), minutes, kcal, note: wo.note.trim(),
+    items: items.map((x) => ({ name: x.name, note: x.note, baseKg: x.baseKg === "" ? "" : num(x.baseKg), feel: x.feel, comment: x.comment,
+      ...(x.cardio ? { cardio: { ...Object.fromEntries(CARDIO_KEYS.map((k) => [k, x.cardio[k] === "" ? "" : num(x.cardio[k])])), km: cardioKm(x.cardio) || "", kmh: cardioSpeed(x.cardio) || "", kcal: cardioKcal(x.cardio) ?? "" } } : {}),
+      sets: x.sets.map((s) => ({ reps: num(s.reps), kg: s.kg === "" ? "" : num(s.kg) })) })),
+  };
+  if (await sync.runOp(body, wo.id ? "Workout updated" : "💪 Workout saved")) {
+    if (!wo.id) { store.set(draftKey(), ""); restAlert(null); }
+    wo = null;
+    $("#woDlg").close();
+    render();
+  }
+});
+$("#woCancel").addEventListener("click", () => $("#woDlg").close());
+$("#woDiscard").addEventListener("click", () => {
+  if (woHasContent(wo) && !confirm("Discard this workout?")) return;
+  store.set(draftKey(), "");
+  restAlert(null);
+  wo = null;
+  $("#woDlg").close();
+});
+$("#woDlg").addEventListener("close", () => {
+  wo = null; // a workout in progress stays in this phone's draft
+  keepAwake(false);
+  render();
+});
+
+// ---- live workout: the workout timer, ✓ per set, the rest timer and one exercise at a time.
+// All of it lives in the draft (startedAt, restStart/restEnd, each set's done), so it keeps
+// going when the dialog is closed or the page reloads.
+
+const woView = () => store.get("fitness.woView") || "all";
+
+// ---- recommended rest. From the usual guidance (NSCA; Schoenfeld et al. 2016 on rest and
+// growth): heavy, low-rep sets of big multi-joint lifts need the longest rest (about 3 min),
+// moderate sets 1.5-2.5 min, light high-rep and single-joint work 1-1.5 min, core about 45 s.
+// It goes up 30 s for a set near your best weight and for an exercise that felt hard. Your
+// −15s / +15s taps are remembered per exercise and added on top.
+const COMPOUND = /squat|dead ?lift|\brdl\b|bench|(over ?head|shoulder|military|chest|leg|incline|decline|machine|dumbbell|db) ?press|press$|^press|\brow|pull ?-?up|chin ?-?up|lat ?pull|pull ?down|dip|lunge|split squat|step ?-?up|hip thrust|glute bridge|good ?morning|clean|snatch|jerk|thruster|hack|push ?-?up|kettlebell swing|farmer/;
+const CORE = /plank|crunch|sit ?-?up|ab |abs|\bab\b|leg raise|knee raise|russian twist|dead ?bug|bird ?dog|hollow|oblique|woodchop|back extension|hyperextension|ab wheel|rollout/;
+const restAdj = () => { try { return JSON.parse(store.get("fitness.restAdj") || "{}"); } catch { return {}; } };
+function recommendRest(x, set) {
+  const name = exKey(x?.name);
+  const reps = num(set?.reps) || 10;
+  const kind = CORE.test(name) ? "core" : COMPOUND.test(name) ? "compound" : "isolation";
+  let secs, why;
+  if (kind === "core") { secs = 45; why = "Core"; }
+  else if (kind === "compound") {
+    secs = reps <= 5 ? 180 : reps <= 8 ? 150 : reps <= 12 ? 120 : 90;
+    why = reps <= 5 ? "Heavy compound lift" : reps <= 12 ? "Compound lift" : "Light compound lift";
+  } else {
+    secs = reps <= 6 ? 120 : reps <= 12 ? 90 : 60;
+    why = reps <= 6 ? "Heavy isolation" : reps <= 12 ? "Isolation" : "Light isolation";
+  }
+  why += ` · ${reps} reps`;
+  const kg = num(set?.kg);
+  const best = bestSet(exerciseHistory().get(name)?.entries.filter((e) => e.workout.id !== wo?.id).flatMap((e) => e.sets) ?? []);
+  if (kg > 0 && best?.kg > 0 && kg >= best.kg * 0.95) { secs += 30; why += kg > best.kg ? " · a new best" : " · near your best"; }
+  if (x?.feel === "hard") { secs += 30; why += " · felt hard"; }
+  const adj = restAdj()[name] || 0;
+  if (adj) why += ` · ${adj > 0 ? "+" : "−"}${Math.abs(adj)}s yours`;
+  return { secs: Math.min(600, Math.max(15, secs + adj)), why };
+}
+// Between exercises: the rest after that set, plus a minute to get to the next machine and set
+// it up (after cardio, 2 min to get your breath back). Your taps are remembered for all exercises.
+function recommendExRest(x, set) {
+  const adj = Number(store.get("fitness.exRestAdj")) || 0;
+  const base = x?.cardio ? { secs: 120, why: "After cardio" } : recommendRest(x, set);
+  return { secs: Math.min(900, Math.max(30, base.secs + 60 + adj)), why: `${base.why} · +1 min to move${adj ? ` · ${adj > 0 ? "+" : "−"}${Math.abs(adj)}s yours` : ""}` };
+}
+// The exercise after this one that isn't done yet.
+const nextExercise = (w, i) => w.items.findIndex((x, k) => k > i && !(x.cardio ? x.done : x.sets.length && x.sets.every((s) => s.done)));
+const clock = (ms) => {
+  const t = Math.max(0, Math.round(ms / 1000));
+  const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), sec = String(t % 60).padStart(2, "0");
+  return h ? `${h}:${String(m).padStart(2, "0")}:${sec}` : `${m}:${sec}`;
+};
+function draftNote(d) {
+  const n = d.items.filter((x) => x.name).length;
+  const now = Date.now();
+  const time = d.startedAt ? `⏱ ${clock(now - d.startedAt)} · ` : "📝 ";
+  const rest = d.restEnd && d.restEnd > now ? ` · resting ${clock(d.restEnd - now)}` : "";
+  return `${time}Workout in progress (${n} exercise${n === 1 ? "" : "s"})${rest}. It's kept on this phone until you save it.`;
+}
+
+// Changes the workout in progress, whether it's open in the dialog or only in the draft.
+function changeLive(fn) {
+  if (wo && !wo.id) { fn(wo); saveDraft(); return wo; }
+  const d = readDraft();
+  if (!d) return null;
+  fn(d);
+  store.set(draftKey(), JSON.stringify(d));
+  return d;
+}
+
+function startTimer() {
+  wo.startedAt = Date.now();
+  saveDraft();
+  keepAwake(true);
+  liveTick();
+  updateWoHint();
+}
+// An exercise's last set (or the cardio) is done: rest until the next exercise, and in
+// one-at-a-time view show it, so it can be set up during the rest.
+function exerciseDone(i) {
+  let n = nextExercise(wo, i);
+  if (n < 0) n = nextExercise(wo, -1); // one skipped earlier
+  const next = wo.items[n];
+  if (next && woView() === "one") wo.cur = n;
+  const secs = startRest("ex", i);
+  toast(`✓ ${wo.items[i].name} done${next ? ` · next: ${next.name || "another exercise"} in ${clock(secs * 1000)}` : ""}`);
+}
+// Rest after exercise i's last ✓ set: its recommended time.
+function startRest(kind, i) {
+  const x = wo.items[i];
+  const set = x?.sets.filter((s) => s.done).at(-1);
+  const { secs, why } = kind === "ex" ? recommendExRest(x, set) : recommendRest(x, set);
+  wo.restKind = kind;
+  wo.restWhy = why;
+  wo.restEx = exKey(x?.name);
+  wo.restStart = Date.now();
+  wo.restEnd = wo.restStart + secs * 1000;
+  saveDraft();
+  restAlert(wo.restEnd);
+  liveTick();
+  // In the browser, the heads-up when away needs notifications on: say so if they're off.
+  if (!inAndroidApp()) pushEndpoint().then((e) => { $("#woRestPush").hidden = !!e; });
+  return secs;
+}
+
+// ---- the heads-up 10 seconds before a rest ends. On screen, the page warns itself (liveTick).
+// Once the app is in the background its timers stop, so the warning comes from outside:
+// in the Android app, an Android alarm (MainActivity.Bridge.scheduleRest); in the browser or
+// installed web app, a push from the server (/api/rest-timer), set when the page is hidden
+// and cancelled when it's back, which needs 🔔 notifications turned on on this phone.
+const REST_WARN_MS = 10000;
+function restAlertText() {
+  const w = wo && !wo.id ? wo : readDraft();
+  for (const x of w?.items ?? []) {
+    if (x.cardio) { if (x.name && !x.done) return `Next: ${x.name}`; continue; }
+    const j = x.sets.findIndex((s) => !s.done);
+    if (x.name && j >= 0) {
+      const s = x.sets[j];
+      const what = s.kg !== "" && s.reps !== "" ? ` · ${s.kg} kg × ${s.reps}` : "";
+      return `Next: ${x.name}, set ${j + 1}${what}`;
+    }
+  }
+  return `Rest is nearly over. Get ready for your next ${w?.restKind === "ex" ? "exercise" : "set"}!`;
+}
+async function pushEndpoint() {
+  try {
+    const reg = await navigator.serviceWorker?.getRegistration();
+    return (await reg?.pushManager?.getSubscription())?.endpoint ?? null;
+  } catch { return null; }
+}
+// Android app: set (or cancel, with null) the alarm whenever the rest changes.
+function restAlert(restEnd) {
+  if (!inAndroidApp() || !window.AndroidBridge.scheduleRest) return;
+  if (restEnd && restEnd - REST_WARN_MS > Date.now()) window.AndroidBridge.scheduleRest(String(restEnd - REST_WARN_MS), "⏱ 10 seconds left", restAlertText());
+  else window.AndroidBridge.cancelRest();
+}
+// Browser / installed web app: ask the server for a push while the page is away.
+let restPushSet = false;
+async function restPush(on) {
+  if (inAndroidApp()) return;
+  const d = wo && !wo.id ? wo : readDraft();
+  const at = d?.restEnd ? d.restEnd - REST_WARN_MS : 0;
+  if (on && !(at > Date.now())) return;
+  if (!on && !restPushSet) return;
+  const endpoint = await pushEndpoint();
+  if (!endpoint) return;
+  restPushSet = on;
+  sendBeaconJson("/api/rest-timer", on ? { op: "schedule", endpoint, at, title: "⏱ 10 seconds left", text: restAlertText() } : { op: "cancel", endpoint });
+}
+document.addEventListener("visibilitychange", () => restPush(document.hidden));
+window.addEventListener("pagehide", () => restPush(true));
+
+let restAlertedFor = 0;
+let restWarnedFor = 0;
+function liveTick() {
+  const open = $("#woDlg").open && wo && !wo.id;
+  const w = open ? wo : readDraft();
+  const now = Date.now();
+  if (w?.restEnd && now >= w.restEnd && restAlertedFor !== w.restEnd) {
+    restAlertedFor = w.restEnd;
+    restOver(w.restKind);
+    changeLive((d) => { d.restStart = d.restEnd = null; d.restKind = null; });
+  } else if (w?.restEnd && w.restEnd - now <= REST_WARN_MS && restWarnedFor !== w.restEnd && !document.hidden) {
+    restWarnedFor = w.restEnd;
+    navigator.vibrate?.(250);
+    toast("⏱ 10 seconds left");
+  }
+  if (open) {
+    $("#woStartTimer").hidden = !!wo.startedAt;
+    $("#woClock").hidden = !wo.startedAt;
+    if (wo.startedAt) $("#woClock b").textContent = clock(now - wo.startedAt);
+    const resting = wo.restEnd && wo.restEnd > now;
+    $("#woRest").hidden = !resting;
+    if (resting) {
+      $("#woRestLeft").textContent = clock(wo.restEnd - now);
+      const n = wo.restKind === "ex" ? nextExercise(wo, -1) : -1;
+      $("#woRestWhy").textContent = wo.restWhy || "";
+      $("#woRestWhat").textContent = wo.restKind !== "ex" ? "😮‍💨 Rest" : n >= 0 ? `🚶 Next: ${wo.items[n].name || "exercise"} in` : "🚶 Next exercise in";
+      $("#woRest .wo-rest-bar span").style.width = `${Math.max(0, Math.min(100, ((wo.restEnd - now) / (wo.restEnd - wo.restStart)) * 100))}%`;
+    }
+    if (!num(wo.minutes) && wo.startedAt && now % 60000 < 1000) updateWoHint();
+  }
+  if (screen === "workouts" && doc) {
+    const d = readDraft();
+    if (d && !$("#woDraftNote").hidden) $("#woDraftNote").textContent = draftNote(d);
+  }
+}
+setInterval(liveTick, 1000);
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) return;
+  liveTick();
+  if ($("#woDlg").open && wo?.startedAt) keepAwake(true); // the screen lock is dropped when the page is hidden
+});
+
+let audio = null;
+function unlockSound() {
+  try { audio ??= new AudioContext(); audio.resume(); } catch { /* no Web Audio */ }
+}
+function beep() {
+  if (!audio) return;
+  for (const at of [0, 0.35, 0.7]) {
+    const o = audio.createOscillator(), g = audio.createGain();
+    o.frequency.value = 880;
+    g.gain.setValueAtTime(0.3, audio.currentTime + at);
+    g.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + at + 0.25);
+    o.connect(g).connect(audio.destination);
+    o.start(audio.currentTime + at);
+    o.stop(audio.currentTime + at + 0.25);
+  }
+}
+function restOver(kind) {
+  navigator.vibrate?.([400, 150, 400, 150, 400]);
+  beep();
+  const what = kind === "ex" ? "next exercise" : "next set";
+  const next = restAlertText();
+  toast(`⏰ Rest's over: ${what}!`);
+  if (document.hidden && "Notification" in window && Notification.permission === "granted") {
+    navigator.serviceWorker?.ready.then((r) => r.showNotification("⏰ Rest's over", { body: next.startsWith("Next: ") ? next : `Time for your ${what}`, tag: "rest-timer", renotify: true })).catch(() => {});
+  }
+}
+
+let wakeLock = null;
+async function keepAwake(on) {
+  try {
+    if (on && !wakeLock && navigator.wakeLock) {
+      wakeLock = await navigator.wakeLock.request("screen");
+      wakeLock.addEventListener("release", () => { wakeLock = null; });
+    } else if (!on && wakeLock) await wakeLock.release();
+  } catch { /* not allowed right now */ }
+}
+
+$("#woStartTimer").addEventListener("click", () => { unlockSound(); startTimer(); });
+$("#woRest").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-wo-rest]");
+  if (!b || !wo) return;
+  if (b.dataset.woRest === "skip") wo.restStart = wo.restEnd = wo.restKind = null;
+  else if (b.dataset.woRest === "push") { $("#woRestPush").hidden = true; return document.querySelector(".bell")?.click(); }
+  else {
+    const by = Number(b.dataset.woRest);
+    wo.restEnd = Math.max(Date.now() + 5000, wo.restEnd + by * 1000);
+    // Remembered: between exercises for all of them, between sets for this exercise.
+    if (wo.restKind === "ex") store.set("fitness.exRestAdj", String((Number(store.get("fitness.exRestAdj")) || 0) + by));
+    else if (wo.restEx) {
+      const adj = restAdj();
+      adj[wo.restEx] = (adj[wo.restEx] || 0) + by;
+      if (!adj[wo.restEx]) delete adj[wo.restEx];
+      store.set("fitness.restAdj", JSON.stringify(adj));
+    }
+  }
+  saveDraft();
+  restAlert(wo.restEnd);
+  liveTick();
+});
+$("#woForm").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-wo-go]");
+  if (!b || !wo) return;
+  wo.cur = Math.max(0, Math.min(wo.items.length - 1, (wo.cur ?? 0) + Number(b.dataset.woGo)));
+  saveDraft();
+  renderWoItems();
+  $("#woNav").scrollIntoView({ block: "nearest" });
+});
+$("#woMore").addEventListener("click", () => { woShown += 20; render(); });
+$("#woHistClose").addEventListener("click", () => $("#woHistDlg").close());
 
 // ---------------------------------------------------------------- goals
 
@@ -753,6 +1710,7 @@ function openGoals() {
   f.weeklyKg.value = String(pr.weeklyKg ?? -0.5);
   f.activity.value = pr.activity ?? "light";
   f.kcalTarget.value = pr.kcalTarget ?? "";
+  f.waterMl.value = pr.waterMl ?? "";
   f.addExercise.checked = pr.addExercise !== false;
   f.overAlert.checked = !!pr.overAlert;
   f.makeUp.checked = !!pr.makeUp;
@@ -771,7 +1729,7 @@ goalsForm.addEventListener("submit", async (e) => {
   if (kg > 0 && kg !== latest?.kg && !(await sync.runOp({ op: "addWeight", person: who, date: localToday(), kg }))) return;
   if (await sync.runOp({
     op: "saveProfile", person: who, sex: f.sex.value, birthYear: f.birthYear.value, heightCm: f.heightCm.value,
-    goalKg: f.goalKg.value, weeklyKg: f.weeklyKg.value, activity: f.activity.value, kcalTarget: f.kcalTarget.value, addExercise: f.addExercise.checked, overAlert: f.overAlert.checked, makeUp: f.makeUp.checked,
+    goalKg: f.goalKg.value, weeklyKg: f.weeklyKg.value, activity: f.activity.value, kcalTarget: f.kcalTarget.value, waterMl: f.waterMl.value, addExercise: f.addExercise.checked, overAlert: f.overAlert.checked, makeUp: f.makeUp.checked,
     macros: { p: num(f.mp.value), c: num(f.mc.value), f: num(f.mf.value) },
   }, "Goals saved")) $("#goalsDlg").close();
 });
@@ -784,16 +1742,44 @@ document.addEventListener("click", (e) => {
   const add = e.target.closest("[data-add-food]");
   if (add) return openFood(add.dataset.addFood || null);
   if (e.target.closest("[data-open-goals]")) return openGoals();
+  if (e.target.closest("[data-start-workout], #startWorkout")) return openWorkout();
+  const wr = e.target.closest("[data-wo-repeat]");
+  if (wr) return openWorkout({ repeat: doc.workouts.find((w) => w.id === wr.dataset.woRepeat) });
+  const we = e.target.closest("[data-wo-edit]");
+  if (we) return openWorkout({ edit: doc.workouts.find((w) => w.id === we.dataset.woEdit) });
+  const wd = e.target.closest("[data-wo-del]");
+  if (wd) {
+    const w = doc.workouts.find((x) => x.id === wd.dataset.woDel);
+    if (w && confirm(`Delete ${w.name || "this workout"} on ${fmtDay(w.date)}?`)) sync.runOp({ op: "deleteWorkout", id: w.id }, "Workout deleted");
+    return;
+  }
+  const wh = e.target.closest("[data-wo-hist]");
+  if (wh) return openHistory(wh.dataset.woHist);
   const row = e.target.closest("[data-edit-food]");
   if (row) return openEdit(doc.foods.find((f) => f.id === row.dataset.editFood));
   const ex = e.target.closest("[data-del-ex]");
   if (ex) return sync.runOp({ op: "deleteExercise", id: ex.dataset.delEx }, "Exercise removed");
+  if (e.target.closest("#addWaterOther")) {
+    $("#waterForm").reset();
+    showWaterSave();
+    return $("#waterDlg").showModal();
+  }
+  const dc = e.target.closest("[data-del-cup]");
+  if (dc) return sync.runOp({ op: "removeWaterCup", person: who, id: dc.dataset.delCup }, "Water button removed");
+  const wa = e.target.closest("[data-add-water]");
+  if (wa) return addWater(Number(wa.dataset.addWater));
+  const dw = e.target.closest("[data-del-water]");
+  if (dw) return sync.runOp({ op: "deleteWater", id: dw.dataset.delWater }, "Water removed");
+  const exRow = e.target.closest("[data-edit-ex]");
+  if (exRow) return openExercise(doc.exercises.find((x) => x.id === exRow.dataset.editEx));
+  const st = e.target.closest("[data-strava]");
+  if (st) return stravaAction(st.dataset.strava);
   const w = e.target.closest("[data-del-weight]");
   if (w) return sync.runOp({ op: "deleteWeight", id: w.dataset.delWeight }, "Weigh-in removed");
 });
 document.addEventListener("keydown", (e) => {
   if (e.key !== "Enter" && e.key !== " ") return;
-  const el = e.target.closest?.("[data-edit-food], [data-recent]");
+  const el = e.target.closest?.("[data-edit-food], [data-edit-ex], [data-recent], [data-wo-hist]");
   if (el) { e.preventDefault(); el.click(); }
 });
 
@@ -818,7 +1804,7 @@ for (const btn of document.querySelectorAll(".fold-tab")) {
 
 function readScreen() {
   if (location.hash === "#toilet") return location.replace("/toilet/"); // moved to its own page
-  screen = location.hash === "#progress" ? "progress" : "diary";
+  screen = { "#progress": "progress", "#workouts": "workouts" }[location.hash] ?? "diary";
   render();
   window.scrollTo(0, 0);
 }

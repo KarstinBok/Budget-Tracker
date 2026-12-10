@@ -76,11 +76,14 @@ if ("serviceWorker" in navigator && !inAndroidApp()) {
 
 // ---------------------------------------------------------------- quick actions from the home page
 
-// The home page's quick buttons open an app at e.g. /daily/?add=personal&from=home.
-// launchAction() is that "add" value, once; returnHomeAfter(dialog) goes back to the home
-// page when that dialog closes (the home page shows the last saved message).
+// The quick buttons on the home page (/) and the overview (/overview/) open an app at e.g.
+// /daily/?add=personal&from=overview. launchAction() is that "add" value, once;
+// returnHomeAfter(dialog) goes back to that page when the dialog closes (it shows the last
+// saved message).
 const launch = new URLSearchParams(location.search);
-export const fromHome = launch.get("from") === "home";
+const RETURN_TO = { home: "/home/", overview: "/overview/" };
+const returnTo = RETURN_TO[launch.get("from")] ?? null;
+export const fromHome = !!returnTo;
 let launchUsed = false;
 
 export function launchAction() {
@@ -92,7 +95,7 @@ export function launchAction() {
 }
 
 export function returnHomeAfter(dialog) {
-  if (fromHome) dialog.addEventListener("close", () => location.assign("/"), { once: true });
+  if (fromHome) dialog.addEventListener("close", () => location.assign(returnTo), { once: true });
 }
 
 // ---------------------------------------------------------------- ＋ that fans out quick-add pills
@@ -106,6 +109,10 @@ export function setupAddMenu(fab, menu, onPick = () => {}) {
     fab.setAttribute("aria-expanded", String(open));
     fab.setAttribute("aria-label", open ? "Close" : label);
     if (open) {
+      // Centre the pills over the ＋, kept on screen.
+      const r = fab.getBoundingClientRect();
+      const x = Math.min(Math.max(r.left + r.width / 2, 140), innerWidth - 140);
+      menu.style.setProperty("--fab-x", `${x}px`);
       menu.hidden = false;
       requestAnimationFrame(() => requestAnimationFrame(() => menu.classList.add("open")));
       menu.querySelector(".add-pill:last-child")?.focus({ preventScroll: true });
@@ -230,6 +237,15 @@ export async function postJson(path, body) {
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
   return data;
+}
+
+// A small POST that still goes out while the page is being hidden or closed (keepalive).
+export function sendBeaconJson(path, body) {
+  return fetch(path, {
+    method: "POST", keepalive: true,
+    headers: { "content-type": "application/json", ...(passcode ? { "x-trip-code": passcode } : {}) },
+    body: JSON.stringify({ ...body, by: me }),
+  }).catch(() => null);
 }
 
 // ---------------------------------------------------------------- live-synced document
