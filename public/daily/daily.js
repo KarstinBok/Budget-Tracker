@@ -6,7 +6,7 @@
 
 import {
   $, esc, store, localToday, fmtDay, timeAgo, toast, downloadFile,
-  myName, setupIdentity, createSync, launchAction, returnHomeAfter, fetchJson, postJson, checkIdentity,
+  myName, setupIdentity, createSync, launchAction, returnHomeAfter, fetchJson, postJson, checkIdentity, setupAddMenu,
 } from "/common.js";
 import { borrowedOf, settleUp } from "/calc.js";
 
@@ -33,29 +33,31 @@ const sync = createSync({
   },
 });
 
-// From the home page: /daily/?add=personal|shared|payment opens that dialog straight away.
+// From the home page: /daily/?add=personal|shared|income|payment opens that dialog straight away.
 function quickAction() {
   const action = launchAction();
-  if (action === "personal" || action === "shared") {
-    history.replaceState(null, "", `${location.pathname}#${action}`);
-    screen = action;
-    render();
-    openAdd();
-    returnHomeAfter($("#addDlg"));
-  } else if (action === "income") {
-    history.replaceState(null, "", `${location.pathname}#personal`);
-    screen = "personal";
-    render();
-    openIncome();
-    returnHomeAfter($("#incomeDlg"));
-  } else if (action === "payment") {
-    history.replaceState(null, "", `${location.pathname}#shared`);
-    screen = "shared";
-    render();
-    $("#settleBtn").click();
-    returnHomeAfter($("#settleDlg"));
-  }
+  const dlg = startAdd(action);
+  if (dlg) returnHomeAfter(dlg);
 }
+
+// Opens the dialog for an expense, shared expense, income or payment, on the right screen;
+// returns that dialog. Used by the home page's quick adds and the ＋ menu here.
+function startAdd(action) {
+  if (!doc) return null;
+  const to = action === "income" ? "personal" : action === "payment" ? "shared" : action;
+  if (to !== "personal" && to !== "shared") return null;
+  if (screen !== to) {
+    history.replaceState(null, "", `${location.pathname}#${to}`);
+    screen = to;
+    render();
+  }
+  if (action === "income") { openIncome(); return $("#incomeDlg"); }
+  if (action === "payment") { $("#settleBtn").click(); return $("#settleDlg"); }
+  openAdd();
+  return $("#addDlg");
+}
+
+setupAddMenu($("#addFab"), $("#addMenu"), (pill) => startAdd(pill.dataset.quick));
 
 // ---------------------------------------------------------------- formatting
 

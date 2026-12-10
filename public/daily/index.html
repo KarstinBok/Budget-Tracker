@@ -149,7 +149,17 @@
     <button type="button" id="settingsBtn"><span aria-hidden="true">⚙️</span>Settings</button>
   </nav>
 
-  <button class="fab" type="button" data-add aria-label="Add expense">＋</button>
+  <button class="fab add-fab" type="button" id="addFab" aria-label="Add" aria-controls="addMenu"><i aria-hidden="true">＋</i></button>
+  <!-- The ＋ fans out these pills -->
+  <div class="add-menu add-menu-corner" id="addMenu" hidden>
+    <div class="add-scrim" data-close></div>
+    <nav class="add-pills" aria-label="Add">
+      <button type="button" class="add-pill" data-quick="payment"><span>🔁</span>Record a payment</button>
+      <button type="button" class="add-pill" data-quick="income"><span>💰</span>Income</button>
+      <button type="button" class="add-pill" data-quick="shared"><span>🤝</span>Shared expense</button>
+      <button type="button" class="add-pill" data-quick="personal"><span>💸</span>Expense</button>
+    </nav>
+  </div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
   <dialog id="addDlg">

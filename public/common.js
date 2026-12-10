@@ -95,6 +95,37 @@ export function returnHomeAfter(dialog) {
   if (fromHome) dialog.addEventListener("close", () => location.assign("/"), { once: true });
 }
 
+// ---------------------------------------------------------------- ＋ that fans out quick-add pills
+
+// fab toggles menu (.add-menu with a [data-close] scrim and .add-pill links/buttons).
+// Tapping a pill or outside closes it; onPick(pill) runs for a pill.
+export function setupAddMenu(fab, menu, onPick = () => {}) {
+  const label = fab.getAttribute("aria-label") || "Quick add";
+  menu.querySelectorAll(".add-pill").forEach((a, i) => a.style.setProperty("--i", i));
+  const setOpen = (open) => {
+    fab.setAttribute("aria-expanded", String(open));
+    fab.setAttribute("aria-label", open ? "Close" : label);
+    if (open) {
+      menu.hidden = false;
+      requestAnimationFrame(() => requestAnimationFrame(() => menu.classList.add("open")));
+      menu.querySelector(".add-pill:last-child")?.focus({ preventScroll: true });
+    } else {
+      menu.classList.remove("open");
+      setTimeout(() => { if (!menu.classList.contains("open")) menu.hidden = true; }, 250);
+    }
+  };
+  fab.setAttribute("aria-expanded", "false");
+  fab.addEventListener("click", () => setOpen(fab.getAttribute("aria-expanded") !== "true"));
+  menu.addEventListener("click", (e) => {
+    const pill = e.target.closest(".add-pill");
+    if (pill || e.target.closest("[data-close]")) setOpen(false);
+    if (pill) onPick(pill);
+  });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !menu.hidden) { setOpen(false); fab.focus(); } });
+  // Coming back with the back button: start closed.
+  window.addEventListener("pageshow", () => { menu.classList.remove("open"); menu.hidden = true; fab.setAttribute("aria-expanded", "false"); fab.setAttribute("aria-label", label); });
+}
+
 // ---------------------------------------------------------------- who's using the page
 
 let me = store.get("trip.name") || "";
