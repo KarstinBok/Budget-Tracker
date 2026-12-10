@@ -148,6 +148,7 @@ const TOOLS = [
         date: DATE,
         id: { type: "string", description: "Only to change a workout already logged: its id from get_workouts." },
         name: { type: "string", description: "The workout's name, e.g. Legs or Push day (optional)." },
+        circuit: { type: "boolean", description: "A circuit: one set of each exercise in turn, repeated in rounds (set n of each exercise is round n)." },
         minutes: num("How long the workout took (optional)."),
         kcal: num("Calories burned, if the person or their watch gives it (optional)."),
         note: { type: "string" },
@@ -173,7 +174,7 @@ const TOOLS = [
                 items: {
                   type: "object",
                   required: ["reps"],
-                  properties: { reps: num("Reps in the set."), kg: num("Weight in kg; leave out for bodyweight.") },
+                  properties: { reps: num("Reps in the set; for a timed hold (plank, wall sit, dead hang), the seconds held."), kg: num("Weight in kg; leave out for bodyweight.") },
                 },
               },
             },
@@ -448,6 +449,7 @@ function cardioKcal(c, kg) {
 }
 const cardioOut = (c) => ({ minutes: c.minutes, km: c.km, kmh: c.kmh, incline: c.incline, hr_avg: c.hrAvg, hr_max: c.hrMax, kcal: c.kcal });
 const workoutOut = (w) => ({
+  ...(w.circuit ? { circuit: true } : {}),
   id: w.id, date: w.date, name: w.name || undefined, minutes: w.minutes ?? undefined, kcal: w.minutes ? w.kcal : undefined,
   note: w.note || undefined, exercises: w.items.map((x) => ({ name: x.name, ...(x.note ? { settings: x.note } : {}), ...(x.baseKg != null ? { base_kg: x.baseKg } : {}), ...(x.feel ? { feel: x.feel } : {}), ...(x.comment ? { notes: x.comment } : {}), ...(x.cardio ? { cardio: cardioOut(x.cardio) } : { sets: setsOut(x.sets) }) })),
 });
@@ -664,7 +666,7 @@ async function callTool(name, args = {}) {
         name: x?.name, note: x?.note ?? x?.settings ?? "", baseKg: x?.base_kg ?? x?.baseKg ?? "", feel: x?.feel ?? "", comment: x?.comment ?? x?.notes ?? "",
         ...(x?.cardio ? { cardio: { ...x.cardio, hrAvg: x.cardio.hr_avg ?? x.cardio.hrAvg, hrMax: x.cardio.hr_max ?? x.cardio.hrMax } } : {}), sets: (Array.isArray(x?.sets) ? x.sets : []).map((s) => ({ reps: s?.reps, kg: s?.kg ?? "" })),
       }));
-      const doc = await change({ op: "saveWorkout", id: old?.id, person: p, date: d, name: args.name ?? old?.name ?? "", minutes, kcal, note: args.note ?? old?.note ?? "", items });
+      const doc = await change({ op: "saveWorkout", id: old?.id, person: p, date: d, name: args.name ?? old?.name ?? "", minutes, kcal, note: args.note ?? old?.note ?? "", circuit: args.circuit ?? old?.circuit ?? false, items });
       const saved = old ? doc.workouts.find((w) => w.id === old.id) : doc.workouts.at(-1);
       return { saved: true, workout: workoutOut(saved), day: minutes ? diary(doc, p, d) : undefined, app: "https://japan-trip-budget.netlify.app/fitness/#workouts" };
     }

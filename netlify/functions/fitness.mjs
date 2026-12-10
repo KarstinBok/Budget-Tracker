@@ -325,7 +325,7 @@ export function applyOp(doc, body, by) {
       const kcal = num(body.kcal, { max: 10000, label: "calories burned", optional: true });
       const w = {
         date: date(body.date), name: str(body.name, 60), minutes, kcal: minutes ? kcal ?? 0 : null,
-        note: str(body.note, 200), items,
+        note: str(body.note, 200), items, circuit: !!body.circuit,
       };
       if (old) Object.assign(old, w, { editedBy: by, editedAt: Date.now() });
       else {

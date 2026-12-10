@@ -975,6 +975,11 @@ const GYM_MET = 5;
 let wo = null; // the workout in the dialog: { id?, date, name, minutes, kcal, note, items: [{ name, sets: [{ reps, kg }] }] }
 let woShown = 10;
 const blankSet = () => ({ reps: "", kg: "" });
+// Held for time, not counted in reps (plank, wall sit, dead hang…): the reps box holds the seconds,
+// and a ▶ timer counts the hold and fills them in.
+const HOLD = /plank|wall ?sit|dead ?hang|\bhang\b|hollow|l ?-?sit|\bhold\b|isometric|superman/;
+const isHold = (name) => HOLD.test(String(name ?? "").trim().toLowerCase());
+const secsTxt = (t) => t >= 60 ? `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")} min` : `${t} s`;
 const draftKey = () => `fitness.woDraft.${who}`;
 function readDraft() {
   try { return JSON.parse(store.get(draftKey()) || "null"); } catch { return null; }
@@ -985,17 +990,17 @@ function saveDraft() {
 }
 const workoutsOf = (p = who) => (doc.workouts ?? []).filter((w) => w.person === p).sort((a, b) => b.date.localeCompare(a.date) || b.t - a.t);
 const kgTxt = (kg) => `${+Number(kg).toFixed(2)} kg`;
-const setTxt = (s) => s.kg ? `${kgTxt(s.kg)} × ${s.reps}` : `${s.reps} reps`;
+const setTxt = (s, hold) => hold ? `${secsTxt(s.reps)}${s.kg ? ` @ ${kgTxt(s.kg)}` : ""}` : s.kg ? `${kgTxt(s.kg)} × ${s.reps}` : `${s.reps} reps`;
 
 // "3×8 @ 40 kg, 1×6 @ 45 kg": runs of the same set grouped together.
-function setsText(sets) {
+function setsText(sets, hold) {
   const runs = [];
   for (const s of sets) {
     const last = runs.at(-1);
     if (last && last.reps === s.reps && (last.kg || 0) === (s.kg || 0)) last.n++;
     else runs.push({ ...s, n: 1 });
   }
-  return runs.map((r) => `${r.n}×${r.reps}${r.kg ? ` @ ${kgTxt(r.kg)}` : ""}`).join(", ") || "no sets";
+  return runs.map((r) => `${r.n}×${hold ? secsTxt(r.reps) : r.reps}${r.kg ? ` @ ${kgTxt(r.kg)}` : ""}`).join(", ") || "no sets";
 }
 // ---- 🏃 treadmill / cardio: an exercise with time, distance, speed, incline and heart rate
 // instead of sets. Distance or speed is worked out from the other with the minutes, and the
@@ -1021,7 +1026,20 @@ function cardioText(c) {
     num(c.hrAvg) > 0 && `♥ ${num(c.hrAvg)}${num(c.hrMax) > 0 ? `/${num(c.hrMax)}` : ""} bpm`,
     num(c.kcal) > 0 && `${fmt(c.kcal)} kcal`].filter(Boolean).join(" · ") || "no details";
 }
-const itemText = (x) => x.cardio ? cardioText(x.cardio) : setsText(x.sets);
+// The short version for a workout card: cardio as time and distance only.
+const shortText = (x) => x.cardio ? [num(x.cardio.minutes) > 0 && `${num(x.cardio.minutes)} min`, cardioKm(x.cardio) > 0 && `${cardioKm(x.cardio)} km`].filter(Boolean).join(" · ") || "cardio" : setsText(x.sets, isHold(x.name));
+// Recent workouts show the main summary; ＋ Details opens settings, feel, notes and the full cardio.
+const woOpen = new Set();
+function woCardBody(w) {
+  const full = `<ul>${w.items.map((x) => `<li><span>${esc(x.name)}${settingsLine(x.note, x.baseKg)}${feelLine(x.feel)}${commentLine(x.comment)}</span><span>${esc(itemText(x))}</span></li>`).join("")}</ul>
+      ${w.note ? `<p class="muted small">${esc(w.note)}</p>` : ""}`;
+  const short = `<ul>${w.items.map((x) => `<li><span>${esc(x.name)}</span><span>${esc(shortText(x))}</span></li>`).join("")}</ul>`;
+  const more = w.note || w.items.some((x) => x.note || num(x.baseKg) > 0 || x.feel || x.comment || (x.cardio && itemText(x) !== shortText(x)));
+  if (!more) return short;
+  const open = woOpen.has(w.id);
+  return `${open ? full : short}<button type="button" class="link-btn wo-more" data-wo-more="${esc(w.id)}" aria-expanded="${open}">${open ? "− Less" : "＋ Details"}</button>`;
+}
+const itemText = (x) => x.cardio ? cardioText(x.cardio) : setsText(x.sets, isHold(x.name));
 
 const exKey = (name) => String(name ?? "").trim().toLowerCase();
 
@@ -1031,7 +1049,7 @@ function exerciseHistory(p = who) {
   for (const w of workoutsOf(p)) for (const x of w.items) {
     const k = exKey(x.name);
     if (!map.has(k)) map.set(k, { key: k, name: x.name, entries: [] });
-    map.get(k).entries.push({ workout: w, sets: x.sets, cardio: x.cardio ?? null, note: x.note || "", baseKg: x.baseKg ?? null, comment: x.comment || "", feel: x.feel || "" });
+    map.get(k).entries.push({ workout: w, name: x.name, sets: x.sets, cardio: x.cardio ?? null, note: x.note || "", baseKg: x.baseKg ?? null, comment: x.comment || "", feel: x.feel || "" });
   }
   return map;
 }
@@ -1066,13 +1084,12 @@ function renderWorkouts() {
 
   $("#woList").innerHTML = list.slice(0, woShown).map((w) => `<li class="wo-card">
       <div class="wo-card-head">
-        <div><b>${esc(w.name || "Workout")}</b><span class="item-meta">${fmtDay(w.date)}${w.minutes ? ` · ${w.minutes} min · ${fmt(w.kcal)} kcal` : ""} · by ${esc(w.by)}</span></div>
+        <div><b>${esc(w.name || "Workout")}</b><span class="item-meta">${w.circuit ? "🔁 Circuit · " : ""}${fmtDay(w.date)}${w.minutes ? ` · ${w.minutes} min · ${fmt(w.kcal)} kcal` : ""} · by ${esc(w.by)}</span></div>
         <button type="button" class="icon-btn" data-wo-repeat="${esc(w.id)}" title="Do this workout again" aria-label="Do ${esc(w.name || "this workout")} again">🔁</button>
         <button type="button" class="icon-btn" data-wo-edit="${esc(w.id)}" title="Edit" aria-label="Edit workout">✏️</button>
         <button type="button" class="icon-btn" data-wo-del="${esc(w.id)}" title="Delete" aria-label="Delete workout">🗑</button>
       </div>
-      <ul>${w.items.map((x) => `<li><span>${esc(x.name)}${settingsLine(x.note, x.baseKg)}${feelLine(x.feel)}${commentLine(x.comment)}</span><span>${esc(itemText(x))}</span></li>`).join("")}</ul>
-      ${w.note ? `<p class="muted small">${esc(w.note)}</p>` : ""}
+      ${woCardBody(w)}
     </li>`).join("") || `<li class="muted">No workouts yet. Tap ＋ Log a workout at the gym and fill in each set as you go, or afterwards.</li>`;
   $("#woMore").hidden = list.length <= woShown;
 
@@ -1084,7 +1101,7 @@ function renderWorkouts() {
     return `<li data-wo-hist="${esc(x.key)}" role="button" tabindex="0">
       <div class="item-main"><span class="item-note"><b>${esc(x.name)}</b></span>
         <span class="item-meta">Last ${fmtDay(last.workout.date)}: ${esc(itemText(last))}</span>${settingsLine(x.entries.find((e) => e.note)?.note, x.entries.find((e) => e.baseKg != null)?.baseKg)}${feelLine(last.feel, true)}${commentLine(last.comment)}</div>
-      <div class="item-amt">${best ? `<span class="wo-best">🏆 ${esc(setTxt(best))}</span>` : far ? `<span class="wo-best">🏆 ${far} km</span>` : ""}</div>
+      <div class="item-amt">${best ? `<span class="wo-best">🏆 ${esc(setTxt(best, isHold(x.name)))}</span>` : far ? `<span class="wo-best">🏆 ${far} km</span>` : ""}</div>
     </li>`;
   }).join("") || `<li class="muted">The exercises you log show here with your best set.</li>`;
 }
@@ -1094,10 +1111,10 @@ function openHistory(key) {
   if (!x) return;
   const best = bestSet(x.entries.flatMap((e) => e.sets));
   $("#woHistTitle").textContent = x.name;
-  $("#woHistSub").textContent = `${who} · done ${x.entries.length} time${x.entries.length === 1 ? "" : "s"}${best ? ` · best ${setTxt(best)}` : ""}`;
+  $("#woHistSub").textContent = `${who} · done ${x.entries.length} time${x.entries.length === 1 ? "" : "s"}${best ? ` · best ${setTxt(best, isHold(x.name))}` : ""}`;
   $("#woHistList").innerHTML = x.entries.map((e) => `<li class="wo-card">
       <div class="wo-card-head"><div><b>${fmtDay(e.workout.date)}</b><span class="item-meta">${esc(e.workout.name || "Workout")}</span>${settingsLine(e.note, e.baseKg)}${feelLine(e.feel)}${commentLine(e.comment)}${e.workout.note ? `<span class="wo-settings">🗒 ${esc(e.workout.note)}</span>` : ""}</div></div>
-      <ul>${e.cardio ? `<li><span>${esc(cardioText(e.cardio))}</span></li>` : e.sets.map((s, i) => `<li><span>Set ${i + 1}</span><span>${esc(setTxt(s))}</span></li>`).join("")}</ul>
+      <ul>${e.cardio ? `<li><span>${esc(cardioText(e.cardio))}</span></li>` : e.sets.map((s, i) => `<li><span>Set ${i + 1}</span><span>${esc(setTxt(s, isHold(x.name)))}</span></li>`).join("")}</ul>
     </li>`).join("");
   $("#woHistDlg").showModal();
 }
@@ -1110,10 +1127,10 @@ const copyItems = (items, keepComment = false) => items.map((x) => ({ name: x.na
 function openWorkout({ repeat = null, edit = null } = {}) {
   const draft = readDraft();
   if (edit) {
-    wo = { id: edit.id, date: edit.date, name: edit.name, minutes: edit.minutes ?? "", kcal: edit.minutes ? edit.kcal : "", note: edit.note, items: copyItems(edit.items, true) };
+    wo = { id: edit.id, date: edit.date, name: edit.name, minutes: edit.minutes ?? "", kcal: edit.minutes ? edit.kcal : "", note: edit.note, circuit: !!edit.circuit, items: copyItems(edit.items, true) };
   } else if (repeat) {
     if (woHasContent(draft) && !confirm("Replace the workout in progress with this one?")) return;
-    wo = { date: localToday(), name: repeat.name, minutes: "", kcal: "", note: "", items: copyItems(repeat.items) };
+    wo = { date: localToday(), name: repeat.name, minutes: "", kcal: "", note: "", circuit: !!repeat.circuit, items: copyItems(repeat.items) };
     saveDraft();
   } else {
     wo = draft ?? { date: localToday(), name: "", minutes: "", kcal: "", note: "", items: [{ name: "", sets: [blankSet()] }] };
@@ -1129,6 +1146,7 @@ function openWorkout({ repeat = null, edit = null } = {}) {
   wo.cur = Math.min(wo.cur ?? 0, wo.items.length - 1);
   $("#woLive").hidden = !!wo.id; // the timers are for a workout in progress
   for (const r of f.woView) r.checked = r.value === woView();
+  f.circuit.checked = !!wo.circuit;
   renderWoItems();
   updateWoHint();
   $("#woDlg").showModal();
@@ -1160,10 +1178,20 @@ function renderWoItems(focus) {
   const cur = wo.cur ?? 0;
   $("#woNav").hidden = !one;
   if (one) renderWoNav();
+  const rounds = circuitRounds(wo);
+  $("#woAddRound").hidden = !wo.circuit;
+  $("#woRound").hidden = !wo.circuit || !rounds;
+  if (wo.circuit) {
+    const n = circuitNext(wo);
+    $("#woRound").textContent = n ? `🔁 Round ${n.j + 1} of ${rounds} · next: ${wo.items[n.i].name || "exercise"}` : `🔁 All ${rounds} round${rounds === 1 ? "" : "s"} done 💪`;
+  }
   $("#woItems").innerHTML = wo.items.map((x, i) => {
     const last = x.name.trim() ? lastTime(x.name) : null;
     const allDone = x.cardio ? !!x.done : x.sets.length && x.sets.every((s) => s.done);
-    return `<div class="wo-ex${one && i !== cur ? " wo-off" : ""}${allDone ? " all-done" : ""}" data-i="${i}">
+    const hold = !x.cardio && isHold(x.name);
+    const holding = wo.hold?.i === i ? wo.hold : null;
+    const holdNext = x.sets.findIndex((s) => !s.done);
+    return `<div class="wo-ex${hold ? " wo-timed" : ""}${one && i !== cur ? " wo-off" : ""}${allDone ? " all-done" : ""}" data-i="${i}">
       <div class="wo-ex-head">
         <input data-k="name" value="${esc(x.name)}" list="woNames" maxlength="60" placeholder="Exercise, e.g. Squat" aria-label="Exercise ${i + 1}" />
         <button type="button" class="icon-btn" data-wo-rm-ex="${i}" title="Remove exercise" aria-label="Remove exercise">✕</button>
@@ -1177,12 +1205,13 @@ function renderWoItems(focus) {
           <b>${j + 1}</b>
           <input data-s="${j}" data-k="kg" value="${esc(s.kg)}" inputmode="decimal" placeholder="${ls?.kg ?? "kg"}" aria-label="Set ${j + 1} weight in kg" />
           <span class="muted">kg ×</span>
-          <input data-s="${j}" data-k="reps" value="${esc(s.reps)}" inputmode="numeric" placeholder="${ls?.reps ?? "reps"}" aria-label="Set ${j + 1} reps" />
-          <span class="muted">reps</span>
+          <input data-s="${j}" data-k="reps" value="${esc(s.reps)}" inputmode="numeric" placeholder="${ls?.reps ?? (hold ? "sec" : "reps")}" aria-label="Set ${j + 1} ${hold ? "seconds held" : "reps"}" />
+          <span class="muted">${hold ? "sec" : "reps"}</span>
           ${wo.id ? "<span></span>" : `<button type="button" class="wo-done${s.done ? " on" : ""}" data-wo-done="${j}" title="${s.done ? "Done (tap to undo)" : "Mark done and start the rest timer"}" aria-pressed="${!!s.done}" aria-label="Set ${j + 1} done">✓</button>`}
           <button type="button" class="icon-btn" data-wo-rm-set="${j}" title="Remove set" aria-label="Remove set ${j + 1}">✕</button>
         </div>`;
       }).join("")}</div>
+      ${hold && !wo.id && (holding || holdNext >= 0) ? `<button type="button" class="btn wo-hold-btn${holding ? " on" : ""}" data-wo-hold aria-pressed="${!!holding}">${holdLabel(holding, holdNext)}</button>` : ""}
       <div class="wo-ex-actions"><button type="button" class="btn ghost" data-wo-add-set="${i}">＋ Set</button>${one && allDone && i < wo.items.length - 1 ? `<button type="button" class="btn" data-wo-go="1">Next: ${esc(wo.items[i + 1].name || "exercise")} ›</button>` : ""}</div>`}
       <div class="wo-feels" role="group" aria-label="How did ${esc(x.name || "it")} feel?">
         <span class="muted small">How did it feel?</span>
@@ -1283,6 +1312,11 @@ $("#woItems").addEventListener("change", (e) => {
     const ls = last?.sets[Number(input.dataset.s)] ?? last?.sets.at(-1);
     input.placeholder = ls?.[input.dataset.k] ?? input.dataset.k;
   }
+  // The ▶ timer and "sec" come and go: redraw once the focus has moved, and keep it where it went.
+  if (isHold(x.name) !== box.classList.contains("wo-timed")) setTimeout(() => {
+    const a = document.activeElement, ex = a?.closest?.("#woItems .wo-ex");
+    renderWoItems(ex && a.dataset.k ? `.wo-ex[data-i="${ex.dataset.i}"] input[data-k="${a.dataset.k}"]${a.dataset.s ? `[data-s="${a.dataset.s}"]` : ""}` : undefined);
+  });
 });
 $("#woItems").addEventListener("click", (e) => {
   const box = e.target.closest(".wo-ex");
@@ -1291,7 +1325,25 @@ $("#woItems").addEventListener("click", (e) => {
   const x = wo.items[i];
   const b = e.target.closest("button");
   if (!b) return;
-  if (b.dataset.woFeel !== undefined) {
+  if (b.dataset.woHold !== undefined) {
+    if (wo.hold?.i === i) stopHold();
+    else {
+      if (!x.name.trim()) return toast("Name the exercise first");
+      if (wo.hold) stopHold(); // one hold at a time
+      const j = x.sets.findIndex((s) => !s.done);
+      if (j < 0) return;
+      // The goal: what's typed in, or last time's (in grey).
+      const goal = num(x.sets[j].reps) > 0 ? num(x.sets[j].reps) : num(box.querySelector(`input[data-s="${j}"][data-k="reps"]`)?.placeholder);
+      unlockSound();
+      if (!wo.startedAt) startTimer();
+      wo.restStart = wo.restEnd = wo.restKind = null; // the rest is over once you start
+      restAlert(null);
+      wo.hold = { i, j, start: Date.now() + HOLD_READY_MS, goal: goal > 0 ? goal : 0 };
+      saveDraft();
+      keepAwake(true);
+    }
+    renderWoItems();
+  } else if (b.dataset.woFeel !== undefined) {
     x.feel = x.feel === b.dataset.woFeel ? "" : b.dataset.woFeel; // tap again to clear
     renderWoItems();
   } else if (b.dataset.woDone !== undefined) {
@@ -1304,13 +1356,12 @@ $("#woItems").addEventListener("click", (e) => {
         const ph = box.querySelector(`input[data-s="${j}"][data-k="${k}"]`)?.placeholder;
         if (set[k] === "" && num(ph) >= 0) set[k] = String(num(ph));
       }
-      if (!(num(set.reps) > 0)) return toast("Enter the reps first");
+      if (!(num(set.reps) > 0)) return toast(isHold(x.name) ? "Enter the seconds, or tap ▶ to time the hold" : "Enter the reps first");
       if (!x.name.trim()) return toast("Name the exercise first");
       set.done = true;
       unlockSound();
       if (!wo.startedAt) startTimer();
-      if (x.sets.every((t) => t.done)) exerciseDone(i);
-      else startRest("set", i);
+      afterSetDone(i, j);
     }
     renderWoItems();
   } else if (b.dataset.woCardioDone !== undefined) {
@@ -1327,11 +1378,13 @@ $("#woItems").addEventListener("click", (e) => {
     x.sets.push({ ...(x.sets.at(-1) ?? blankSet()), done: false }); // same as the set before, to change if needed
     renderWoItems(`.wo-ex[data-i="${i}"] .wo-set:last-child input[data-k="kg"]`);
   } else if (b.dataset.woRmSet !== undefined) {
+    if (wo.hold?.i === i) wo.hold = null;
     x.sets.splice(Number(b.dataset.woRmSet), 1);
     if (!x.sets.length) x.sets.push(blankSet());
     renderWoItems();
   } else if (b.dataset.woRmEx !== undefined) {
     if (woHasContent({ items: [x] }) && !confirm(`Remove ${x.name || "this exercise"}?`)) return;
+    if (wo.hold) wo.hold = null;
     wo.items.splice(i, 1);
     if (!wo.items.length) wo.items.push({ name: "", sets: [blankSet()] });
     wo.cur = Math.min(wo.cur ?? 0, wo.items.length - 1);
@@ -1357,9 +1410,22 @@ $("#woAddEx").addEventListener("click", () => {
   renderWoItems(`.wo-ex:last-child input[data-k="name"]`);
   saveDraft();
 });
+// 🔁 One more round: another set of each exercise, the same as its last one.
+$("#woAddRound").addEventListener("click", () => {
+  const R = circuitRounds(wo);
+  for (const x of wo.items) if (!x.cardio) while (x.sets.length < R + 1) x.sets.push({ ...(x.sets.at(-1) ?? blankSet()), done: false });
+  renderWoItems();
+  saveDraft();
+  toast(`🔁 Round ${R + 1} added`);
+});
 $("#woForm").addEventListener("input", (e) => {
   if (e.target.name === "woView") {
     store.set("fitness.woView", e.target.value);
+    return renderWoItems();
+  }
+  if (e.target.name === "circuit") {
+    wo.circuit = e.target.checked;
+    saveDraft();
     return renderWoItems();
   }
   if (!["date", "name", "minutes", "kcal", "note"].includes(e.target.name)) return;
@@ -1379,13 +1445,13 @@ $("#woForm").addEventListener("submit", async (e) => {
     for (const k of CARDIO_KEYS) if (x.cardio[k] !== "" && !(num(x.cardio[k]) >= 0)) return toast(`Check the numbers for ${x.name}`);
   }
   for (const x of items) for (const s of x.sets) {
-    if (!(num(s.reps) > 0)) return toast(`Enter the reps for each set of ${x.name}`);
+    if (!(num(s.reps) > 0)) return toast(`Enter the ${isHold(x.name) ? "seconds" : "reps"} for each set of ${x.name}`);
     if (s.kg !== "" && !(num(s.kg) >= 0)) return toast(`Check the weight for ${x.name}`);
   }
   const minutes = woMinutes() > 0 ? woMinutes() : "";
   const kcal = !minutes ? "" : String(wo.kcal).trim() ? num(wo.kcal) : woEstimate() ?? 0;
   const body = {
-    op: "saveWorkout", id: wo.id, person: who, date: wo.date || localToday(), name: wo.name.trim(), minutes, kcal, note: wo.note.trim(),
+    op: "saveWorkout", id: wo.id, person: who, date: wo.date || localToday(), name: wo.name.trim(), minutes, kcal, note: wo.note.trim(), circuit: !!wo.circuit,
     items: items.map((x) => ({ name: x.name, note: x.note, baseKg: x.baseKg === "" ? "" : num(x.baseKg), feel: x.feel, comment: x.comment,
       ...(x.cardio ? { cardio: { ...Object.fromEntries(CARDIO_KEYS.map((k) => [k, x.cardio[k] === "" ? "" : num(x.cardio[k])])), km: cardioKm(x.cardio) || "", kmh: cardioSpeed(x.cardio) || "", kcal: cardioKcal(x.cardio) ?? "" } } : {}),
       sets: x.sets.map((s) => ({ reps: num(s.reps), kg: s.kg === "" ? "" : num(s.kg) })) })),
@@ -1486,6 +1552,75 @@ function startTimer() {
   liveTick();
   updateWoHint();
 }
+// ---- ▶ the hold timer for timed exercises (plank…): 3 s to get into position, then it counts
+// up, beeps at the goal (what's typed in, or last time's) and keeps going until ■ Stop, which
+// fills in the seconds, ticks the set done and starts the rest.
+const HOLD_READY_MS = 3000;
+function holdLabel(h, j) {
+  if (!h) return `▶ Start timer · set ${j + 1}`;
+  const ms = Date.now() - h.start;
+  if (ms < 0) return `Get ready… ${Math.ceil(-ms / 1000)}`;
+  const t = Math.floor(ms / 1000);
+  return `■ Stop · ${clock(ms)}${h.goal ? (t >= h.goal ? " ✓ goal" : ` / ${clock(h.goal * 1000)}`) : ""}`;
+}
+function stopHold() {
+  const h = wo.hold;
+  wo.hold = null;
+  const x = wo.items[h.i];
+  const set = x?.sets[h.j];
+  const t = Math.floor((Date.now() - h.start) / 1000);
+  if (!set || t < 1) { saveDraft(); return toast("Timer stopped"); }
+  set.reps = String(t);
+  set.done = true;
+  toast(`✓ Held ${secsTxt(t)}`);
+  afterSetDone(h.i, h.j);
+}
+function holdTick(now) {
+  const h = wo.hold;
+  const btn = $(`#woItems .wo-ex[data-i="${h.i}"] [data-wo-hold]`);
+  if (btn) btn.textContent = holdLabel(h, h.j);
+  const t = Math.floor((now - h.start) / 1000);
+  if (now >= h.start && !h.went) { h.went = true; navigator.vibrate?.(200); beep(1); }
+  if (h.goal && t >= h.goal && !h.hit) { h.hit = true; saveDraft(); navigator.vibrate?.([300, 100, 300]); beep(); toast(`⏱ ${secsTxt(h.goal)}: goal reached! Keep going or stop`); }
+}
+
+// ---- 🔁 circuit: one set of each exercise in turn (a round), then the next round.
+// Set j of every exercise is round j + 1. Cardio sits outside the rounds.
+const circuitRounds = (w) => Math.max(0, ...w.items.filter((x) => !x.cardio).map((x) => x.sets.length));
+function circuitNext(w) {
+  const R = circuitRounds(w);
+  for (let j = 0; j < R; j++) for (let i = 0; i < w.items.length; i++) {
+    const x = w.items[i];
+    if (!x.cardio && x.sets[j] && !x.sets[j].done) return { i, j };
+  }
+  return null;
+}
+// Between exercises of a round: just long enough to move (15 s); between rounds: 90 s.
+// Your −15s / +15s taps are remembered for each.
+function recommendCircuitRest(kind) {
+  const adj = Number(store.get(`fitness.${kind}RestAdj`)) || 0;
+  const base = kind === "move" ? { secs: 15, why: "Circuit · move to the next exercise" } : { secs: 90, why: "Circuit · rest between rounds" };
+  return { secs: Math.min(600, Math.max(5, base.secs + adj)), why: base.why + (adj ? ` · ${adj > 0 ? "+" : "−"}${Math.abs(adj)}s yours` : "") };
+}
+// Set j of exercise i was just ticked: rest before the next set, exercise or round.
+function afterSetDone(i, j) {
+  if (!wo.circuit) {
+    if (wo.items[i].sets.every((t) => t.done)) exerciseDone(i);
+    else startRest("set", i);
+    return;
+  }
+  const n = circuitNext(wo);
+  if (!n) {
+    wo.restStart = wo.restEnd = wo.restKind = null;
+    restAlert(null);
+    saveDraft();
+    return toast(`🔁 Circuit done: ${circuitRounds(wo)} rounds 💪`);
+  }
+  if (woView() === "one") wo.cur = n.i;
+  const secs = startRest(n.j > j ? "round" : "move", i, n);
+  if (n.j > j) toast(`✓ Round ${j + 1} done · round ${n.j + 1} in ${clock(secs * 1000)}`);
+}
+
 // An exercise's last set (or the cardio) is done: rest until the next exercise, and in
 // one-at-a-time view show it, so it can be set up during the rest.
 function exerciseDone(i) {
@@ -1497,11 +1632,12 @@ function exerciseDone(i) {
   toast(`✓ ${wo.items[i].name} done${next ? ` · next: ${next.name || "another exercise"} in ${clock(secs * 1000)}` : ""}`);
 }
 // Rest after exercise i's last ✓ set: its recommended time.
-function startRest(kind, i) {
+function startRest(kind, i, next = null) {
   const x = wo.items[i];
   const set = x?.sets.filter((s) => s.done).at(-1);
-  const { secs, why } = kind === "ex" ? recommendExRest(x, set) : recommendRest(x, set);
+  const { secs, why } = kind === "ex" ? recommendExRest(x, set) : kind === "move" || kind === "round" ? recommendCircuitRest(kind) : recommendRest(x, set);
   wo.restKind = kind;
+  wo.restNext = next;
   wo.restWhy = why;
   wo.restEx = exKey(x?.name);
   wo.restStart = Date.now();
@@ -1522,6 +1658,12 @@ function startRest(kind, i) {
 const REST_WARN_MS = 10000;
 function restAlertText() {
   const w = wo && !wo.id ? wo : readDraft();
+  const c = w?.circuit ? circuitNext(w) : null;
+  if (c) {
+    const x = w.items[c.i], s = x.sets[c.j];
+    const what = s.reps !== "" ? ` · ${s.kg !== "" ? `${s.kg} kg × ` : ""}${s.reps}${isHold(x.name) ? " s" : ""}` : "";
+    return `Next: ${x.name || "exercise"}, round ${c.j + 1}${what}`;
+  }
   for (const x of w?.items ?? []) {
     if (x.cardio) { if (x.name && !x.done) return `Next: ${x.name}`; continue; }
     const j = x.sets.findIndex((s) => !s.done);
@@ -1586,9 +1728,13 @@ function liveTick() {
       $("#woRestLeft").textContent = clock(wo.restEnd - now);
       const n = wo.restKind === "ex" ? nextExercise(wo, -1) : -1;
       $("#woRestWhy").textContent = wo.restWhy || "";
-      $("#woRestWhat").textContent = wo.restKind !== "ex" ? "😮‍💨 Rest" : n >= 0 ? `🚶 Next: ${wo.items[n].name || "exercise"} in` : "🚶 Next exercise in";
+      const c = wo.restNext && wo.items[wo.restNext.i];
+      $("#woRestWhat").textContent = (wo.restKind === "move" || wo.restKind === "round") && c
+        ? `🔁 ${wo.restKind === "round" ? `Round ${wo.restNext.j + 1}: ` : "Next: "}${c.name || "exercise"} in`
+        : wo.restKind !== "ex" ? "😮‍💨 Rest" : n >= 0 ? `🚶 Next: ${wo.items[n].name || "exercise"} in` : "🚶 Next exercise in";
       $("#woRest .wo-rest-bar span").style.width = `${Math.max(0, Math.min(100, ((wo.restEnd - now) / (wo.restEnd - wo.restStart)) * 100))}%`;
     }
+    if (wo.hold) holdTick(now);
     if (!num(wo.minutes) && wo.startedAt && now % 60000 < 1000) updateWoHint();
   }
   if (screen === "workouts" && doc) {
@@ -1597,6 +1743,7 @@ function liveTick() {
   }
 }
 setInterval(liveTick, 1000);
+setInterval(() => { if (wo?.hold && $("#woDlg").open) holdTick(Date.now()); }, 250); // the hold's clock and countdown, smoother
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) return;
   liveTick();
@@ -1607,9 +1754,9 @@ let audio = null;
 function unlockSound() {
   try { audio ??= new AudioContext(); audio.resume(); } catch { /* no Web Audio */ }
 }
-function beep() {
+function beep(n = 3) {
   if (!audio) return;
-  for (const at of [0, 0.35, 0.7]) {
+  for (const at of [0, 0.35, 0.7].slice(0, n)) {
     const o = audio.createOscillator(), g = audio.createGain();
     o.frequency.value = 880;
     g.gain.setValueAtTime(0.3, audio.currentTime + at);
@@ -1622,7 +1769,7 @@ function beep() {
 function restOver(kind) {
   navigator.vibrate?.([400, 150, 400, 150, 400]);
   beep();
-  const what = kind === "ex" ? "next exercise" : "next set";
+  const what = kind === "ex" || kind === "move" ? "next exercise" : kind === "round" ? "next round" : "next set";
   const next = restAlertText();
   toast(`⏰ Rest's over: ${what}!`);
   if (document.hidden && "Notification" in window && Notification.permission === "granted") {
@@ -1651,6 +1798,7 @@ $("#woRest").addEventListener("click", (e) => {
     wo.restEnd = Math.max(Date.now() + 5000, wo.restEnd + by * 1000);
     // Remembered: between exercises for all of them, between sets for this exercise.
     if (wo.restKind === "ex") store.set("fitness.exRestAdj", String((Number(store.get("fitness.exRestAdj")) || 0) + by));
+    else if (wo.restKind === "move" || wo.restKind === "round") store.set(`fitness.${wo.restKind}RestAdj`, String((Number(store.get(`fitness.${wo.restKind}RestAdj`)) || 0) + by));
     else if (wo.restEx) {
       const adj = restAdj();
       adj[wo.restEx] = (adj[wo.restEx] || 0) + by;
@@ -1743,6 +1891,12 @@ document.addEventListener("click", (e) => {
   if (add) return openFood(add.dataset.addFood || null);
   if (e.target.closest("[data-open-goals]")) return openGoals();
   if (e.target.closest("[data-start-workout], #startWorkout")) return openWorkout();
+  const wm = e.target.closest("[data-wo-more]");
+  if (wm) {
+    const id = wm.dataset.woMore;
+    if (!woOpen.delete(id)) woOpen.add(id);
+    return renderWorkouts();
+  }
   const wr = e.target.closest("[data-wo-repeat]");
   if (wr) return openWorkout({ repeat: doc.workouts.find((w) => w.id === wr.dataset.woRepeat) });
   const we = e.target.closest("[data-wo-edit]");
