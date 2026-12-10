@@ -306,11 +306,14 @@
         <label>Date <input type="date" name="date" required /></label>
         <label>Workout <input name="name" maxlength="60" placeholder="e.g. Legs, Push day" /></label>
       </div>
+      <label class="wo-circuit-toggle"><input type="checkbox" name="circuit" /> <span>🔁 <b>Circuit</b>: one set of each exercise in turn, then repeat the round</span></label>
+      <p class="wo-round" id="woRound" hidden></p>
       <div class="wo-nav" id="woNav" hidden></div>
       <div class="wo-items" id="woItems"></div>
       <div class="wo-add-row">
         <button type="button" class="btn ghost wo-add-ex" id="woAddEx">＋ Add exercise</button>
         <button type="button" class="btn ghost wo-add-ex" id="woAddCardio">🏃 Treadmill / cardio</button>
+        <button type="button" class="btn ghost wo-add-ex wo-add-round" id="woAddRound" hidden>🔁 ＋ Round (one more set of each)</button>
       </div>
       <datalist id="woNames"></datalist>
       <div class="row">
