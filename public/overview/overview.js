@@ -4,7 +4,6 @@
 
 import { $, esc, store, localToday, toast, fetchJson, setupIdentity, checkIdentity } from "/common.js";
 import { FEATURES } from "/new/features.js";
-import { mountInsights } from "/insights.js";
 import { dayTargets, exerciseAddsBack, settleUp, spendingItems } from "/calc.js";
 
 const money = (c) => `S$${(c / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -252,4 +251,3 @@ $("#calDayDlg").addEventListener("close", () => { calPick = null; renderCal(); }
 loadFitnessCards();
 loadSpending();
 loadInsurance();
-mountInsights(document.getElementById("insights"));

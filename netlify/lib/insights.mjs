@@ -1,6 +1,6 @@
 // ✨ Daily insights: a few plain-language observations per person about the day before,
 // worked out from the everyday expenses (daily-v1) and food & fitness (fitness-v1) docs.
-// Shown on the home page and the overview (public/insights.js).
+// Shown on the home page (public/insights.js).
 //
 // The insights are a snapshot that changes once a day at 7 AM Singapore time: the
 // scheduled function insights-daily.mjs builds it then, and /api/insights builds it on the

@@ -1,4 +1,4 @@
-// ✨ Daily insights panel on the home page and the overview: what yesterday's spending,
+// ✨ Daily insights panel on the home page: what yesterday's spending,
 // food, weight and water say, for the person using this phone (tabs for the other).
 // The insights are worked out on the server and change once a day at 7 AM Singapore
 // time (netlify/lib/insights.mjs, /api/insights).

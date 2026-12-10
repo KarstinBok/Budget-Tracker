@@ -1813,7 +1813,7 @@ dialog .wo-cardio label { font-size: 0.82rem; }
 .wo-cardio input { text-align: center; }
 .wo-cardio-calc:empty { display: none; }
 
-/* ✨ Daily insights (public/insights.js), on the home page and the overview */
+/* ✨ Daily insights (public/insights.js), on the home page */
 .insights .ins-head { align-items: flex-start; gap: 10px; flex-wrap: wrap; }
 .insights .ins-sub { margin: 2px 0 0; font-size: 0.76rem; color: var(--muted); }
 .ins-who { display: inline-flex; gap: 2px; padding: 2px; border-radius: 999px; box-shadow: inset 0 0 0 1px var(--border); margin-left: auto; }
@@ -1831,4 +1831,3 @@ dialog .wo-cardio label { font-size: 0.82rem; }
 .ins-text b { font-size: 0.92rem; }
 .ins-text small { font-size: 0.8rem; color: var(--muted); line-height: 1.35; }
 .ins-more { margin-top: 8px; border: 0; background: none; color: var(--accent); font: inherit; font-size: 0.85rem; font-weight: 600; cursor: pointer; padding: 4px 0; }
-.home-page .insights { margin: 0 0 14px; }
