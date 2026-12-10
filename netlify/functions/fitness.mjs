@@ -82,6 +82,7 @@ export function normalize(doc) {
   doc.water ??= [];
   doc.favourites ??= [];
   doc.workouts ??= [];
+  doc.woDrafts ??= {};
   doc.strava ??= {};
   doc.stravaIgnored ??= [];
   return doc;
@@ -345,6 +346,20 @@ export function applyOp(doc, body, by) {
       return `${old ? "edited" : "logged"} ${who}'s workout (${what}) on ${prettyDate(saved.date)}`;
     }
 
+    // The workout in progress, synced between devices: { [person]: { draft (or null once
+    // saved or discarded), t (when it was changed on the device), by } }. The newer one wins.
+    // Returns null: no log line or 🔔 for it.
+    case "saveWorkoutDraft": {
+      const who = person(doc, body.person);
+      const t = Number(body.t);
+      if (!Number.isFinite(t) || t <= 0) fail("Bad draft time");
+      const draft = body.draft && typeof body.draft === "object" && !Array.isArray(body.draft) ? body.draft : null;
+      if (draft && JSON.stringify(draft).length > 60000) fail("The workout in progress is too big to sync");
+      if ((doc.woDrafts[who]?.t ?? 0) > t) return null; // a newer one is already here
+      doc.woDrafts[who] = { draft, t, by };
+      return null;
+    }
+
     case "deleteWorkout": {
       const w = doc.workouts.find((x) => x.id === body.id);
       if (!w) return null;
@@ -464,6 +479,7 @@ export default createDocHandler({
   normalize,
   applyOp,
   busyMessage: "The diary is busy, please try again.",
+  quietOps: ["saveWorkoutDraft"],
 });
 
 export const config = { path: "/api/fitness" };

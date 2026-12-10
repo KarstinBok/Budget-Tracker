@@ -41,6 +41,7 @@ const sync = createSync({
   onDoc(next) {
     checkIdentity(next.people);
     doc = next;
+    syncDrafts();
     render();
     quickAction();
   },
@@ -967,8 +968,8 @@ $("#weightForm").addEventListener("submit", async (e) => {
 $("#weightCancel").addEventListener("click", () => $("#weightDlg").close());
 
 // ---------------------------------------------------------------- 🏋️ workouts
-// Gym sessions: each exercise with its sets (reps × kg). A new workout is kept on this phone
-// as a draft while it's filled in at the gym, until it's saved. With minutes, its calories
+// Gym sessions: each exercise with its sets (reps × kg). A new workout is kept as a draft
+// (on this phone and synced to the server for other devices) while it's filled in at the gym, until it's saved. With minutes, its calories
 // are added to the diary's Exercise like any other exercise (the server keeps that row).
 
 const GYM_MET = 5;
@@ -980,13 +981,67 @@ const blankSet = () => ({ reps: "", kg: "" });
 const HOLD = /plank|wall ?sit|dead ?hang|\bhang\b|hollow|l ?-?sit|\bhold\b|isometric|superman/;
 const isHold = (name) => HOLD.test(String(name ?? "").trim().toLowerCase());
 const secsTxt = (t) => t >= 60 ? `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")} min` : `${t} s`;
-const draftKey = () => `fitness.woDraft.${who}`;
-function readDraft() {
-  try { return JSON.parse(store.get(draftKey()) || "null"); } catch { return null; }
+// ---- the workout in progress (the draft): kept on this phone and synced through the server,
+// so it can be started on one device and carried on on another. Each copy has t (when it was
+// last changed); the newer one wins. A finished or discarded draft leaves { cleared: t }, so an
+// older copy elsewhere doesn't come back.
+const draftKey = (p = who) => `fitness.woDraft.${p}`;
+function localDraft(p = who) {
+  try {
+    const v = JSON.parse(store.get(draftKey(p)) || "null");
+    if (!v) return { draft: null, t: 0 };
+    return v.cleared ? { draft: null, t: v.cleared } : { draft: v, t: v.t || 0 };
+  } catch { return { draft: null, t: 0 }; }
+}
+const serverDraft = (p = who) => doc?.woDrafts?.[p] ?? { draft: null, t: 0 };
+function readDraft(p = who) {
+  const l = localDraft(p), s = serverDraft(p);
+  return (s.t > l.t ? s.draft : l.draft) ?? null;
+}
+let draftTimer = null;
+let draftPending = null; // { person, draft, t } waiting to go to the server
+function pushDraft(now = false) {
+  clearTimeout(draftTimer);
+  if (!draftPending) return;
+  const send = () => {
+    if (!draftPending) return;
+    const body = { op: "saveWorkoutDraft", ...draftPending };
+    draftPending = null;
+    if (now === "beacon") sendBeaconJson("/api/fitness", body);
+    else postJson("/api/fitness", body).catch(() => { draftPending ??= { person: body.person, draft: body.draft, t: body.t }; }); // offline: tried again with the next change
+  };
+  if (now) send();
+  else draftTimer = setTimeout(send, 2000);
+}
+// Leaving the page: send what's waiting straight away.
+document.addEventListener("visibilitychange", () => { if (document.hidden) pushDraft("beacon"); });
+window.addEventListener("pagehide", () => pushDraft("beacon"));
+function writeDraft(d, p = who) {
+  const t = Date.now();
+  if (d) d.t = t;
+  store.set(draftKey(p), JSON.stringify(d ?? { cleared: t }));
+  draftPending = { person: p, draft: d ? JSON.parse(JSON.stringify(d)) : null, t };
+  pushDraft(!d);
 }
 const woHasContent = (w) => !!w && (w.startedAt || w.name || w.note || w.items.some((x) => x.name || x.note || x.baseKg || x.comment || x.feel || (x.cardio && Object.values(x.cardio).some((v) => v !== "")) || x.sets.some((s) => s.reps !== "" || s.kg !== "")));
 function saveDraft() {
-  if (wo && !wo.id) store.set(draftKey(), woHasContent(wo) ? JSON.stringify(wo) : "");
+  if (wo && !wo.id) writeDraft(woHasContent(wo) ? wo : null);
+}
+// A newer draft from another device: take it, and if it's open here, show it.
+// A draft from before syncing (only on this phone): send it up.
+function syncDrafts() {
+  for (const p of doc.people) {
+    const l = localDraft(p), s = serverDraft(p);
+    if (l.t > s.t || (l.draft && !l.t && !s.t)) {
+      if ((l.draft || s.draft) && draftPending?.person !== p) { draftPending = { person: p, draft: l.draft, t: l.t || Date.now() }; pushDraft(true); }
+    } else if (s.t > l.t) {
+      store.set(draftKey(p), JSON.stringify(s.draft ?? { cleared: s.t }));
+      if (p === who && wo && !wo.id && $("#woDlg").open) {
+        if (!s.draft) { wo = null; $("#woDlg").close(); toast("This workout was saved or discarded on another device"); }
+        else { wo = s.draft; fillWoForm(); renderWoItems(); updateWoHint(); }
+      }
+    }
+  }
 }
 const workoutsOf = (p = who) => (doc.workouts ?? []).filter((w) => w.person === p).sort((a, b) => b.date.localeCompare(a.date) || b.t - a.t);
 const kgTxt = (kg) => `${+Number(kg).toFixed(2)} kg`;
@@ -1124,6 +1179,11 @@ const copyCardio = (c, all) => c ? Object.fromEntries(CARDIO_KEYS.map((k) => [k,
 const copyItems = (items, keepComment = false) => items.map((x) => ({ name: x.name, ...(x.cardio ? { cardio: copyCardio(x.cardio, keepComment) } : {}), note: x.note ?? "", baseKg: x.baseKg ?? "", comment: keepComment ? x.comment ?? "" : "", feel: keepComment ? x.feel ?? "" : "", sets: x.sets.map((s) => ({ reps: s.reps ?? "", kg: s.kg ?? "" })) }));
 
 // New (carrying on this phone's draft), `repeat` (a past workout's exercises and numbers, for today) or `edit`.
+function fillWoForm() {
+  const f = $("#woForm").elements;
+  for (const k of ["date", "name", "minutes", "kcal", "note"]) f[k].value = wo[k] ?? "";
+  f.circuit.checked = !!wo.circuit;
+}
 function openWorkout({ repeat = null, edit = null } = {}) {
   const draft = readDraft();
   if (edit) {
@@ -1135,13 +1195,13 @@ function openWorkout({ repeat = null, edit = null } = {}) {
   } else {
     wo = draft ?? { date: localToday(), name: "", minutes: "", kcal: "", note: "", items: [{ name: "", sets: [blankSet()] }] };
   }
+  fillWoForm();
   const f = $("#woForm").elements;
-  for (const k of ["date", "name", "minutes", "kcal", "note"]) f[k].value = wo[k] ?? "";
   f.date.max = localToday();
   $("#woTitle").textContent = wo.id ? "Edit workout" : `${who}'s workout`;
   $("#woDiscard").hidden = !!wo.id;
   $("#woCancel").textContent = wo.id ? "Cancel" : "Close";
-  $("#woDraftHint").textContent = wo.id ? "" : "Kept on this phone as you go, so you can close this between sets.";
+  $("#woDraftHint").textContent = wo.id ? "" : "Saved as you go and synced, so you can close this between sets or carry on on another device.";
   $("#woNames").innerHTML = [...exerciseHistory().values()].map((x) => `<option value="${esc(x.name)}"></option>`).join("");
   wo.cur = Math.min(wo.cur ?? 0, wo.items.length - 1);
   $("#woLive").hidden = !!wo.id; // the timers are for a workout in progress
@@ -1457,7 +1517,7 @@ $("#woForm").addEventListener("submit", async (e) => {
       sets: x.sets.map((s) => ({ reps: num(s.reps), kg: s.kg === "" ? "" : num(s.kg) })) })),
   };
   if (await sync.runOp(body, wo.id ? "Workout updated" : "💪 Workout saved")) {
-    if (!wo.id) { store.set(draftKey(), ""); restAlert(null); }
+    if (!wo.id) { writeDraft(null); restAlert(null); }
     wo = null;
     $("#woDlg").close();
     render();
@@ -1466,7 +1526,7 @@ $("#woForm").addEventListener("submit", async (e) => {
 $("#woCancel").addEventListener("click", () => $("#woDlg").close());
 $("#woDiscard").addEventListener("click", () => {
   if (woHasContent(wo) && !confirm("Discard this workout?")) return;
-  store.set(draftKey(), "");
+  writeDraft(null);
   restAlert(null);
   wo = null;
   $("#woDlg").close();
@@ -1532,7 +1592,7 @@ function draftNote(d) {
   const now = Date.now();
   const time = d.startedAt ? `⏱ ${clock(now - d.startedAt)} · ` : "📝 ";
   const rest = d.restEnd && d.restEnd > now ? ` · resting ${clock(d.restEnd - now)}` : "";
-  return `${time}Workout in progress (${n} exercise${n === 1 ? "" : "s"})${rest}. It's kept on this phone until you save it.`;
+  return `${time}Workout in progress (${n} exercise${n === 1 ? "" : "s"})${rest}. It's synced to your other devices until you save it.`;
 }
 
 // Changes the workout in progress, whether it's open in the dialog or only in the draft.
@@ -1541,7 +1601,7 @@ function changeLive(fn) {
   const d = readDraft();
   if (!d) return null;
   fn(d);
-  store.set(draftKey(), JSON.stringify(d));
+  writeDraft(d);
   return d;
 }
 
