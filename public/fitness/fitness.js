@@ -973,7 +973,7 @@ $("#weightCancel").addEventListener("click", () => $("#weightDlg").close());
 // are added to the diary's Exercise like any other exercise (the server keeps that row).
 
 const GYM_MET = 5;
-let wo = null; // the workout in the dialog: { id?, date, name, minutes, kcal, note, items: [{ name, sets: [{ reps, kg }] }] }
+let wo = null; // the workout in the dialog: { id?, date, name, gym, minutes, kcal, note, items: [{ name, sets: [{ reps, kg }] }] }
 let woShown = 10;
 const blankSet = () => ({ reps: "", kg: "" });
 // Held for time, not counted in reps (plank, wall sit, dead hang…): the reps box holds the seconds,
@@ -1044,6 +1044,10 @@ function syncDrafts() {
   }
 }
 const workoutsOf = (p = who) => (doc.workouts ?? []).filter((w) => w.person === p).sort((a, b) => b.date.localeCompare(a.date) || b.t - a.t);
+// The gyms a person has trained at, most recent first; a new workout starts at the last one.
+const gymsOf = (p = who) => [...new Set(workoutsOf(p).map((w) => (w.gym ?? "").trim()).filter(Boolean))];
+const lastGym = (p = who) => gymsOf(p)[0] ?? "";
+const gymLine = (g) => g ? ` · 📍 ${esc(g)}` : "";
 const kgTxt = (kg) => `${+Number(kg).toFixed(2)} kg`;
 const setTxt = (s, hold) => hold ? `${secsTxt(s.reps)}${s.kg ? ` @ ${kgTxt(s.kg)}` : ""}` : s.kg ? `${kgTxt(s.kg)} × ${s.reps}` : `${s.reps} reps`;
 
@@ -1112,7 +1116,12 @@ const bestSet = (sets) => sets.reduce((b, s) => !b || (s.kg || 0) > (b.kg || 0) 
 // The last time an exercise was done, outside the workout being edited.
 // The latest machine settings noted for an exercise.
 const lastBaseKg = (name) => exerciseHistory().get(exKey(name))?.entries.find((e) => e.baseKg != null && e.workout.id !== wo?.id)?.baseKg ?? "";
-const lastSettings = (name) => exerciseHistory().get(exKey(name))?.entries.find((e) => e.note && e.workout.id !== wo?.id)?.note ?? "";
+// Machine settings from last time, preferring the same gym (its machines may differ).
+const lastSettings = (name) => {
+  const es = (exerciseHistory().get(exKey(name))?.entries ?? []).filter((e) => e.note && e.workout.id !== wo?.id);
+  const gym = exKey(wo?.gym);
+  return (gym && es.find((e) => exKey(e.workout.gym) === gym) || es[0])?.note ?? "";
+};
 // Machine settings and its resistance unloaded: "⚙️ Seat 4 · unloaded 10 kg".
 const settingsLine = (note, baseKg) => {
   const parts = [note && esc(note), baseKg != null && baseKg !== "" && `unloaded ${kgTxt(baseKg)}`].filter(Boolean);
@@ -1168,7 +1177,7 @@ function renderWorkouts() {
 
   $("#woList").innerHTML = list.slice(0, woShown).map((w) => `<li class="wo-card">
       <div class="wo-card-head">
-        <div><b>${esc(w.name || "Workout")}</b><span class="item-meta">${w.circuit ? "🔁 Circuit · " : ""}${fmtDay(w.date)}${w.minutes ? ` · ${w.minutes} min · ${fmt(w.kcal)} kcal` : ""} · by ${esc(w.by)}</span></div>
+        <div><b>${esc(w.name || "Workout")}</b><span class="item-meta">${w.circuit ? "🔁 Circuit · " : ""}${fmtDay(w.date)}${gymLine(w.gym)}${w.minutes ? ` · ${w.minutes} min · ${fmt(w.kcal)} kcal` : ""} · by ${esc(w.by)}</span></div>
         <button type="button" class="icon-btn" data-wo-repeat="${esc(w.id)}" title="Do this workout again" aria-label="Do ${esc(w.name || "this workout")} again">🔁</button>
         <button type="button" class="icon-btn" data-wo-edit="${esc(w.id)}" title="Edit" aria-label="Edit workout">✏️</button>
         <button type="button" class="icon-btn" data-wo-del="${esc(w.id)}" title="Delete" aria-label="Delete workout">🗑</button>
@@ -1197,7 +1206,7 @@ function openHistory(key) {
   $("#woHistTitle").textContent = x.name;
   $("#woHistSub").textContent = `${who} · done ${x.entries.length} time${x.entries.length === 1 ? "" : "s"}${best ? ` · best ${setTxt(best, isHold(x.name))}` : ""}`;
   $("#woHistList").innerHTML = x.entries.map((e) => `<li class="wo-card">
-      <div class="wo-card-head"><div><b>${fmtDay(e.workout.date)}</b><span class="item-meta">${esc(e.workout.name || "Workout")}</span>${settingsLine(e.note, e.baseKg)}${feelLine(e.feel)}${commentLine(e.comment)}${e.workout.note ? `<span class="wo-settings">🗒 ${esc(e.workout.note)}</span>` : ""}</div></div>
+      <div class="wo-card-head"><div><b>${fmtDay(e.workout.date)}</b><span class="item-meta">${esc(e.workout.name || "Workout")}${gymLine(e.workout.gym)}</span>${settingsLine(e.note, e.baseKg)}${feelLine(e.feel)}${commentLine(e.comment)}${e.workout.note ? `<span class="wo-settings">🗒 ${esc(e.workout.note)}</span>` : ""}</div></div>
       <ul>${e.cardio ? `<li><span>${esc(cardioText(e.cardio))}</span></li>` : e.sets.map((s, i) => `<li><span>Set ${i + 1}</span><span>${esc(setTxt(s, isHold(x.name)))}</span></li>`).join("")}</ul>
     </li>`).join("");
   $("#woHistDlg").showModal();
@@ -1210,19 +1219,19 @@ const copyItems = (items, keepComment = false) => items.map((x) => ({ name: x.na
 // New (carrying on this phone's draft), `repeat` (a past workout's exercises and numbers, for today) or `edit`.
 function fillWoForm() {
   const f = $("#woForm").elements;
-  for (const k of ["date", "name", "minutes", "kcal", "note"]) f[k].value = wo[k] ?? "";
+  for (const k of ["date", "name", "gym", "minutes", "kcal", "note"]) f[k].value = wo[k] ?? "";
   f.circuit.checked = !!wo.circuit;
 }
 function openWorkout({ repeat = null, edit = null } = {}) {
   const draft = readDraft();
   if (edit) {
-    wo = { id: edit.id, date: edit.date, name: edit.name, minutes: edit.minutes ?? "", kcal: edit.minutes ? edit.kcal : "", note: edit.note, circuit: !!edit.circuit, items: copyItems(edit.items, true) };
+    wo = { id: edit.id, date: edit.date, name: edit.name, gym: edit.gym ?? "", minutes: edit.minutes ?? "", kcal: edit.minutes ? edit.kcal : "", note: edit.note, circuit: !!edit.circuit, items: copyItems(edit.items, true) };
   } else if (repeat) {
     if (woHasContent(draft) && !confirm("Replace the workout in progress with this one?")) return;
-    wo = { date: localToday(), name: repeat.name, minutes: "", kcal: "", note: "", circuit: !!repeat.circuit, items: copyItems(repeat.items) };
+    wo = { date: localToday(), name: repeat.name, gym: lastGym(), minutes: "", kcal: "", note: "", circuit: !!repeat.circuit, items: copyItems(repeat.items) };
     saveDraft();
   } else {
-    wo = draft ?? { date: localToday(), name: "", minutes: "", kcal: "", note: "", items: [{ name: "", sets: [blankSet()] }] };
+    wo = draft ?? { date: localToday(), name: "", gym: lastGym(), minutes: "", kcal: "", note: "", items: [{ name: "", sets: [blankSet()] }] };
   }
   fillWoForm();
   const f = $("#woForm").elements;
@@ -1231,6 +1240,7 @@ function openWorkout({ repeat = null, edit = null } = {}) {
   $("#woDiscard").hidden = !!wo.id;
   $("#woCancel").textContent = wo.id ? "Cancel" : "Close";
   $("#woDraftHint").textContent = wo.id ? "" : "Saved as you go and synced, so you can close this between sets or carry on on another device.";
+  $("#woGyms").innerHTML = gymsOf().map((g) => `<option value="${esc(g)}"></option>`).join("");
   $("#woNames").innerHTML = [...exerciseHistory().values()].map((x) => `<option value="${esc(x.name)}"></option>`).join("");
   wo.cur = Math.min(wo.cur ?? 0, wo.items.length - 1);
   $("#woLive").hidden = !!wo.id; // the timers are for a workout in progress
@@ -1517,7 +1527,7 @@ $("#woForm").addEventListener("input", (e) => {
     saveDraft();
     return renderWoItems();
   }
-  if (!["date", "name", "minutes", "kcal", "note"].includes(e.target.name)) return;
+  if (!["date", "name", "gym", "minutes", "kcal", "note"].includes(e.target.name)) return;
   wo[e.target.name] = e.target.value;
   if (["minutes", "kcal"].includes(e.target.name)) updateWoHint();
   saveDraft();
@@ -1540,7 +1550,7 @@ $("#woForm").addEventListener("submit", async (e) => {
   const minutes = woMinutes() > 0 ? woMinutes() : "";
   const kcal = !minutes ? "" : String(wo.kcal).trim() ? num(wo.kcal) : woEstimate() ?? 0;
   const body = {
-    op: "saveWorkout", id: wo.id, person: who, date: wo.date || localToday(), name: wo.name.trim(), minutes, kcal, note: wo.note.trim(), circuit: !!wo.circuit,
+    op: "saveWorkout", id: wo.id, person: who, date: wo.date || localToday(), name: wo.name.trim(), gym: (wo.gym ?? "").trim(), minutes, kcal, note: wo.note.trim(), circuit: !!wo.circuit,
     items: items.map((x) => ({ name: x.name, note: x.note, baseKg: x.baseKg === "" ? "" : num(x.baseKg), feel: x.feel, comment: x.comment,
       ...(x.cardio ? { cardio: { ...Object.fromEntries(CARDIO_KEYS.map((k) => [k, x.cardio[k] === "" ? "" : num(x.cardio[k])])), km: cardioKm(x.cardio) || "", kmh: cardioSpeed(x.cardio) || "", kcal: cardioKcal(x.cardio) ?? "" } } : {}),
       sets: x.sets.map((s) => ({ reps: num(s.reps), kg: s.kg === "" ? "" : num(s.kg) })) })),

@@ -50,7 +50,7 @@ export function defaultDoc() {
     // { id, person, date, name, minutes, kcal, note, by, t, edited?,
     //   source?: "strava", stravaId? (synced from Strava, netlify/lib/strava.mjs) }
     exercises: [],
-    // Gym workouts: { id, person, date, name, minutes, kcal, note,
+    // Gym workouts: { id, person, date, name, gym? (where, e.g. ActiveSG Bishan), minutes, kcal, note,
     //   items: [{ name, note? (machine settings, e.g. seat 4), baseKg? (the machine's resistance unloaded), feel? (easy | medium | hard), comment? (notes, e.g. watch posture), sets,
     //   cardio? { minutes, km, kmh, incline, hrAvg, hrMax, kcal } (treadmill etc., instead of sets): [{ reps, kg }] }], by, t, editedBy?, editedAt? }
     workouts: [],
@@ -325,7 +325,7 @@ export function applyOp(doc, body, by) {
       const minutes = num(body.minutes, { max: 1440, label: "minutes", optional: true });
       const kcal = num(body.kcal, { max: 10000, label: "calories burned", optional: true });
       const w = {
-        date: date(body.date), name: str(body.name, 60), minutes, kcal: minutes ? kcal ?? 0 : null,
+        date: date(body.date), name: str(body.name, 60), gym: body.gym === undefined ? old?.gym ?? "" : str(body.gym, 80), minutes, kcal: minutes ? kcal ?? 0 : null,
         note: str(body.note, 200), items, circuit: !!body.circuit,
       };
       if (old) Object.assign(old, w, { editedBy: by, editedAt: Date.now() });

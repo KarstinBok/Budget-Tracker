@@ -312,6 +312,8 @@
         <label>Date <input type="date" name="date" required /></label>
         <label>Workout <input name="name" maxlength="60" placeholder="e.g. Legs, Push day" /></label>
       </div>
+      <label>📍 Gym (optional) <input name="gym" maxlength="80" list="woGyms" placeholder="e.g. ActiveSG Bishan, Condo gym" /></label>
+      <datalist id="woGyms"></datalist>
       <label class="wo-circuit-toggle"><input type="checkbox" name="circuit" /> <span>🔁 <b>Circuit</b>: one set of each exercise in turn, then repeat the round</span></label>
       <p class="wo-round" id="woRound" hidden></p>
       <div class="wo-nav" id="woNav" hidden></div>
