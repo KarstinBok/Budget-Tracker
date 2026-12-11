@@ -1128,7 +1128,36 @@ const FEELS = {
 const feelLine = (f, withNext = false) => FEELS[f] ? `<span class="wo-settings wo-feel wo-feel-${f}">${FEELS[f].emoji} ${FEELS[f].name}${withNext ? ` → ${FEELS[f].next}` : ""}</span>` : "";
 const lastTime = (name) => exerciseHistory().get(exKey(name))?.entries.find((e) => e.workout.id !== wo?.id) ?? null;
 
+// ---- 📋 ready-made plans: Start fills in the exercises, sets and target reps (bodyweight), as the workout in progress.
+const planSets = (n, reps) => Array.from({ length: n }, () => ({ reps, kg: "" }));
+const PLANS = [
+  {
+    id: "glutes-legs", name: "Glutes & Legs", emoji: "🍑",
+    about: "8 bodyweight exercises · 3–4 sets each",
+    items: [
+      { name: "Squat", note: "Target 15–20 reps · 3–4 sets", sets: planSets(3, 15) },
+      { name: "Glute Bridge", note: "Target 15–20 reps · 3–4 sets", sets: planSets(3, 15) },
+      { name: "Bulgarian Split Squat", note: "Target 10–12 reps each leg · 3–4 sets", sets: planSets(3, 10) },
+      { name: "Reverse Lunge", note: "Target 12–15 reps each leg · 3–4 sets", sets: planSets(3, 12) },
+      { name: "Sumo Squat", note: "Target 15–20 reps · 3–4 sets", sets: planSets(3, 15) },
+      { name: "Donkey Kick", note: "Target 15–20 reps each leg · 3–4 sets", sets: planSets(3, 15) },
+      { name: "Side-Lying Leg Raise", note: "Target 15–20 reps each leg · 3–4 sets", sets: planSets(3, 15) },
+      { name: "Wall Sit", note: "Hold 30–60 s · 3–4 sets", sets: planSets(3, 45) },
+    ],
+  },
+];
+function renderPlans() {
+  $("#woPlans").innerHTML = PLANS.map((p) => `<li class="wo-card">
+      <div class="wo-card-head">
+        <div><b>${p.emoji} ${esc(p.name)}</b><span class="item-meta">${esc(p.about)}</span></div>
+        <button type="button" class="btn" data-wo-plan="${esc(p.id)}">▶ Start</button>
+      </div>
+      <ul>${p.items.map((x) => `<li><span>${esc(x.name)}</span><span>${esc(setsText(x.sets, isHold(x.name)))}</span></li>`).join("")}</ul>
+    </li>`).join("");
+}
+
 function renderWorkouts() {
+  renderPlans();
   const list = workoutsOf();
   const week = list.filter((w) => w.date > shiftDay(localToday(), -7) && w.date <= localToday()).length;
   $("#woSummary").textContent = list.length ? `${week} in the last 7 days · ${list.length} in all` : "Log each exercise's sets, reps and weight";
@@ -1957,6 +1986,8 @@ document.addEventListener("click", (e) => {
     if (!woOpen.delete(id)) woOpen.add(id);
     return renderWorkouts();
   }
+  const wp = e.target.closest("[data-wo-plan]");
+  if (wp) return openWorkout({ repeat: PLANS.find((p) => p.id === wp.dataset.woPlan) });
   const wr = e.target.closest("[data-wo-repeat]");
   if (wr) return openWorkout({ repeat: doc.workouts.find((w) => w.id === wr.dataset.woRepeat) });
   const we = e.target.closest("[data-wo-edit]");
