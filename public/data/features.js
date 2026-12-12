@@ -38,9 +38,24 @@ export default {
     "auth": "None; optional shared passcode and a per-device name",
     "styling": "One hand-written stylesheet (public/style.css) with CSS variables, light and dark",
     "mobile": "Installable PWA + Android WebView app (Gradle, GitHub Actions)",
-    "ai": "Anthropic Claude API; MCP connector for the Claude app"
+    "ai": "Anthropic Claude API; Google Gemini API; MCP connector for the Claude app"
   },
   "features": [
+    {
+      "id": "page-whats-new",
+      "name": "✨ What's new",
+      "category": "Frontend — Pages & Navigation",
+      "description": "/new/: the latest features, newest first, each with a screenshot or a ▶ walkthrough, filter chips per app and Mark all as read. The ✨ button on Home and Overview shows a dot until they've been seen.",
+      "audience": "user",
+      "status": "live",
+      "layer": "frontend",
+      "files": [
+        "public/new/index.html",
+        "public/new/new.js",
+        "public/new/features.js"
+      ],
+      "addedOn": "2026-11-25"
+    },
     {
       "id": "nav-home-button",
       "name": "🏠 Home button on every page",
@@ -72,21 +87,37 @@ export default {
       "id": "nav-bottom-bar",
       "name": "Apps bottom bar",
       "category": "Frontend — Pages & Navigation",
-      "description": "A bottom navigation bar on the home page with Expenses, Food, Toilet, Insurance, Japan and Settings.",
+      "description": "A bottom navigation bar on the Home and Overview pages linking the apps and Settings, with a ＋ quick-add button in the middle.",
       "audience": "user",
       "status": "live",
       "layer": "frontend",
       "files": [
-        "public/index.html",
+        "public/home/index.html",
+        "public/overview/index.html",
         "public/style.css"
       ],
       "addedOn": "2026-11-12"
     },
     {
+      "id": "page-category",
+      "name": "Category pages",
+      "category": "Frontend — Pages & Navigation",
+      "description": "/category/?c=finances: a category's apps and lists, grouped. Live items open their app; the rest open a page (…&i=item) with an empty preview of how it will look (table, list, checklist, recipe or board).",
+      "audience": "user",
+      "status": "live",
+      "layer": "frontend",
+      "files": [
+        "public/category/index.html",
+        "public/category/category.js",
+        "public/life.js"
+      ],
+      "addedOn": "2026-12-09"
+    },
+    {
       "id": "page-daily",
       "name": "Everyday expenses page",
       "category": "Frontend — Pages & Navigation",
-      "description": "/daily/: day-to-day SGD spending with 👤 Personal and 🤝 Shared screens (#personal, #shared) and a bottom bar of views: 🧾 Spending, 📊 Overview, 💳 Cards and ⚙️ Settings.",
+      "description": "/daily/: day-to-day SGD spending with 👤 Personal and 🤝 Shared screens (#personal, #shared) and a bottom bar of views: 🧾 Spending, 💰 Income, 📊 Overview, 📈 Invest and 💳 Cards, plus ⚙️ Settings.",
       "audience": "user",
       "status": "live",
       "layer": "frontend",
@@ -100,7 +131,7 @@ export default {
       "id": "page-fitness",
       "name": "Food & fitness page",
       "category": "Frontend — Pages & Navigation",
-      "description": "/fitness/: a calorie and macro diary per person with 📒 Diary and 📈 Progress tabs (#diary, #progress) and a 🎯 Goals dialog.",
+      "description": "/fitness/: a calorie and macro diary per person with 📒 Diary, 🏋️ Workouts and 📈 Progress tabs (#diary, #workouts, #progress) and a 🎯 Goals dialog.",
       "audience": "user",
       "status": "live",
       "layer": "frontend",
@@ -112,18 +143,19 @@ export default {
     },
     {
       "id": "page-home",
-      "name": "Home page",
+      "name": "Home page by category",
       "category": "Frontend — Pages & Navigation",
-      "description": "The app's start page (/): today at a glance, quick-add buttons and a bottom bar of apps. Opened by the installed web app and the Android app.",
+      "description": "/home/: our life by category (Finances, Insurance, Health & fitness, Travels, Big events, Yearly, Personal, Interests) with ✨ daily insights, ＋ quick add, 📅 Upcoming, ⚠️ Needs attention, 📈 Our progress and ⭐ Quick access. Reached from 🏠 on the Overview.",
       "audience": "user",
       "status": "live",
       "layer": "frontend",
       "files": [
-        "public/index.html",
-        "public/home.js"
+        "public/home/index.html",
+        "public/hub.js",
+        "public/life.js"
       ],
-      "addedOn": "2026-10-26",
-      "notes": "Was the Japan budget page until the budget moved to /japan/."
+      "addedOn": "2026-12-09",
+      "notes": "Until 2026-12-09 the home page was the day-to-day dashboard, now 📊 Overview."
     },
     {
       "id": "page-insurance",
@@ -155,16 +187,32 @@ export default {
       "notes": "Moved from / to /japan/ on 2026-11-07."
     },
     {
+      "id": "page-overview",
+      "name": "Overview page",
+      "category": "Frontend — Pages & Navigation",
+      "description": "/overview/: the day-to-day dashboard the app opens on (/ redirects here): today at a glance, ＋ quick add, the Habits calendar and ✨ What's new. 🏠 opens the category home page.",
+      "audience": "user",
+      "status": "live",
+      "layer": "frontend",
+      "files": [
+        "public/overview/index.html",
+        "public/overview/overview.js",
+        "netlify.toml"
+      ],
+      "addedOn": "2026-12-09",
+      "notes": "Was the home page (/) until 2026-12-09."
+    },
+    {
       "id": "nav-quick-add-deep-links",
       "name": "Quick-add deep links",
       "category": "Frontend — Pages & Navigation",
-      "description": "Links like /daily/?add=personal&from=home open an app straight into its add dialog; with from=home the page returns to / when the dialog closes and the home page shows the saved message.",
+      "description": "Links like /daily/?add=personal&from=home open an app straight into its add dialog; with from=home the page returns to where it came from when the dialog closes and shows the saved message.",
       "audience": "user",
       "status": "live",
       "layer": "frontend",
       "files": [
         "public/common.js",
-        "public/index.html"
+        "public/overview/index.html"
       ],
       "addedOn": "2026-11-07",
       "notes": "Actions: add=personal|shared|income|payment (expenses), food|weight|exercise (fitness), add=1 (toilet)."
@@ -212,6 +260,131 @@ export default {
       "addedOn": "2026-10-25"
     },
     {
+      "id": "ui-quick-add",
+      "name": "＋ Quick add pills",
+      "category": "Frontend — UI & Interactions",
+      "description": "The round ＋ in the bottom bar of Home, Overview and Expenses fans out pill buttons: Expense (with a Shared switch), Food, Food photo (opens Claude), Weight, Exercise, Income, Record a payment and Poop.",
+      "audience": "user",
+      "status": "live",
+      "layer": "frontend",
+      "files": [
+        "public/overview/index.html",
+        "public/home/index.html",
+        "public/daily/index.html"
+      ],
+      "addedOn": "2026-11-07",
+      "notes": "Fan-out pills since 2026-12-10."
+    },
+    {
+      "id": "fitness-strava",
+      "name": "⌚ Strava sync",
+      "category": "Frontend — UI & Interactions",
+      "description": "Each person connects their Strava once under Exercise; workouts from Garmin, Life Fitness etc. are added to the diary automatically (with a 🔔), and Sync now checks the last two weeks. Disconnect removes access.",
+      "audience": "user",
+      "status": "live",
+      "layer": "fullstack",
+      "files": [
+        "public/fitness/fitness.js",
+        "netlify/functions/strava.mjs",
+        "netlify/lib/strava.mjs"
+      ],
+      "services": [
+        "Strava"
+      ],
+      "envVars": [
+        "STRAVA_CLIENT_ID",
+        "STRAVA_CLIENT_SECRET"
+      ],
+      "addedOn": "2026-11-26"
+    },
+    {
+      "id": "ui-tours",
+      "name": "▶ Feature walkthroughs",
+      "category": "Frontend — UI & Interactions",
+      "description": "A tour player opens the real pages and spotlights each button in turn (Play/Pause, Back, Next, speed, Close; Space, ←, →, Esc). Started with ?tour=<id>; steps only open forms and fill examples, nothing is saved.",
+      "audience": "user",
+      "status": "live",
+      "layer": "frontend",
+      "files": [
+        "public/tour/tour.js",
+        "public/tour/tours.js",
+        "public/tour/tour.css"
+      ],
+      "addedOn": "2026-11-25"
+    },
+    {
+      "id": "ui-daily-insights",
+      "name": "✨ Daily insights",
+      "category": "Frontend — UI & Interactions",
+      "description": "At the top of Home, plain-language notes about yesterday for the phone's person (tab for the other): spending against the usual day and its biggest category, this month's pace, calories against goal with a streak, weight change, water and exercise.",
+      "audience": "user",
+      "status": "live",
+      "layer": "frontend",
+      "files": [
+        "public/insights.js",
+        "public/home/index.html"
+      ],
+      "addedOn": "2026-12-10"
+    },
+    {
+      "id": "fitness-workouts",
+      "name": "🏋️ Gym workouts",
+      "category": "Frontend — UI & Interactions",
+      "description": "A gym log per person: name a workout and add exercises with sets of kg × reps (bodyweight allowed); last time's sets with Same again, best sets, repeat or edit past workouts, a note for machine settings and resistance unloaded, how it felt (Easy/Medium/Hard) and notes shown next time.",
+      "audience": "user",
+      "status": "live",
+      "layer": "fullstack",
+      "files": [
+        "public/fitness/fitness.js",
+        "public/fitness/index.html",
+        "netlify/functions/fitness.mjs"
+      ],
+      "addedOn": "2026-12-04"
+    },
+    {
+      "id": "fitness-water",
+      "name": "💧 Water",
+      "category": "Frontend — UI & Interactions",
+      "description": "Log drinks against a daily water goal (2,000 ml unless set in Goals) with a bar for the day; save your own one-tap amounts as buttons (up to 12 each) and delete drinks.",
+      "audience": "user",
+      "status": "live",
+      "layer": "fullstack",
+      "files": [
+        "public/fitness/fitness.js",
+        "netlify/functions/fitness.mjs"
+      ],
+      "addedOn": "2026-12-03",
+      "notes": "Custom buttons since 2026-12-07."
+    },
+    {
+      "id": "daily-invest",
+      "name": "📈 Investment tracker",
+      "category": "Frontend — UI & Interactions",
+      "description": "Money put into investments, savings and paying off debt, by kind (stocks & ETFs, robo-advisor, fixed deposit/T-bills/SSB, CPF/SRS, crypto, …), where and whose; it all counts toward the 🌱 long-term goal.",
+      "audience": "user",
+      "status": "live",
+      "layer": "fullstack",
+      "files": [
+        "public/daily/daily.js",
+        "public/daily/index.html",
+        "netlify/functions/daily.mjs"
+      ],
+      "addedOn": "2026-12-08"
+    },
+    {
+      "id": "fitness-workout-plans",
+      "name": "📋 Ready-made workout plans",
+      "category": "Frontend — UI & Interactions",
+      "description": "Start a plan (starting with Glutes & Legs) to fill in its exercises, sets and target reps as the workout in progress.",
+      "audience": "user",
+      "status": "live",
+      "layer": "frontend",
+      "files": [
+        "public/fitness/fitness.js"
+      ],
+      "addedOn": "2026-12-11"
+    },
+    {
       "id": "daily-add-expense",
       "name": "Add / edit / delete an expense",
       "category": "Frontend — UI & Interactions",
@@ -254,6 +427,34 @@ export default {
         "netlify/functions/daily.mjs"
       ],
       "addedOn": "2026-11-07"
+    },
+    {
+      "id": "daily-budget-check",
+      "name": "Budget check",
+      "category": "Frontend — UI & Interactions",
+      "description": "On Overview (Personal), a table comparing each budget group with its share of the month's income: non-negotiables 55%, surplus 5%, debt or investment 10%, short-term 15% and long-term 15%. Categories are assigned to groups in Settings; take-home pay is used when no salary is recorded.",
+      "audience": "user",
+      "status": "live",
+      "layer": "fullstack",
+      "files": [
+        "public/daily/daily.js",
+        "public/calc.js",
+        "netlify/functions/daily.mjs"
+      ],
+      "addedOn": "2026-12-08"
+    },
+    {
+      "id": "fitness-calorie-overview",
+      "name": "Calorie overview",
+      "category": "Frontend — UI & Interactions",
+      "description": "📈 Progress by Day, Week or Month: food, exercise, net, goal on logged days, over/under and average a day; a day splits by meal, a week by day and a month by week, with ‹ › to go back.",
+      "audience": "user",
+      "status": "live",
+      "layer": "frontend",
+      "files": [
+        "public/fitness/fitness.js"
+      ],
+      "addedOn": "2026-11-23"
     },
     {
       "id": "daily-card-art",
@@ -342,7 +543,7 @@ export default {
       "id": "fitness-exercise",
       "name": "Exercise logging",
       "category": "Frontend — UI & Interactions",
-      "description": "Pick an activity and minutes; calories burned are estimated from MET values and the latest weight, or typed in.",
+      "description": "Pick an activity and minutes; calories burned are estimated from MET values and the latest weight, or typed in. Tap an exercise to edit it.",
       "audience": "user",
       "status": "live",
       "layer": "fullstack",
@@ -350,7 +551,8 @@ export default {
         "public/fitness/fitness.js",
         "netlify/functions/fitness.mjs"
       ],
-      "addedOn": "2026-11-07"
+      "addedOn": "2026-11-07",
+      "notes": "Editing (updateExercise) added 2026-11-26."
     },
     {
       "id": "daily-export",
@@ -395,9 +597,9 @@ export default {
     },
     {
       "id": "fitness-favourites",
-      "name": "Favourite foods",
+      "name": "Favourite and recent foods",
       "category": "Frontend — UI & Interactions",
-      "description": "Per-person favourites shown first when adding food, ordered by how often they're logged. A favourite is a copy, so it stays when the original log is deleted.",
+      "description": "Per-person favourites shown first when adding food, ordered by how often they're logged, then foods either person logged before (shared, marked with whose they were). A favourite is a copy, so it stays when the original log is deleted.",
       "audience": "user",
       "status": "live",
       "layer": "fullstack",
@@ -406,7 +608,7 @@ export default {
         "netlify/functions/fitness.mjs"
       ],
       "addedOn": "2026-11-10",
-      "notes": "Most-logged-first ordering added 2026-11-15."
+      "notes": "Most-logged-first since 2026-11-15; recent foods shared between both people since 2026-12-09."
     },
     {
       "id": "settings-feature-log",
@@ -510,17 +712,33 @@ export default {
     },
     {
       "id": "ui-home-calendar",
-      "name": "Home calendar",
+      "name": "Habits calendar",
       "category": "Frontend — UI & Interactions",
-      "description": "📅 A month calendar per person: calories met or over, toilet visits and, for a tapped day, what was eaten, logged and spent. The card shows the last 7 days as small marks.",
+      "description": "📅 On the Overview, a week or month calendar for Karstin or Lilin: ✓ when both habits were kept (calories within goal and a poop logged), ○ for one. Monthly/weekly progress per habit, tap a habit to see it alone, and tap a day for what was eaten, logged and spent.",
       "audience": "user",
       "status": "live",
       "layer": "frontend",
       "files": [
-        "public/home.js",
-        "public/index.html"
+        "public/overview/overview.js",
+        "public/overview/index.html",
+        "public/icons/cal-tick.png"
       ],
-      "addedOn": "2026-11-16"
+      "addedOn": "2026-11-16",
+      "notes": "Became the Habits calendar on 2026-11-25."
+    },
+    {
+      "id": "ui-home-hub-panels",
+      "name": "Home: upcoming, needs attention, progress and quick access",
+      "category": "Frontend — UI & Interactions",
+      "description": "📅 Upcoming (insurance payments due in 90 days), ⚠️ Needs attention (insurance due within 14 days or overdue, and who owes whom), 📈 Our progress and ⭐ Quick access shortcuts.",
+      "audience": "user",
+      "status": "live",
+      "layer": "frontend",
+      "files": [
+        "public/hub.js",
+        "public/home/index.html"
+      ],
+      "addedOn": "2026-12-09"
     },
     {
       "id": "daily-income",
@@ -536,6 +754,36 @@ export default {
         "netlify/functions/daily.mjs"
       ],
       "addedOn": "2026-11-12"
+    },
+    {
+      "id": "daily-income-year",
+      "name": "Income by year and payslips",
+      "category": "Frontend — UI & Interactions",
+      "description": "📅 The year's take-home and gross pay, your and your employer's CPF, bonuses and overtime with a row per month; pay can carry payslip details (earnings, deductions, CPF), shown when it's tapped.",
+      "audience": "user",
+      "status": "live",
+      "layer": "fullstack",
+      "files": [
+        "public/daily/daily.js",
+        "netlify/functions/daily.mjs"
+      ],
+      "addedOn": "2026-12-09",
+      "notes": "Payslip details are added by Claude through addIncome/updateIncome."
+    },
+    {
+      "id": "daily-income-month",
+      "name": "Income, fixed expenses and surplus",
+      "category": "Frontend — UI & Interactions",
+      "description": "💰 Income view: each person's income for the month, 🏠 fixed expenses (monthly or one-off) and 🐷 savings, with a surplus calculator: income − fixed − savings − everyday spending.",
+      "audience": "user",
+      "status": "live",
+      "layer": "fullstack",
+      "files": [
+        "public/daily/daily.js",
+        "public/daily/index.html",
+        "netlify/functions/daily.mjs"
+      ],
+      "addedOn": "2026-11-15"
     },
     {
       "id": "insurance-plans",
@@ -635,6 +883,20 @@ export default {
         "public/common.js"
       ],
       "addedOn": "2026-10-24"
+    },
+    {
+      "id": "fitness-workout-live",
+      "name": "Live workout and timers",
+      "category": "Frontend — UI & Interactions",
+      "description": "A workout timer, ✓ per set, a rest timer with recommended rest (longer for heavy compound sets), one exercise at a time, a ▶ hold timer for planks, and 🔁 circuit mode (a set of each exercise per round).",
+      "audience": "user",
+      "status": "live",
+      "layer": "frontend",
+      "files": [
+        "public/fitness/fitness.js"
+      ],
+      "addedOn": "2026-12-07",
+      "notes": "Recommended rest 2026-12-09; hold timer and circuit 2026-12-10."
     },
     {
       "id": "insurance-mark-paid",
@@ -745,19 +1007,6 @@ export default {
       "addedOn": "2026-11-07"
     },
     {
-      "id": "ui-quick-add",
-      "name": "Quick add buttons",
-      "category": "Frontend — UI & Interactions",
-      "description": "Home buttons for Expense, Shared expense, Food, Food photo (opens Claude), Weight, Exercise, Income, Record a payment and Poop.",
-      "audience": "user",
-      "status": "live",
-      "layer": "frontend",
-      "files": [
-        "public/index.html"
-      ],
-      "addedOn": "2026-11-07"
-    },
-    {
       "id": "fitness-saved-foods",
       "name": "Saved foods and recipes",
       "category": "Frontend — UI & Interactions",
@@ -832,15 +1081,16 @@ export default {
       "id": "ui-home-glance",
       "name": "Today at a glance",
       "category": "Frontend — UI & Interactions",
-      "description": "Home cards per person: calories left with a progress meter, spending this month and today with who owes whom, today's toilet visits, and an insurance card that appears once plans exist. Each card opens its app; the phone's own person is listed first.",
+      "description": "Overview cards per person: calories left with a progress meter, and spending this month and today with who owes whom. Each card opens its app; the phone's own person is listed first.",
       "audience": "user",
       "status": "live",
       "layer": "frontend",
       "files": [
-        "public/home.js",
-        "public/index.html"
+        "public/overview/overview.js",
+        "public/overview/index.html"
       ],
-      "addedOn": "2026-11-14"
+      "addedOn": "2026-11-14",
+      "notes": "The toilet card was dropped on 2026-11-25."
     },
     {
       "id": "toilet-log",
@@ -878,6 +1128,20 @@ export default {
       "addedOn": "2026-10-25"
     },
     {
+      "id": "fitness-workout-cardio",
+      "name": "Treadmill / cardio entries",
+      "category": "Frontend — UI & Interactions",
+      "description": "A cardio exercise records minutes, distance, speed, incline, heart rate and kcal instead of sets; calories count toward the workout.",
+      "audience": "user",
+      "status": "live",
+      "layer": "fullstack",
+      "files": [
+        "public/fitness/fitness.js",
+        "netlify/functions/fitness.mjs"
+      ],
+      "addedOn": "2026-12-07"
+    },
+    {
       "id": "japan-settings",
       "name": "Trip settings",
       "category": "Frontend — UI & Interactions",
@@ -896,7 +1160,7 @@ export default {
       "id": "japan-add-expense",
       "name": "Trip: add and edit expenses",
       "category": "Frontend — UI & Interactions",
-      "description": "Enter a price in ¥ or S$ with the other currency shown as you type, a date and category; ✏️ edits an expense. On phones it's a round ＋ button.",
+      "description": "Enter a price in ¥ or S$ with the other currency shown as you type, a date and category (new expenses start on Food); ✏️ edits an expense. On phones it's a round ＋ button.",
       "audience": "user",
       "status": "live",
       "layer": "fullstack",
@@ -1074,6 +1338,21 @@ export default {
       "addedOn": "2026-11-10"
     },
     {
+      "id": "fitness-workout-draft-sync",
+      "name": "Workout in progress synced",
+      "category": "Frontend — UI & Interactions",
+      "description": "The workout in progress is kept on the phone and synced through the server (newest wins), so it carries on on another device; these saves skip backups and 🔔.",
+      "audience": "user",
+      "status": "live",
+      "layer": "fullstack",
+      "files": [
+        "public/fitness/fitness.js",
+        "netlify/functions/fitness.mjs",
+        "netlify/lib/shared-doc.mjs"
+      ],
+      "addedOn": "2026-12-10"
+    },
+    {
       "id": "state-rate-cache",
       "name": "Cached exchange rate",
       "category": "Frontend — State & Client Storage",
@@ -1144,15 +1423,15 @@ export default {
     },
     {
       "id": "state-home-toast",
-      "name": "Saved message carried back home",
+      "name": "Saved message carried back",
       "category": "Frontend — State & Client Storage",
-      "description": "After a quick add, the confirmation is passed to the home page through sessionStorage and shown there.",
+      "description": "After a quick add, the confirmation is passed back to the page it came from through sessionStorage and shown there.",
       "audience": "user",
       "status": "live",
       "layer": "frontend",
       "files": [
         "public/common.js",
-        "public/home.js"
+        "public/overview/overview.js"
       ],
       "addedOn": "2026-11-07"
     },
@@ -1263,7 +1542,7 @@ export default {
       "id": "api-daily",
       "name": "/api/daily",
       "category": "Backend — API & Server Logic",
-      "description": "Everyday expenses operations: add/update/deleteItem, add/update/deleteIncome, add/deleteSettlement, add/edit/removeCard, updateCardGuide, updateSettings, add/edit/removeCategory, importItems, undoImport.",
+      "description": "Everyday expenses operations: add/update/deleteItem, add/update/deleteIncome, add/update/deleteInvestment, add/update/stop/deleteBudget, setBudgetIncome, add/deleteSettlement, add/edit/removeCard, updateCardGuide, updateSettings, add/edit/removeCategory, importItems, undoImport.",
       "audience": "internal",
       "status": "live",
       "layer": "backend",
@@ -1355,7 +1634,7 @@ export default {
       "id": "api-fitness",
       "name": "/api/fitness",
       "category": "Backend — API & Server Logic",
-      "description": "Food & fitness operations: add/update/deleteFood, add/deleteWeight, add/deleteExercise, add/deleteBowel, add/removeFavourite, save/deleteLibraryFood, saveProfile.",
+      "description": "Food & fitness operations: add/update/deleteFood, add/deleteWeight, add/update/deleteExercise, saveWorkout, saveWorkoutDraft (quiet: no backup or 🔔), deleteWorkout, add/deleteWater, add/removeWaterCup, add/deleteBowel, add/removeFavourite, save/deleteLibraryFood, saveProfile.",
       "audience": "internal",
       "status": "live",
       "layer": "backend",
@@ -1367,6 +1646,25 @@ export default {
         "Netlify Functions"
       ],
       "addedOn": "2026-11-07"
+    },
+    {
+      "id": "api-insights",
+      "name": "/api/insights and the daily build",
+      "category": "Backend — API & Server Logic",
+      "description": "Builds the day's insights from the expenses and fitness documents; a scheduled function runs at 7 AM Singapore time (23:00 UTC) and the API builds them on the spot if the stored ones are older.",
+      "audience": "user",
+      "status": "live",
+      "layer": "backend",
+      "files": [
+        "netlify/functions/insights.mjs",
+        "netlify/functions/insights-daily.mjs",
+        "netlify/lib/insights.mjs"
+      ],
+      "services": [
+        "Netlify Scheduled Functions",
+        "Netlify Blobs"
+      ],
+      "addedOn": "2026-12-10"
     },
     {
       "id": "api-insurance",
@@ -1437,6 +1735,46 @@ export default {
         "Netlify Blobs"
       ],
       "addedOn": "2026-10-24"
+    },
+    {
+      "id": "api-rest-timer",
+      "name": "/api/rest-timer",
+      "category": "Backend — API & Server Logic",
+      "description": "Schedules or cancels a push 10 seconds before a workout rest ends, for when the page is in the background; a background function waits and sends it only if it's still the latest alert.",
+      "audience": "user",
+      "status": "live",
+      "layer": "backend",
+      "files": [
+        "netlify/functions/rest-timer.mjs",
+        "netlify/functions/rest-timer-background.mjs"
+      ],
+      "services": [
+        "Netlify Background Functions",
+        "Web Push (VAPID)"
+      ],
+      "addedOn": "2026-12-07"
+    },
+    {
+      "id": "api-strava",
+      "name": "/api/strava/*",
+      "category": "Backend — API & Server Logic",
+      "description": "connect (OAuth URL), callback, sync, disconnect and webhook (subscription check and activity create/update/delete events). Tokens are refreshed and kept in a private Blobs store; the webhook subscription is made on first connect.",
+      "audience": "internal",
+      "status": "live",
+      "layer": "backend",
+      "files": [
+        "netlify/functions/strava.mjs",
+        "netlify/lib/strava.mjs"
+      ],
+      "services": [
+        "Strava",
+        "Netlify Blobs"
+      ],
+      "envVars": [
+        "STRAVA_CLIENT_ID",
+        "STRAVA_CLIENT_SECRET"
+      ],
+      "addedOn": "2026-11-26"
     },
     {
       "id": "api-trip",
@@ -1577,6 +1915,30 @@ export default {
       "addedOn": "2026-10-25"
     },
     {
+      "id": "api-telegram",
+      "name": "Telegram bot webhook",
+      "category": "Backend — API & Server Logic",
+      "description": "POST /api/telegram receives bot messages (checked against the webhook secret), hands meal photos and descriptions to a background job and handles ↩️ Undo; GET connects the webhook using the saved token.",
+      "audience": "user",
+      "status": "live",
+      "layer": "backend",
+      "files": [
+        "netlify/functions/telegram-webhook.mjs",
+        "netlify/functions/telegram-background.mjs",
+        "netlify/lib/telegram.mjs"
+      ],
+      "services": [
+        "Telegram Bot API",
+        "Netlify Background Functions"
+      ],
+      "envVars": [
+        "TELEGRAM_BOT_TOKEN",
+        "TELEGRAM_WEBHOOK_SECRET",
+        "TELEGRAM_USERS"
+      ],
+      "addedOn": "2026-11-28"
+    },
+    {
       "id": "logic-week-balance",
       "name": "Weekly calorie budget and make-up",
       "category": "Backend — API & Server Logic",
@@ -1593,7 +1955,7 @@ export default {
       "id": "mcp-server",
       "name": "Food diary MCP server",
       "category": "Backend — MCP / Agent Tools",
-      "description": "A Streamable HTTP MCP server (stateless JSON-RPC: initialize, ping, tools/list, tools/call, batches) added to Claude as a custom connector, with usage instructions for logging meals from photos. Changes are signed \"Claude\" and notify like the app.",
+      "description": "A Streamable HTTP MCP server (stateless JSON-RPC: initialize, ping, tools/list, tools/call, batches) added to Claude as a custom connector, with usage instructions for logging meals, workouts, water, poops and expenses. Changes are signed \"Claude\" and notify like the app.",
       "audience": "user",
       "status": "live",
       "layer": "backend",
@@ -1611,6 +1973,30 @@ export default {
       "notes": "Protocol versions 2025-11-25, 2025-06-18, 2025-03-26, 2024-11-05."
     },
     {
+      "id": "mcp-tool-delete-exercise",
+      "name": "Tool: delete_exercise",
+      "category": "Backend — MCP / Agent Tools",
+      "description": "Removes a logged exercise. Inputs: id.",
+      "audience": "user",
+      "status": "live",
+      "layer": "backend",
+      "files": [
+        "netlify/functions/mcp.mjs"
+      ]
+    },
+    {
+      "id": "mcp-tool-delete-expense",
+      "name": "Tool: delete_expense",
+      "category": "Backend — MCP / Agent Tools",
+      "description": "Removes an everyday expense. Inputs: id.",
+      "audience": "user",
+      "status": "live",
+      "layer": "backend",
+      "files": [
+        "netlify/functions/mcp.mjs"
+      ]
+    },
+    {
       "id": "mcp-tool-delete-food",
       "name": "Tool: delete_food",
       "category": "Backend — MCP / Agent Tools",
@@ -1622,6 +2008,44 @@ export default {
         "netlify/functions/mcp.mjs"
       ],
       "addedOn": "2026-11-07"
+    },
+    {
+      "id": "mcp-tool-delete-poop",
+      "name": "Tool: delete_poop",
+      "category": "Backend — MCP / Agent Tools",
+      "description": "Removes a toilet entry. Inputs: id.",
+      "audience": "user",
+      "status": "live",
+      "layer": "backend",
+      "files": [
+        "netlify/functions/mcp.mjs"
+      ]
+    },
+    {
+      "id": "mcp-tool-delete-water",
+      "name": "Tool: delete_water",
+      "category": "Backend — MCP / Agent Tools",
+      "description": "Removes a drink. Inputs: id.",
+      "audience": "user",
+      "status": "live",
+      "layer": "backend",
+      "files": [
+        "netlify/functions/mcp.mjs"
+      ],
+      "addedOn": "2026-12-03"
+    },
+    {
+      "id": "mcp-tool-delete-workout",
+      "name": "Tool: delete_workout",
+      "category": "Backend — MCP / Agent Tools",
+      "description": "Removes a workout and its calories from the diary. Inputs: id.",
+      "audience": "user",
+      "status": "live",
+      "layer": "backend",
+      "files": [
+        "netlify/functions/mcp.mjs"
+      ],
+      "addedOn": "2026-12-04"
     },
     {
       "id": "mcp-tool-find-saved-foods",
@@ -1637,6 +2061,38 @@ export default {
       "addedOn": "2026-11-07"
     },
     {
+      "id": "mcp-tool-gemini-nutrition",
+      "name": "Tool: gemini_nutrition",
+      "category": "Backend — MCP / Agent Tools",
+      "description": "Nutrition for described items and estimated grams from Gemini with Google Search; only offered when GEMINI_API_KEY is set.",
+      "audience": "user",
+      "status": "live",
+      "layer": "backend",
+      "files": [
+        "netlify/functions/mcp.mjs",
+        "netlify/lib/gemini.mjs"
+      ],
+      "services": [
+        "Google Gemini API"
+      ],
+      "envVars": [
+        "GEMINI_API_KEY"
+      ],
+      "addedOn": "2026-11-28"
+    },
+    {
+      "id": "mcp-tool-get-expenses",
+      "name": "Tool: get_expenses",
+      "category": "Backend — MCP / Agent Tools",
+      "description": "The people, categories and cards/accounts to log against, and expenses between two dates with totals per person and category. Inputs: from?, to?, person?",
+      "audience": "user",
+      "status": "live",
+      "layer": "backend",
+      "files": [
+        "netlify/functions/mcp.mjs"
+      ]
+    },
+    {
       "id": "mcp-tool-get-food-diary",
       "name": "Tool: get_food_diary",
       "category": "Backend — MCP / Agent Tools",
@@ -1648,6 +2104,31 @@ export default {
         "netlify/functions/mcp.mjs"
       ],
       "addedOn": "2026-11-07"
+    },
+    {
+      "id": "mcp-tool-get-toilet-log",
+      "name": "Tool: get_toilet_log",
+      "category": "Backend — MCP / Agent Tools",
+      "description": "A person's toilet visits (with ids) for the last few days with a count per day. Inputs: person, days?",
+      "audience": "user",
+      "status": "live",
+      "layer": "backend",
+      "files": [
+        "netlify/functions/mcp.mjs"
+      ]
+    },
+    {
+      "id": "mcp-tool-get-workouts",
+      "name": "Tool: get_workouts",
+      "category": "Backend — MCP / Agent Tools",
+      "description": "A person's recent workouts and every exercise with its last and best set, or one exercise's full history. Inputs: person, exercise?",
+      "audience": "user",
+      "status": "live",
+      "layer": "backend",
+      "files": [
+        "netlify/functions/mcp.mjs"
+      ],
+      "addedOn": "2026-12-04"
     },
     {
       "id": "mcp-tool-log-exercise",
@@ -1663,6 +2144,18 @@ export default {
       "addedOn": "2026-11-07"
     },
     {
+      "id": "mcp-tool-log-expense",
+      "name": "Tool: log_expense",
+      "category": "Backend — MCP / Agent Tools",
+      "description": "Adds a personal (owner) or shared (paid_by or card, optional split) SGD expense. Inputs: kind, amount, category, date?, note?, owner?, paid_by?, split?, card?",
+      "audience": "user",
+      "status": "live",
+      "layer": "backend",
+      "files": [
+        "netlify/functions/mcp.mjs"
+      ]
+    },
+    {
       "id": "mcp-tool-log-food",
       "name": "Tool: log_food",
       "category": "Backend — MCP / Agent Tools",
@@ -1676,6 +2169,31 @@ export default {
       "addedOn": "2026-11-07"
     },
     {
+      "id": "mcp-tool-log-poop",
+      "name": "Tool: log_poop",
+      "category": "Backend — MCP / Agent Tools",
+      "description": "Logs a toilet visit with its Bristol type. Inputs: person, type, date?, time?, note?",
+      "audience": "user",
+      "status": "live",
+      "layer": "backend",
+      "files": [
+        "netlify/functions/mcp.mjs"
+      ]
+    },
+    {
+      "id": "mcp-tool-log-water",
+      "name": "Tool: log_water",
+      "category": "Backend — MCP / Agent Tools",
+      "description": "Logs a drink in ml. Inputs: person, ml, date?",
+      "audience": "user",
+      "status": "live",
+      "layer": "backend",
+      "files": [
+        "netlify/functions/mcp.mjs"
+      ],
+      "addedOn": "2026-12-03"
+    },
+    {
       "id": "mcp-tool-log-weight",
       "name": "Tool: log_weight",
       "category": "Backend — MCP / Agent Tools",
@@ -1687,6 +2205,19 @@ export default {
         "netlify/functions/mcp.mjs"
       ],
       "addedOn": "2026-11-07"
+    },
+    {
+      "id": "mcp-tool-log-workout",
+      "name": "Tool: log_workout",
+      "category": "Backend — MCP / Agent Tools",
+      "description": "Logs (or with an id, replaces) a gym workout: exercises with sets of reps and kg, base_kg, cardio details, feel, notes and minutes. Inputs: person, date?, name?, minutes?, kcal?, exercises[], id?",
+      "audience": "user",
+      "status": "live",
+      "layer": "backend",
+      "files": [
+        "netlify/functions/mcp.mjs"
+      ],
+      "addedOn": "2026-12-04"
     },
     {
       "id": "mcp-tool-lookup-off",
@@ -1814,7 +2345,7 @@ export default {
       "id": "db-blob-stores",
       "name": "Netlify Blobs stores",
       "category": "Data & Database",
-      "description": "Strongly consistent stores: japan-trip (live documents and the rate cache), japan-trip-backups, notify (feed, subscriptions, VAPID keys), card-art and feedback-photos.",
+      "description": "Strongly consistent stores: japan-trip (live documents, the rate cache and insights), japan-trip-backups, notify (feed, subscriptions, VAPID keys, rest-timer alerts), card-art, feedback-photos, strava (private tokens) and telegram.",
       "audience": "internal",
       "status": "live",
       "layer": "backend",
@@ -1822,8 +2353,8 @@ export default {
         "netlify/lib/shared-doc.mjs",
         "netlify/lib/backups.mjs",
         "netlify/lib/notify.mjs",
-        "netlify/functions/card-art.mjs",
-        "netlify/functions/feedback-photo.mjs"
+        "netlify/lib/strava.mjs",
+        "netlify/functions/telegram-webhook.mjs"
       ],
       "services": [
         "Netlify Blobs"
@@ -1893,7 +2424,8 @@ export default {
       "status": "live",
       "layer": "frontend",
       "files": [
-        "public/index.html"
+        "public/overview/index.html",
+        "public/home/index.html"
       ],
       "services": [
         "Claude app"
@@ -1956,6 +2488,27 @@ export default {
       "addedOn": "2026-10-25"
     },
     {
+      "id": "ai-gemini-nutrition",
+      "name": "Gemini nutrition for the connector",
+      "category": "AI / ML",
+      "description": "When GEMINI_API_KEY is set, Claude describes each item and its weight and the gemini_nutrition tool asks Gemini (grounded in Google Search) for the numbers, with cited sources.",
+      "audience": "user",
+      "status": "live",
+      "layer": "backend",
+      "files": [
+        "netlify/lib/gemini.mjs",
+        "netlify/functions/mcp.mjs"
+      ],
+      "services": [
+        "Google Gemini API"
+      ],
+      "envVars": [
+        "GEMINI_API_KEY",
+        "GEMINI_MODEL"
+      ],
+      "addedOn": "2026-11-28"
+    },
+    {
       "id": "ai-meal-logging",
       "name": "Meal logging from photos via Claude",
       "category": "AI / ML",
@@ -1972,6 +2525,30 @@ export default {
       ],
       "addedOn": "2026-11-07",
       "notes": "Runs in the user's Claude app: no API key or cost on the site."
+    },
+    {
+      "id": "ai-telegram-meal",
+      "name": "Telegram meal logging with Gemini",
+      "category": "AI / ML",
+      "description": "Send the bot a meal photo or description: Gemini estimates each item's weight, searches Google for nutrition, logs it to the right diary and meal (from the caption or time of day) and replies with the breakdown, sources, calories left and Undo.",
+      "audience": "user",
+      "status": "live",
+      "layer": "backend",
+      "files": [
+        "netlify/functions/telegram-background.mjs",
+        "netlify/lib/gemini.mjs"
+      ],
+      "services": [
+        "Google Gemini API",
+        "Telegram Bot API"
+      ],
+      "envVars": [
+        "GEMINI_API_KEY",
+        "GEMINI_MODEL",
+        "TELEGRAM_USERS"
+      ],
+      "addedOn": "2026-11-28",
+      "notes": "Defaults to gemini-3.5-flash-lite; reports which free limit a 429 hit."
     },
     {
       "id": "ai-transcript-draft",
@@ -2019,7 +2596,7 @@ export default {
       "id": "notify-feed",
       "name": "🔔 Notification feed",
       "category": "Notifications & Messaging",
-      "description": "Every page has a 🔔 with one-line summaries of what the other person added (expenses, shared expenses, payments, imports, food, exercise, weight), an unread count, and a pop-up when something new arrives while the page is open.",
+      "description": "Every page has a 🔔 with one-line summaries of what the other person added (expenses, shared expenses, payments, investments, imports, food, exercise including Strava, workouts, weight), an unread count, and a pop-up when something new arrives while the page is open.",
       "audience": "user",
       "status": "live",
       "layer": "fullstack",
@@ -2066,6 +2643,22 @@ export default {
       ],
       "addedOn": "2026-11-07",
       "notes": "On iPhone the app must be added to the Home Screen first."
+    },
+    {
+      "id": "notify-rest-timer",
+      "name": "Rest timer heads-up",
+      "category": "Notifications & Messaging",
+      "description": "A notification 10 seconds before a workout rest ends while the app is in the background: an Android alarm inside the app, or a server push in the browser and installed web app.",
+      "audience": "user",
+      "status": "live",
+      "layer": "fullstack",
+      "files": [
+        "public/fitness/fitness.js",
+        "netlify/functions/rest-timer.mjs",
+        "android/app/src/main/java/app/netlify/japantripbudget/RestAlarmReceiver.java",
+        "public/sw.js"
+      ],
+      "addedOn": "2026-12-07"
     },
     {
       "id": "sec-data-export",
@@ -2188,6 +2781,37 @@ export default {
       "addedOn": "2026-10-24"
     },
     {
+      "id": "sec-strava-tokens-private",
+      "name": "Strava tokens kept private",
+      "category": "Security & Privacy",
+      "description": "Strava logins live in a private Blobs store and are never sent to the page; the fitness document only notes who is connected.",
+      "audience": "internal",
+      "status": "live",
+      "layer": "backend",
+      "files": [
+        "netlify/lib/strava.mjs"
+      ],
+      "addedOn": "2026-11-26"
+    },
+    {
+      "id": "sec-telegram-allowlist",
+      "name": "Telegram secret and allowlist",
+      "category": "Security & Privacy",
+      "description": "The bot webhook must carry TELEGRAM_WEBHOOK_SECRET, only accounts listed in TELEGRAM_USERS can log, and only the webhook can start the background job.",
+      "audience": "internal",
+      "status": "live",
+      "layer": "backend",
+      "files": [
+        "netlify/functions/telegram-webhook.mjs",
+        "netlify/lib/telegram.mjs"
+      ],
+      "envVars": [
+        "TELEGRAM_WEBHOOK_SECRET",
+        "TELEGRAM_USERS"
+      ],
+      "addedOn": "2026-11-28"
+    },
+    {
       "id": "perf-conditional-polling",
       "name": "Cheap polling",
       "category": "Performance & Offline",
@@ -2269,7 +2893,7 @@ export default {
       "layer": "infra",
       "files": [
         "netlify.toml",
-        "public/index.html"
+        "public/overview/index.html"
       ],
       "addedOn": "2026-10-24"
     },
@@ -2292,7 +2916,7 @@ export default {
       "id": "android-wrapper",
       "name": "Android app (WebView wrapper)",
       "category": "Native App (Android)",
-      "description": "A small native app with no extra libraries that shows the live home page full screen, keeps localStorage, goes back through page history and opens other sites in the browser.",
+      "description": "A small native app with no extra libraries that shows the live site full screen (opening on the Overview), keeps localStorage, goes back through page history and opens other sites in the browser.",
       "audience": "user",
       "status": "live",
       "layer": "frontend",
@@ -2345,6 +2969,20 @@ export default {
       "addedOn": "2026-10-25"
     },
     {
+      "id": "android-rest-alarm",
+      "name": "Rest alarm notifications",
+      "category": "Native App (Android)",
+      "description": "AndroidBridge.scheduleRest sets an alarm that shows \"10 seconds left\" as a notification, only when the app isn't on screen.",
+      "audience": "user",
+      "status": "live",
+      "layer": "frontend",
+      "files": [
+        "android/app/src/main/java/app/netlify/japantripbudget/RestAlarmReceiver.java",
+        "android/app/src/main/java/app/netlify/japantripbudget/MainActivity.java"
+      ],
+      "addedOn": "2026-12-07"
+    },
+    {
       "id": "android-save-files",
       "name": "Save exports to Downloads",
       "category": "Native App (Android)",
@@ -2367,7 +3005,7 @@ export default {
       "status": "live",
       "layer": "frontend",
       "files": [
-        "public/index.html",
+        "public/overview/index.html",
         "public/daily/index.html",
         "public/fitness/index.html"
       ],
@@ -2451,6 +3089,19 @@ export default {
       "addedOn": "2026-10-24"
     },
     {
+      "id": "infra-redirect-overview",
+      "name": "/ redirects to the Overview",
+      "category": "Infrastructure & Deployment",
+      "description": "netlify.toml sends / to /overview/ (302); the installed app and APK open there.",
+      "audience": "developer",
+      "status": "live",
+      "layer": "infra",
+      "files": [
+        "netlify.toml"
+      ],
+      "addedOn": "2026-12-09"
+    },
+    {
       "id": "infra-android-ci",
       "name": "Android build and release workflow",
       "category": "Infrastructure & Deployment",
@@ -2498,15 +3149,16 @@ export default {
       "id": "infra-env-config",
       "name": "Environment variables",
       "category": "Infrastructure & Deployment",
-      "description": "Optional settings on Netlify: passcode, Claude, Fireflies, the connector key and a USDA key. Everything else (Blobs, VAPID keys) needs no setup.",
+      "description": "Optional settings on Netlify: passcode, Claude, Fireflies, the connector key, a USDA key, Gemini, Strava and the Telegram bot. Everything else (Blobs, VAPID keys) needs no setup.",
       "audience": "developer",
       "status": "live",
       "layer": "infra",
       "files": [
         "README.md",
         "netlify/lib/claude.mjs",
-        "netlify/lib/fireflies.mjs",
-        "netlify/functions/mcp.mjs"
+        "netlify/lib/gemini.mjs",
+        "netlify/lib/strava.mjs",
+        "netlify/lib/telegram.mjs"
       ],
       "envVars": [
         "TRIP_PASSCODE",
@@ -2515,7 +3167,14 @@ export default {
         "FIREFLIES_API_KEY",
         "FIREFLIES_WEBHOOK_SECRET",
         "FITNESS_MCP_KEY",
-        "FDC_API_KEY"
+        "FDC_API_KEY",
+        "GEMINI_API_KEY",
+        "GEMINI_MODEL",
+        "STRAVA_CLIENT_ID",
+        "STRAVA_CLIENT_SECRET",
+        "TELEGRAM_BOT_TOKEN",
+        "TELEGRAM_WEBHOOK_SECRET",
+        "TELEGRAM_USERS"
       ],
       "addedOn": "2026-10-24"
     },
@@ -2622,6 +3281,21 @@ export default {
       "notes": "Leftover references only."
     },
     {
+      "id": "partial-life-placeholders",
+      "name": "Placeholder life categories",
+      "category": "Planned / Partial",
+      "description": "Items in life.js without an href (e.g. Reno, Wedding, Yearly, Personal lists) only show an empty preview of the table, list or board they'll become; 📈 Our progress on Home is placeholders until they have data.",
+      "audience": "user",
+      "status": "planned",
+      "layer": "frontend",
+      "files": [
+        "public/life.js",
+        "public/category/category.js",
+        "public/hub.js"
+      ],
+      "addedOn": "2026-12-09"
+    },
+    {
       "id": "deprecated-trip-setcell",
       "name": "Trip setCell operation",
       "category": "Planned / Partial",
@@ -2635,6 +3309,10 @@ export default {
     }
   ],
   "changelog": [
+    {
+      "date": "2026-12-12",
+      "summary": "Merged main: added Overview, category home, What's new tours, daily insights, income/invest/budget check, water, workouts, Strava, Telegram + Gemini and the new connector tools to the log."
+    },
     {
       "date": "2026-12-12",
       "summary": "Added the feature log (Settings → Feature log, FEATURES.md) covering every feature found in the codebase."

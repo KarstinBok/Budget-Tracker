@@ -44,8 +44,9 @@ export function passcodeError(req) {
 
 // key: blob key; defaultDoc(): a fresh doc; normalize(doc): upgrade old docs in place;
 // applyOp(doc, body, by): mutate doc and return a log line (or null). A doc with a
-// `log` array gets each log line added to it. Every saved change is also backed up.
-export function createDocHandler({ key, defaultDoc, normalize = (doc) => doc, applyOp, busyMessage }) {
+// `log` array gets each log line added to it. Every saved change is also backed up, except
+// quietOps: frequent background saves (e.g. a workout in progress), with no backup or 🔔.
+export function createDocHandler({ key, defaultDoc, normalize = (doc) => doc, applyOp, busyMessage, quietOps = [] }) {
   return async (req) => {
     const denied = passcodeError(req);
     if (denied) return denied;
@@ -71,8 +72,9 @@ export function createDocHandler({ key, defaultDoc, normalize = (doc) => doc, ap
       }
       const by = str(body.by, 30) || "Someone";
       try {
-        const doc = await updateDoc({ key, defaultDoc, normalize, by, mutate: (d) => applyOp(d, body, by) });
-        if (doc) await notifyChange(key, body, by, doc); // 🔔 for anything added
+        const quiet = quietOps.includes(body.op);
+        const doc = await updateDoc({ key, defaultDoc, normalize, by, backup: !quiet, mutate: (d) => applyOp(d, body, by) });
+        if (doc && !quiet) await notifyChange(key, body, by, doc); // 🔔 for anything added
         return doc ? json({ changed: true, doc }) : json({ error: busyMessage ?? "Busy, please try again." }, 409);
       } catch (err) {
         if (err.status) return json({ error: err.message }, err.status);
@@ -89,7 +91,7 @@ export function createDocHandler({ key, defaultDoc, normalize = (doc) => doc, ap
 // between, and backs up every saved change. Returns the saved doc, or null if it stayed
 // busy. Errors thrown by mutate (e.g. fail()) are passed on. Also used by functions that
 // change a doc on the server, such as the Fireflies import.
-export async function updateDoc({ key, defaultDoc, normalize = (doc) => doc, mutate, by = "Someone" }) {
+export async function updateDoc({ key, defaultDoc, normalize = (doc) => doc, mutate, by = "Someone", backup = true }) {
   const store = liveStore();
   for (let attempt = 0; attempt < 10; attempt++) {
     const current = await store.getWithMetadata(key, { type: "json" });
@@ -105,7 +107,7 @@ export async function updateDoc({ key, defaultDoc, normalize = (doc) => doc, mut
 
     const result = await store.setJSON(key, doc, current ? { onlyIfMatch: current.etag } : { onlyIfNew: true });
     if (result.modified) {
-      await saveBackup(key, doc);
+      if (backup) await saveBackup(key, doc);
       return doc;
     }
     // Someone else wrote in between; back off briefly and re-apply on the newer copy.

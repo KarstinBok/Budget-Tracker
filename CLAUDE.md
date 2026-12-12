@@ -16,3 +16,9 @@ Whenever you add, change, or remove a feature (frontend, backend, infra, tooling
 Never put secrets or env var values in the log.
 
 Entries stay sorted by category (the order of `CATEGORIES` in the data file), then name, and every entry needs at least one real file path; `npm run features:check` enforces both.
+
+## Git workflow
+
+- After finishing each task, commit the changes with a clear, descriptive commit message.
+- Push straight to `main`.
+- Don't create branches or pull requests unless explicitly asked.

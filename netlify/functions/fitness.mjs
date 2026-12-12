@@ -4,7 +4,10 @@
 //  - profiles: body details and goals, which set the daily calorie and macro targets;
 //  - foods: what was eaten, by day and meal (breakfast, lunch, snacks, dinner);
 //  - weights: weigh-ins (one per person per day);
-//  - exercises: workouts and the calories they burned.
+//  - exercises: workouts and the calories they burned;
+//  - water: glasses and bottles drunk, against a daily goal (2,000 ml unless set);
+//  - workouts: gym sessions, each exercise with its sets (reps × kg). A workout with minutes
+//    also keeps a linked row in exercises (workoutId) so its calories count like other exercise.
 // Food can be added on the page (by hand, from foods logged before, or from a description
 // Claude works out via food-scan.mjs), or by Claude in the Claude app through the
 // connector (mcp.mjs), e.g. from a photo of a meal.
@@ -25,7 +28,9 @@ function defaultProfile() {
     activity: "light", kcalTarget: null, macros: { p: 30, c: 40, f: 30 },
     addExercise: true, // add exercise calories back to the day's goal
     overAlert: false, // push a reminder to this person's phones when they go over for the day
-    makeUp: false, // lower the following days' goal to make up for going over
+    makeUp: false, // lower the rest of the week's goal (Mon-Sun) to make up for going over
+    waterMl: null, // daily water goal in ml (2,000 when not set)
+    waterCups: [], // this person's own one-tap water buttons: [{ id, name, ml }]
   };
 }
 
@@ -42,10 +47,21 @@ export function defaultDoc() {
     foods: [],
     // { id, person, date, kg, by, t }
     weights: [],
-    // { id, person, date, name, minutes, kcal, note, by, t }
+    // { id, person, date, name, minutes, kcal, note, by, t, edited?,
+    //   source?: "strava", stravaId? (synced from Strava, netlify/lib/strava.mjs) }
     exercises: [],
+    // Gym workouts: { id, person, date, name, minutes, kcal, note,
+    //   items: [{ name, note? (machine settings, e.g. seat 4), baseKg? (the machine's resistance unloaded), feel? (easy | medium | hard), comment? (notes, e.g. watch posture), sets,
+    //   cardio? { minutes, km, kmh, incline, hrAvg, hrMax, kcal } (treadmill etc., instead of sets): [{ reps, kg }] }], by, t, editedBy?, editedAt? }
+    workouts: [],
+    // Who has connected Strava: { [person]: { athlete, name, t } } (tokens are kept elsewhere)
+    strava: {},
+    // Strava workouts deleted in the diary, so syncing doesn't bring them back
+    stravaIgnored: [],
     // Toilet log: { id, person, date, time ("HH:MM"), type (Bristol stool scale 1-7), note, by, t }
     toilet: [],
+    // Water drunk: { id, person, date, ml, by, t }
+    water: [],
     // Saved foods and recipes, shared by everyone, to add to a diary in one tap:
     // { id, name, amount, kcal, p, c, f, …same as a food…, recipe?, by, t }
     library: [],
@@ -57,10 +73,18 @@ export function defaultDoc() {
 }
 
 export function normalize(doc) {
-  for (const p of doc.people) doc.profiles[p] ??= defaultProfile();
+  for (const p of doc.people) {
+    doc.profiles[p] ??= defaultProfile();
+    doc.profiles[p].waterCups ??= [];
+  }
   doc.library ??= [];
   doc.toilet ??= [];
+  doc.water ??= [];
   doc.favourites ??= [];
+  doc.workouts ??= [];
+  doc.woDrafts ??= {};
+  doc.strava ??= {};
+  doc.stravaIgnored ??= [];
   return doc;
 }
 
@@ -139,6 +163,44 @@ function link(value) {
   }
 }
 
+// Treadmill or other cardio: time, distance, speed, incline, heart rate and calories.
+function readCardio(c, name) {
+  if (!c || typeof c !== "object") return null;
+  const label = (what) => `${what} for ${name || "the cardio"}`;
+  const out = {
+    minutes: num(c.minutes, { min: 0.1, max: 1440, dp: 1, label: label("minutes") }),
+    km: num(c.km, { max: 500, dp: 2, label: label("distance"), optional: true }),
+    kmh: num(c.kmh, { max: 50, dp: 1, label: label("speed"), optional: true }),
+    incline: num(c.incline, { max: 40, dp: 1, label: label("incline"), optional: true }),
+    hrAvg: num(c.hrAvg, { min: 30, max: 250, label: label("average heart rate"), optional: true }),
+    hrMax: num(c.hrMax, { min: 30, max: 250, label: label("max heart rate"), optional: true }),
+    kcal: num(c.kcal, { max: 10000, label: label("calories"), optional: true }),
+  };
+  return Object.fromEntries(Object.entries(out).filter(([, v]) => v !== null));
+}
+
+// A workout's exercises: [{ name, note? (machine settings), sets: [{ reps, kg }] }]. Empty exercises and sets are dropped.
+function readWorkoutItems(list) {
+  const items = (Array.isArray(list) ? list : []).slice(0, 30).map((x) => {
+    const name = str(x?.name, 60);
+    const sets = (Array.isArray(x?.sets) ? x.sets : []).slice(0, 30)
+      .filter((s) => s && (s.reps !== "" && s.reps != null || s.kg !== "" && s.kg != null))
+      .map((s) => ({
+        reps: num(s.reps ?? 0, { max: 1000, label: `reps for ${name || "an exercise"}` }),
+        kg: num(s.kg, { max: 1000, dp: 2, label: `weight for ${name || "an exercise"}`, optional: true }),
+      }));
+    const cardio = readCardio(x?.cardio, name);
+    if (!name && (sets.length || cardio)) fail("Name each exercise");
+    const note = str(x?.note, 200); // machine settings
+    const baseKg = num(x?.baseKg, { max: 500, dp: 2, label: `unloaded weight for ${name || "an exercise"}`, optional: true });
+    const comment = str(x?.comment, 300); // notes, e.g. "watch posture next time"
+    const feel = ["easy", "medium", "hard"].includes(x?.feel) ? x.feel : ""; // easy: go up next time, hard: go down
+    return { name, ...(note ? { note } : {}), ...(baseKg !== null ? { baseKg } : {}), ...(feel ? { feel } : {}), ...(comment ? { comment } : {}), ...(cardio ? { cardio, sets: [] } : { sets }) };
+  }).filter((x) => x.name);
+  if (!items.length) fail("Add at least one exercise");
+  return items;
+}
+
 function meal(value) {
   if (!MEALS.includes(value)) fail("Pick a meal");
   return value;
@@ -155,6 +217,7 @@ function readProfile(body, old) {
   if (body.addExercise !== undefined) p.addExercise = body.addExercise === true || body.addExercise === "on";
   if (body.makeUp !== undefined) p.makeUp = body.makeUp === true || body.makeUp === "on";
   if (body.overAlert !== undefined) p.overAlert = body.overAlert === true || body.overAlert === "on";
+  if (body.waterMl !== undefined) p.waterMl = num(body.waterMl, { min: 250, max: 10000, label: "water goal", optional: true });
   if (body.kcalTarget !== undefined) p.kcalTarget = num(body.kcalTarget, { min: 800, max: 6000, label: "calorie goal", optional: true });
   if (body.macros !== undefined) {
     const m = { p: num(body.macros?.p, { max: 100, label: "protein %" }), c: num(body.macros?.c, { max: 100, label: "carbs %" }), f: num(body.macros?.f, { max: 100, label: "fat %" }) };
@@ -228,11 +291,81 @@ export function applyOp(doc, body, by) {
       return `logged ${who}'s ${name} (${x.minutes} min, ${x.kcal} kcal) on ${prettyDate(x.date)}`;
     }
 
+    case "updateExercise": {
+      const x = doc.exercises.find((e) => e.id === body.id);
+      if (!x) fail("This exercise was deleted by someone else", 409);
+      const name = str(body.name, 60);
+      if (!name) fail("Name the exercise");
+      Object.assign(x, {
+        name,
+        minutes: num(body.minutes ?? 0, { max: 1440, label: "minutes" }),
+        kcal: num(body.kcal, { max: 10000, label: "calories burned" }),
+        note: str(body.note, 120),
+        edited: true, // a Strava update won't change what was typed here
+        editedBy: by, editedAt: Date.now(),
+      });
+      return `edited ${x.person}'s ${name} (${x.minutes} min, ${x.kcal} kcal) on ${prettyDate(x.date)}`;
+    }
+
     case "deleteExercise": {
       const x = doc.exercises.find((e) => e.id === body.id);
       if (!x) return null;
       doc.exercises = doc.exercises.filter((e) => e !== x);
+      const w = x.workoutId && doc.workouts.find((e) => e.id === x.workoutId);
+      if (w) Object.assign(w, { minutes: null, kcal: null }); // keeps the sets, drops the calories
+      if (x.stravaId) doc.stravaIgnored = [...doc.stravaIgnored, x.stravaId].slice(-500);
       return `removed ${x.person}'s ${x.name} on ${prettyDate(x.date)}`;
+    }
+
+    case "saveWorkout": {
+      const items = readWorkoutItems(body.items);
+      const old = body.id ? doc.workouts.find((w) => w.id === body.id) : null;
+      if (body.id && !old) fail("This workout was deleted by someone else", 409);
+      const who = old ? old.person : person(doc, body.person);
+      const minutes = num(body.minutes, { max: 1440, label: "minutes", optional: true });
+      const kcal = num(body.kcal, { max: 10000, label: "calories burned", optional: true });
+      const w = {
+        date: date(body.date), name: str(body.name, 60), minutes, kcal: minutes ? kcal ?? 0 : null,
+        note: str(body.note, 200), items, circuit: !!body.circuit,
+      };
+      if (old) Object.assign(old, w, { editedBy: by, editedAt: Date.now() });
+      else {
+        if (doc.workouts.length >= MAX_ROWS) fail("Too many workouts");
+        doc.workouts.push({ id: randomUUID(), person: who, ...w, by, t: Date.now() });
+      }
+      const saved = old ?? doc.workouts.at(-1);
+      // Its calories, as a linked exercise row (only when the minutes are known).
+      doc.exercises = doc.exercises.filter((x) => x.workoutId !== saved.id);
+      if (saved.minutes) {
+        doc.exercises.push({
+          id: randomUUID(), person: who, date: saved.date, name: saved.name || "Gym workout",
+          minutes: saved.minutes, kcal: saved.kcal, note: "🏋️ from Workouts", workoutId: saved.id, by, t: Date.now(),
+        });
+      }
+      const what = saved.name || `${items.length} exercise${items.length === 1 ? "" : "s"}`;
+      return `${old ? "edited" : "logged"} ${who}'s workout (${what}) on ${prettyDate(saved.date)}`;
+    }
+
+    // The workout in progress, synced between devices: { [person]: { draft (or null once
+    // saved or discarded), t (when it was changed on the device), by } }. The newer one wins.
+    // Returns null: no log line or 🔔 for it.
+    case "saveWorkoutDraft": {
+      const who = person(doc, body.person);
+      const t = Number(body.t);
+      if (!Number.isFinite(t) || t <= 0) fail("Bad draft time");
+      const draft = body.draft && typeof body.draft === "object" && !Array.isArray(body.draft) ? body.draft : null;
+      if (draft && JSON.stringify(draft).length > 60000) fail("The workout in progress is too big to sync");
+      if ((doc.woDrafts[who]?.t ?? 0) > t) return null; // a newer one is already here
+      doc.woDrafts[who] = { draft, t, by };
+      return null;
+    }
+
+    case "deleteWorkout": {
+      const w = doc.workouts.find((x) => x.id === body.id);
+      if (!w) return null;
+      doc.workouts = doc.workouts.filter((x) => x !== w);
+      doc.exercises = doc.exercises.filter((x) => x.workoutId !== w.id);
+      return `removed ${w.person}'s workout on ${prettyDate(w.date)}`;
     }
 
     case "addBowel": {
@@ -251,6 +384,41 @@ export function applyOp(doc, body, by) {
       if (!x) return null;
       doc.toilet = doc.toilet.filter((e) => e !== x);
       return `removed ${x.person}'s toilet entry on ${prettyDate(x.date)}`;
+    }
+
+    case "addWater": {
+      const who = person(doc, body.person);
+      const d = date(body.date);
+      const ml = num(body.ml, { min: 1, max: 5000, label: "amount of water" });
+      if (doc.water.length >= MAX_ROWS * 5) fail("The water log is full");
+      doc.water.push({ id: randomUUID(), person: who, date: d, ml, by, t: Date.now() });
+      return `logged ${ml} ml of water for ${who} on ${prettyDate(d)}`;
+    }
+
+    case "deleteWater": {
+      const x = doc.water.find((e) => e.id === body.id);
+      if (!x) return null;
+      doc.water = doc.water.filter((e) => e !== x);
+      return `removed ${x.ml} ml of water from ${x.person}'s ${prettyDate(x.date)}`;
+    }
+
+    case "addWaterCup": {
+      const who = person(doc, body.person);
+      const ml = num(body.ml, { min: 1, max: 5000, label: "amount of water" });
+      const name = str(body.name, 24) || `${ml} ml`;
+      const cups = (doc.profiles[who].waterCups ??= []);
+      if (cups.length >= 12) fail("Too many water buttons; remove one first");
+      cups.push({ id: randomUUID(), name, ml });
+      return `added a ${name} (${ml} ml) water button for ${who}`;
+    }
+
+    case "removeWaterCup": {
+      const who = person(doc, body.person);
+      const cups = doc.profiles[who].waterCups ?? [];
+      const x = cups.find((c) => c.id === body.id);
+      if (!x) return null;
+      doc.profiles[who].waterCups = cups.filter((c) => c !== x);
+      return `removed the ${x.name} water button for ${who}`;
     }
 
     case "addFavourite": {
@@ -311,6 +479,7 @@ export default createDocHandler({
   normalize,
   applyOp,
   busyMessage: "The diary is busy, please try again.",
+  quietOps: ["saveWorkoutDraft"],
 });
 
 export const config = { path: "/api/fitness" };

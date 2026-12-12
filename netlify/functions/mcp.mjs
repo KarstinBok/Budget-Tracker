@@ -1,6 +1,7 @@
 // Connector for the Claude app: an MCP server (Streamable HTTP, stateless JSON responses)
 // at /mcp/<FITNESS_MCP_KEY>. Added to Claude as a custom connector, it lets Claude read
-// the food & fitness diary and log to it, e.g. after you send it a photo of a meal:
+// and log to the food & fitness diary (food, weight, exercise), the toilet log and the
+// everyday expenses, e.g. after you send it a photo of a meal:
 // Claude works out the ingredients and their weights, looks them up (USDA FoodData
 // Central, Open Food Facts, the web) and logs the result here, where the app shows it.
 //
@@ -10,21 +11,38 @@
 import { timingSafeEqual } from "node:crypto";
 import { json, str, updateDoc, liveStore } from "../lib/shared-doc.mjs";
 import { lookupFood, lookupUsda } from "../lib/food-lookup.mjs";
+import { geminiEnabled, geminiNutrition } from "../lib/gemini.mjs";
 import { notifyChange } from "../lib/notify.mjs";
 import { FITNESS_KEY, MEALS, applyOp, defaultDoc, normalize } from "./fitness.mjs";
+import { DAILY_KEY, applyOp as applyDailyOp, defaultDoc as defaultDailyDoc, normalize as normalizeDaily } from "./daily.mjs";
 import { dayTargets, weekBalance, weekNote } from "../../public/calc.js";
 
-const SERVER = { name: "our-food-diary", version: "1.0.0" };
+const SERVER = { name: "our-food-diary", version: "1.2.0" };
 const PROTOCOLS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 const TZ = "Asia/Singapore";
 
-const INSTRUCTIONS = `Karstin and Lilin's food & fitness diary (calories, macros, weight, exercise), shown in their app at https://japan-trip-budget.netlify.app/fitness/.
+const INSTRUCTIONS = `Karstin and Lilin's food & fitness diary (calories, macros, water, weight, exercise), shown in their app at https://japan-trip-budget.netlify.app/fitness/.
 When someone sends a photo or description of food to log:
 0. Check find_saved_foods first: their saved foods and home recipes have exact numbers per portion.
 1. Identify each dish and break it into ingredients. Estimate each ingredient's weight in grams from the photo's scale cues (a dinner plate is ~26 cm, a hawker plate ~23 cm, a rice bowl ~250 ml, a dessert spoon ~15 cm), counting pieces where you can, and include cooking oil and sauces.
 2. Look up nutrition per 100 g and scale it to each weight: lookup_usda for whole foods and cooked staples; lookup_open_food_facts for packaged products (by barcode if visible); web search for restaurant and chain items (the brand's published nutrition facts) and local dishes (e.g. Singapore HPB). A dish's totals are the sum of its ingredients.
 3. Show the person the breakdown (ingredients, grams, kcal, protein, carbs, fat, sources) and the totals, then log it with log_food to the right person, meal and date. If whose diary or which meal isn't clear, ask or infer from the time of day (Singapore time). Mention calories left for the day from the result.
-Use get_food_diary to answer questions about the day, goals and what's left. Use delete_food to fix a mistake. When they ask to add a food or recipe to the database (without saying they ate it), use save_food.`;
+Use get_food_diary to answer questions about the day, goals and what's left. Use delete_food to fix a mistake. When they ask to add a food or recipe to the database (without saying they ate it), use save_food.
+
+The same connector also logs the rest of their day:
+- Weight: log_weight. Exercise: log_exercise (estimate calories burned if not given); delete_exercise to fix a mistake.
+- Gym workouts (the app's 🏋️ Workouts tab): log_workout with each exercise and its sets (reps, and kg unless bodyweight). A screenshot from a workout app works too: read every exercise and set from it. Give minutes when known so the calories count in the diary. Use the same exercise names as before (get_workouts lists them) so history and best sets line up. Each exercise can have a note for its machine settings (seat height, pin, pad position); get_workouts shows the latest settings for each exercise. A treadmill (or bike, rower) is an exercise with cardio (minutes, km, kmh, incline, hr_avg, hr_max, kcal) instead of sets; if kcal isn't given, estimate it (ACSM: walking VO2 = 0.1·v + 1.8·v·grade + 3.5, running 0.2·v + 0.9·v·grade + 3.5 ml/kg/min with v in m/min; kcal = VO2·kg/1000·5·minutes) and give the workout's minutes and kcal too. A machine's resistance when unloaded goes in base_kg (kg per set stays what was added). Each exercise can also have how it felt (feel: easy = go up next time, medium = stay, hard = go down) and a comment for other notes (e.g. "watch posture"); when asked what to lift today, use the last sets, feel and notes from get_workouts. get_workouts shows recent workouts, an exercise's history and best set (e.g. "what did I squat last time?"). To fix a workout, log_workout with its id; delete_workout to remove it.
+- Water: log_water in ml (a glass is 250 ml, a bottle 500 ml unless they say otherwise); delete_water to fix a mistake. get_food_diary shows the day's water against the goal.
+- Toilet log (https://japan-trip-budget.netlify.app/toilet/): log_poop with the Bristol stool type 1-7 (1 hard lumps, 2 lumpy sausage, 3 cracked sausage, 4 smooth soft sausage, 5 soft blobs, 6 mushy, 7 watery). If they don't say the type, ask, or use 4 for "normal". The time defaults to now. get_toilet_log and delete_poop to read and fix.
+- Everyday expenses in SGD (https://japan-trip-budget.netlify.app/daily/): call get_expenses first for the categories and cards, then log_expense. Personal expenses belong to one person; shared ones are split (equally unless told otherwise) and record who paid. Pick the category that fits; set the card only when they say which card or account paid. A receipt photo works too: read the total, shop and date from it. delete_expense to fix a mistake.
+If it isn't clear whose entry it is, ask.`;
+
+// With GEMINI_API_KEY set, Gemini (grounded in Google Search) works out the numbers instead.
+const GEMINI_INSTRUCTIONS = `
+
+Nutrition comes from Gemini: after step 1 (and unless find_saved_foods had the food), call gemini_nutrition with each item and your estimated grams, and use its numbers for step 2 instead of looking them up yourself. Log them exactly as Gemini gave them (source "Gemini (Google Search)" plus its source and link), even if they differ from what you'd expect; you can mention the difference. Only if gemini_nutrition fails, fall back to lookup_usda, lookup_open_food_facts and web search, and say so. If the person gives the weights or numbers themselves, use theirs.`;
+
+const instructions = () => INSTRUCTIONS + (geminiEnabled() ? GEMINI_INSTRUCTIONS : "");
 
 // ---------------------------------------------------------------- tools
 
@@ -112,6 +130,166 @@ const TOOLS = [
     },
   },
   {
+    name: "delete_exercise",
+    title: "Delete logged exercise",
+    description: "Remove an exercise entry by its id (from get_food_diary or log_exercise).",
+    annotations: { destructiveHint: true },
+    inputSchema: { type: "object", properties: { id: { type: "string" } }, required: ["id"] },
+  },
+  {
+    name: "log_workout",
+    title: "Log a gym workout",
+    description: "Record a gym workout: each exercise with its sets (reps × kg). With minutes, its calories also go into the day's exercise (kcal worked out from the person's weight at MET 5 if not given). With id (from get_workouts), replaces that workout instead: send all of it.",
+    inputSchema: {
+      type: "object",
+      required: ["person", "exercises"],
+      properties: {
+        person: PERSON,
+        date: DATE,
+        id: { type: "string", description: "Only to change a workout already logged: its id from get_workouts." },
+        name: { type: "string", description: "The workout's name, e.g. Legs or Push day (optional)." },
+        circuit: { type: "boolean", description: "A circuit: one set of each exercise in turn, repeated in rounds (set n of each exercise is round n)." },
+        minutes: num("How long the workout took (optional)."),
+        kcal: num("Calories burned, if the person or their watch gives it (optional)."),
+        note: { type: "string" },
+        exercises: {
+          type: "array",
+          description: "In the order done.",
+          items: {
+            type: "object",
+            required: ["name"],
+            properties: {
+              name: { type: "string", description: "e.g. Squat, Bench press, Lat pulldown." },
+              note: { type: "string", description: "Machine settings for this exercise, e.g. \"Seat 4, back pad 2\". When the person doesn't give any, reuse settings from get_workouts for that exercise." },
+              cardio: {
+                type: "object",
+                description: "For a treadmill, bike, rower etc. instead of sets (send sets as []): minutes (required), km, kmh (average speed), incline (%), hr_avg, hr_max (heart rate, e.g. from a Garmin), kcal. Distance and speed come best from the machine's screen, heart rate and calories from the watch.",
+                properties: { minutes: num("Minutes."), km: num("Distance in km."), kmh: num("Average speed in km/h."), incline: num("Incline in %."), hr_avg: num("Average heart rate."), hr_max: num("Max heart rate."), kcal: num("Calories burned.") },
+              },
+              base_kg: num("The machine's resistance when unloaded, in kg (e.g. a sled or a cable stack's starting weight). Optional; reuse it from get_workouts when not given."),
+              feel: { type: "string", enum: ["easy", "medium", "hard"], description: "How it felt: easy (go up next time), medium (stay the same), hard (go down). Optional." },
+              comment: { type: "string", description: "Other notes on this exercise, e.g. \"Watch posture next time\" (optional)." },
+              sets: {
+                type: "array",
+                items: {
+                  type: "object",
+                  required: ["reps"],
+                  properties: { reps: num("Reps in the set; for a timed hold (plank, wall sit, dead hang), the seconds held."), kg: num("Weight in kg; leave out for bodyweight.") },
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+  },
+  {
+    name: "get_workouts",
+    title: "Read gym workouts",
+    description: "A person's recent gym workouts (with ids) and every exercise they've done with its last sets and best set. With exercise, that exercise's full history instead.",
+    annotations: { readOnlyHint: true },
+    inputSchema: {
+      type: "object",
+      required: ["person"],
+      properties: {
+        person: PERSON,
+        exercise: { type: "string", description: "An exercise name, for its history (optional)." },
+        limit: num("How many recent workouts (default 10, max 50)."),
+      },
+    },
+  },
+  {
+    name: "delete_workout",
+    title: "Delete a gym workout",
+    description: "Remove a workout by its id (from get_workouts or log_workout), with its calories in the diary.",
+    annotations: { destructiveHint: true },
+    inputSchema: { type: "object", properties: { id: { type: "string" } }, required: ["id"] },
+  },
+  {
+    name: "log_poop",
+    title: "Log a toilet visit",
+    description: "Record a bowel movement in a person's toilet log, with its type on the Bristol stool scale.",
+    inputSchema: {
+      type: "object",
+      required: ["person", "type"],
+      properties: {
+        person: PERSON,
+        date: DATE,
+        time: { type: "string", description: "Time as HH:MM (24-hour, Singapore). Defaults to now when the date is today." },
+        type: { type: "integer", minimum: 1, maximum: 7, description: "Bristol stool scale: 1 separate hard lumps, 2 lumpy sausage, 3 sausage with cracks, 4 smooth soft sausage, 5 soft blobs, 6 mushy ragged pieces, 7 watery." },
+        note: { type: "string", description: "Optional note, e.g. \"after coffee\"." },
+      },
+    },
+  },
+  {
+    name: "get_toilet_log",
+    title: "Read the toilet log",
+    description: "A person's toilet visits (with ids) for the last few days, newest first, with a count per day.",
+    annotations: { readOnlyHint: true },
+    inputSchema: { type: "object", properties: { person: PERSON, days: num("How many days back, including today (default 7).") }, required: ["person"] },
+  },
+  {
+    name: "delete_poop",
+    title: "Delete a toilet entry",
+    description: "Remove a toilet log entry by its id (from get_toilet_log or log_poop).",
+    annotations: { destructiveHint: true },
+    inputSchema: { type: "object", properties: { id: { type: "string" } }, required: ["id"] },
+  },
+  {
+    name: "get_expenses",
+    title: "Read everyday expenses",
+    description: "The everyday expense tracker (SGD): the people, expense categories and cards/accounts to log against, and the expenses between two dates (with ids), with totals per person and category.",
+    annotations: { readOnlyHint: true },
+    inputSchema: {
+      type: "object",
+      properties: {
+        from: { type: "string", description: "First day, YYYY-MM-DD. Defaults to the 1st of this month." },
+        to: { type: "string", description: "Last day, YYYY-MM-DD. Defaults to today." },
+        person: { type: "string", description: "Only this person's personal expenses and shared ones (leave out for everyone)." },
+      },
+    },
+  },
+  {
+    name: "log_expense",
+    title: "Log an expense",
+    description: "Add an expense to the everyday expense tracker. Personal: give owner. Shared: give paid_by (or a card, whose owner paid) and optionally split.",
+    inputSchema: {
+      type: "object",
+      required: ["kind", "amount", "category"],
+      properties: {
+        kind: { type: "string", enum: ["personal", "shared"] },
+        amount: num("Amount in SGD dollars, e.g. 12.5."),
+        category: { type: "string", description: "Category id or name from get_expenses, e.g. food, groceries, transport." },
+        date: DATE,
+        note: { type: "string", description: "What it was, e.g. \"Ya Kun breakfast\" (max 80 characters)." },
+        owner: { type: "string", description: "Personal: whose expense (Karstin or Lilin)." },
+        paid_by: { type: "string", description: "Shared: who paid." },
+        split: { type: "object", additionalProperties: { type: "number" }, description: "Shared: each person's share, e.g. {\"Karstin\": 0.5, \"Lilin\": 0.5}. Defaults to equal." },
+        card: { type: "string", description: "Card or account name (or id) from get_expenses that paid, if they said." },
+      },
+    },
+  },
+  {
+    name: "delete_expense",
+    title: "Delete an expense",
+    description: "Remove an expense by its id (from get_expenses or log_expense).",
+    annotations: { destructiveHint: true },
+    inputSchema: { type: "object", properties: { id: { type: "string" } }, required: ["id"] },
+  },
+  {
+    name: "log_water",
+    title: "Log water",
+    description: "Record water drunk, in ml (a glass is about 250 ml, a bottle 500 ml). Returns the day's total against the person's water goal.",
+    inputSchema: { type: "object", properties: { person: PERSON, date: DATE, ml: num("Water drunk, ml.") }, required: ["person", "ml"] },
+  },
+  {
+    name: "delete_water",
+    title: "Delete logged water",
+    description: "Remove a water entry by its id (from get_food_diary or log_water).",
+    annotations: { destructiveHint: true },
+    inputSchema: { type: "object", properties: { id: { type: "string" } }, required: ["id"] },
+  },
+  {
     name: "find_saved_foods",
     title: "Find saved foods",
     description: "Search the foods and recipes Karstin and Lilin saved (shared by both), with nutrition per portion. Check here first for home recipes and foods they eat often, then log with log_food using these numbers (scaled to the amount eaten).",
@@ -151,6 +329,35 @@ const TOOLS = [
   },
 ];
 
+const GEMINI_TOOL = {
+  name: "gemini_nutrition",
+  title: "Nutrition from Gemini (Google Search)",
+  description: "Ask Google's Gemini, grounded in Google Search, for the nutrition of foods at the weights you estimated from the photo. Returns each item's kcal, protein, carbs, fat (and fibre, sugar, sodium where found), its source, the totals and the Google results it used. Use these numbers when logging.",
+  annotations: { readOnlyHint: true, openWorldHint: true },
+  inputSchema: {
+    type: "object",
+    required: ["items"],
+    properties: {
+      items: {
+        type: "array",
+        minItems: 1,
+        items: {
+          type: "object",
+          required: ["name"],
+          properties: {
+            name: { type: "string", description: "The food or ingredient, as specific as you can, e.g. \"white rice, cooked\" or \"McDonald's McSpicy\"." },
+            grams: num("Estimated weight eaten, g (ml for drinks)."),
+            notes: { type: "string", description: "Anything that changes the numbers, e.g. \"deep-fried\", \"with skin\", \"less sugar\"." },
+          },
+        },
+      },
+      context: { type: "string", description: "Where it's from, if known: restaurant or brand, hawker dish, country." },
+    },
+  },
+};
+
+const tools = () => (geminiEnabled() ? [...TOOLS, GEMINI_TOOL] : TOOLS);
+
 // ---------------------------------------------------------------- diary helpers
 
 const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(new Date());
@@ -187,7 +394,7 @@ function targets(doc, p, d) {
 const r1 = (v) => Math.round(v * 10) / 10;
 const total = (list, k) => r1(list.reduce((s, x) => s + (Number(x[k]) || 0), 0));
 
-function diary(doc, p, d) {
+export function diary(doc, p, d) {
   const foods = doc.foods.filter((f) => f.person === p && f.date === d);
   const ex = doc.exercises.filter((x) => x.person === p && x.date === d);
   const goal = targets(doc, p, d);
@@ -210,6 +417,7 @@ function diary(doc, p, d) {
       id: f.id, name: f.name, amount: f.amount, grams: f.grams, kcal: f.kcal, protein_g: f.p, carbs_g: f.c, fat_g: f.f,
     }))])),
     exercise: ex.map((x) => ({ id: x.id, name: x.name, minutes: x.minutes, kcal: x.kcal })),
+    water: water(doc, p, d),
     week: (() => {
       const w = weekBalance(doc, p, d);
       return { from: w.start, to: w.end, budget_kcal: w.weekly, over_budget_kcal: Math.round(w.surplus), aim_kcal_per_day_for_rest_of_week: w.surplus > 0 ? w.perDay : null, reminder: weekNote(w, new Date(`${d}T00:00:00Z`).toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" })) };
@@ -220,15 +428,159 @@ function diary(doc, p, d) {
   };
 }
 
+function water(doc, p, d) {
+  const list = (doc.water ?? []).filter((x) => x.person === p && x.date === d);
+  const drunk = list.reduce((s, x) => s + x.ml, 0);
+  const goal = doc.profiles[p]?.waterMl || 2000;
+  return { drunk_ml: drunk, goal_ml: goal, left_ml: Math.max(0, goal - drunk), entries: list.map((x) => ({ id: x.id, ml: x.ml })) };
+}
+
+// Gym workouts, newest first, and each exercise's history.
+const workoutsOf = (doc, p) => (doc.workouts ?? []).filter((w) => w.person === p).sort((a, b) => b.date.localeCompare(a.date) || b.t - a.t);
+const setsOut = (sets) => sets.map((s) => (s.kg ? { reps: s.reps, kg: s.kg } : { reps: s.reps }));
+// Treadmill calories from speed, incline and weight (ACSM walking/running equations).
+function cardioKcal(c, kg) {
+  const min = Number(c.minutes), kmh = Number(c.kmh) > 0 ? Number(c.kmh) : Number(c.km) > 0 && min > 0 ? Number(c.km) / (min / 60) : 0;
+  if (!(kmh > 0 && min > 0 && kg)) return null;
+  const v = (kmh * 1000) / 60, grade = (Number(c.incline) || 0) / 100;
+  const walk = 0.1 * v + 1.8 * v * grade + 3.5, run = 0.2 * v + 0.9 * v * grade + 3.5;
+  const vo2 = kmh <= 6.5 ? walk : kmh >= 8 ? run : walk + ((run - walk) * (kmh - 6.5)) / 1.5;
+  return Math.round(((vo2 * kg) / 1000) * 5 * min);
+}
+const cardioOut = (c) => ({ minutes: c.minutes, km: c.km, kmh: c.kmh, incline: c.incline, hr_avg: c.hrAvg, hr_max: c.hrMax, kcal: c.kcal });
+const workoutOut = (w) => ({
+  ...(w.circuit ? { circuit: true } : {}),
+  id: w.id, date: w.date, name: w.name || undefined, minutes: w.minutes ?? undefined, kcal: w.minutes ? w.kcal : undefined,
+  note: w.note || undefined, exercises: w.items.map((x) => ({ name: x.name, ...(x.note ? { settings: x.note } : {}), ...(x.baseKg != null ? { base_kg: x.baseKg } : {}), ...(x.feel ? { feel: x.feel } : {}), ...(x.comment ? { notes: x.comment } : {}), ...(x.cardio ? { cardio: cardioOut(x.cardio) } : { sets: setsOut(x.sets) }) })),
+});
+const bestSet = (sets) => sets.reduce((b, s) => !b || (s.kg || 0) > (b.kg || 0) || ((s.kg || 0) === (b.kg || 0) && s.reps > b.reps) ? s : b, null);
+function exerciseIndex(doc, p) {
+  const map = new Map();
+  for (const w of workoutsOf(doc, p)) for (const x of w.items) {
+    const k = x.name.trim().toLowerCase();
+    if (!map.has(k)) map.set(k, { name: x.name, entries: [] });
+    map.get(k).entries.push({ date: w.date, workout: w.name || undefined, settings: x.note || undefined, base_kg: x.baseKg ?? undefined, feel: x.feel || undefined, notes: x.comment || undefined, workout_note: w.note || undefined, ...(x.cardio ? { cardio: x.cardio } : {}), sets: x.sets });
+  }
+  return map;
+}
+function workouts(doc, p, { exercise, limit } = {}) {
+  const index = exerciseIndex(doc, p);
+  if (exercise) {
+    const x = index.get(String(exercise).trim().toLowerCase());
+    if (!x) throw new ToolError(`${p} hasn't logged ${exercise}. Exercises logged: ${[...index.values()].map((e) => e.name).join(", ") || "none yet"}`);
+    const best = bestSet(x.entries.flatMap((e) => e.sets));
+    return { person: p, exercise: x.name, times_done: x.entries.length, best_set: best && setsOut([best])[0], history: x.entries.map((e) => (e.cardio ? { ...e, cardio: cardioOut(e.cardio), sets: undefined } : { ...e, sets: setsOut(e.sets) })) };
+  }
+  const n = Math.min(50, Math.max(1, Math.round(Number(limit) || 10)));
+  return {
+    person: p,
+    recent: workoutsOf(doc, p).slice(0, n).map(workoutOut),
+    exercises: [...index.values()].map((x) => {
+      const best = bestSet(x.entries.flatMap((e) => e.sets));
+      return { name: x.name, settings: x.entries.find((e) => e.settings)?.settings, base_kg: x.entries.find((e) => e.base_kg != null)?.base_kg, times_done: x.entries.length, last: { date: x.entries[0].date, ...(x.entries[0].cardio ? { cardio: cardioOut(x.entries[0].cardio) } : { sets: setsOut(x.entries[0].sets) }), feel: x.entries[0].feel, notes: x.entries[0].notes, workout_note: x.entries[0].workout_note }, best_set: best && setsOut([best])[0] };
+    }),
+    app: "https://japan-trip-budget.netlify.app/fitness/#workouts",
+  };
+}
+
 // Applies one diary change as the page would, signed "Claude".
 async function change(body) {
-  const doc = await updateDoc({ key: FITNESS_KEY, defaultDoc, normalize, by: "Claude", mutate: (d) => applyOp(d, body, "Claude") })
+  return changeDoc({ key: FITNESS_KEY, defaultDoc, normalize, applyOp }, body);
+}
+
+const EXPENSES = { key: DAILY_KEY, defaultDoc: defaultDailyDoc, normalize: normalizeDaily, applyOp: applyDailyOp };
+
+async function changeDoc({ key, defaultDoc, normalize, applyOp }, body) {
+  const doc = await updateDoc({ key, defaultDoc, normalize, by: "Claude", mutate: (d) => applyOp(d, body, "Claude") })
     .catch((err) => {
       throw err.status ? new ToolError(err.message) : err; // fail() from applyOp: a message for Claude
     });
-  if (!doc) throw new ToolError("The diary is busy, try again.");
-  await notifyChange(FITNESS_KEY, body, "Claude", doc);
+  if (!doc) throw new ToolError("The app is busy, try again.");
+  await notifyChange(key, body, "Claude", doc);
   return doc;
+}
+
+async function readExpenses() {
+  const stored = await liveStore().get(DAILY_KEY, { type: "json" });
+  return stored ? normalizeDaily(stored) : defaultDailyDoc();
+}
+
+const nowTime = () => new Intl.DateTimeFormat("en-GB", { timeZone: TZ, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date());
+const shiftDay = (d, n) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
+const BRISTOL = ["", "separate hard lumps", "lumpy sausage", "sausage with cracks", "smooth soft sausage", "soft blobs", "mushy ragged pieces", "watery"];
+const dollars = (cents) => Math.round(cents) / 100;
+
+function poopOut(x) {
+  return { id: x.id, date: x.date, time: x.time || null, type: x.type, looks_like: BRISTOL[x.type], note: x.note || undefined };
+}
+
+function toiletLog(doc, p, days) {
+  const to = today();
+  const from = shiftDay(to, -(Math.min(Math.max(Math.round(Number(days) || 7), 1), 90) - 1));
+  const list = (doc.toilet ?? []).filter((x) => x.person === p && x.date >= from && x.date <= to)
+    .sort((a, b) => b.date.localeCompare(a.date) || (b.time || "").localeCompare(a.time || "") || b.t - a.t);
+  const perDay = {};
+  for (const x of list) perDay[x.date] = (perDay[x.date] ?? 0) + 1;
+  return { person: p, from, to, visits: list.length, per_day: perDay, entries: list.map(poopOut), app: "https://japan-trip-budget.netlify.app/toilet/" };
+}
+
+function categoryOf(doc, value) {
+  const v = str(value, 40).toLowerCase();
+  const cat = doc.categories.find((c) => c.id === v) ?? doc.categories.find((c) => c.name.toLowerCase() === v) ??
+    doc.categories.find((c) => v && (c.name.toLowerCase().includes(v) || c.id.includes(v)));
+  if (!cat) throw new ToolError(`Unknown category. Use one of: ${doc.categories.map((c) => `${c.id} (${c.name})`).join(", ")}`);
+  return cat;
+}
+
+function cardOf(doc, value, owner) {
+  if (!value) return null;
+  const v = str(value, 80).toLowerCase();
+  const byId = doc.cards.find((c) => c.id === value);
+  if (byId) return byId;
+  const matches = doc.cards.filter((c) => c.name.toLowerCase() === v).concat(doc.cards.filter((c) => c.name.toLowerCase().includes(v) && c.name.toLowerCase() !== v));
+  const card = matches.find((c) => c.owner === owner) ?? matches[0];
+  if (!card) throw new ToolError(`Unknown card. Use one of: ${doc.cards.map((c) => `${c.owner}'s ${c.name}`).join(", ") || "(no cards set up; leave card out)"}`);
+  return card;
+}
+
+function expenseOut(doc, i) {
+  const cat = doc.categories.find((c) => c.id === i.cat);
+  const card = i.card && doc.cards.find((c) => c.id === i.card);
+  return {
+    id: i.id, date: i.date, kind: i.kind, amount_sgd: dollars(i.a), category: cat ? `${cat.emoji} ${cat.name}` : i.cat, note: i.note || undefined,
+    ...(i.kind === "personal" ? { owner: i.owner } : { paid_by: i.paidBy, split: i.shares }),
+    ...(card ? { card: `${card.owner}'s ${card.name}` } : {}),
+  };
+}
+
+function expenses(doc, { from, to, person }) {
+  const end = to ? dayOf(to) : today();
+  const start = from ? dayOf(from) : `${end.slice(0, 8)}01`;
+  const items = doc.items.filter((i) => i.date >= start && i.date <= end &&
+    (!person || (i.kind === "shared" ? true : i.owner === person)))
+    .sort((a, b) => b.date.localeCompare(a.date) || b.t - a.t);
+  // Each person's spending: their personal expenses plus their share of shared ones.
+  const spent = Object.fromEntries(doc.people.map((p) => [p, 0]));
+  const byCat = {};
+  for (const i of items) {
+    const cat = doc.categories.find((c) => c.id === i.cat)?.name ?? i.cat;
+    byCat[cat] = (byCat[cat] ?? 0) + i.a;
+    if (i.kind === "personal") spent[i.owner] = (spent[i.owner] ?? 0) + i.a;
+    else for (const [p, f] of Object.entries(i.shares ?? {})) spent[p] = (spent[p] ?? 0) + i.a * f;
+  }
+  const round = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, dollars(v)]));
+  return {
+    from: start, to: end, currency: "SGD",
+    people: doc.people,
+    categories: doc.categories.map((c) => ({ id: c.id, name: c.name, emoji: c.emoji })),
+    cards: doc.cards.map((c) => ({ id: c.id, name: c.name, owner: c.owner, kind: c.kind ?? "card", for_categories: c.cats })),
+    total_sgd: dollars(items.reduce((s, i) => s + i.a, 0)),
+    spent_per_person_sgd: round(person ? { [person]: spent[person] ?? 0 } : spent),
+    per_category_sgd: round(byCat),
+    expenses: items.slice(0, 200).map((i) => expenseOut(doc, i)),
+    ...(items.length > 200 ? { note: `Showing the latest 200 of ${items.length}; ask for a shorter range.` } : {}),
+    app: "https://japan-trip-budget.netlify.app/daily/",
+  };
 }
 
 const foodFromTool = (f) => ({
@@ -284,6 +636,127 @@ async function callTool(name, args = {}) {
       const doc = await change({ op: "addExercise", person: p, date: d, name: args.name, minutes: args.minutes, kcal: Math.round(Number(args.kcal) || 0), note: args.note ?? "" });
       return { saved: true, day: diary(doc, p, d) };
     }
+    case "delete_exercise": {
+      const pre = await readDoc();
+      const x = pre.exercises.find((e) => e.id === args.id);
+      if (!x) throw new ToolError("No exercise with that id");
+      const doc = await change({ op: "deleteExercise", id: x.id });
+      return { deleted: x.name, day: diary(doc, x.person, x.date) };
+    }
+    case "log_workout": {
+      const pre = await readDoc();
+      const old = args.id ? (pre.workouts ?? []).find((w) => w.id === args.id) : null;
+      if (args.id && !old) throw new ToolError("No workout with that id");
+      const p = old ? old.person : personOf(pre, args.person);
+      const d = args.date ? dayOf(args.date) : old?.date ?? dayOf();
+      const cardios = (Array.isArray(args.exercises) ? args.exercises : []).map((x) => x?.cardio).filter(Boolean);
+      const cardioMin = cardios.reduce((s, c) => s + (Number(c.minutes) || 0), 0);
+      const minutes = Number(args.minutes) > 0 ? Math.round(Number(args.minutes)) : cardioMin ? Math.round(cardioMin) : "";
+      const kg = pre.weights.filter((w) => w.person === p && w.date <= d).sort((a, b) => a.date.localeCompare(b.date)).at(-1)?.kg;
+      for (const c of cardios) if (c.kcal == null || c.kcal === "") { const est = cardioKcal(c, kg); if (est != null) c.kcal = est; }
+      let kcal = "";
+      if (minutes) {
+        if (args.kcal != null && args.kcal !== "") kcal = Math.round(Number(args.kcal) || 0);
+        else {
+          const cardioKcalSum = cardios.reduce((s, c) => s + (Number(c.kcal) || 0), 0);
+          kcal = kg || cardioKcalSum ? Math.round(cardioKcalSum + (kg ? (5 * kg * Math.max(0, minutes - cardioMin)) / 60 : 0)) : 0; // MET 5 for weight training
+        }
+      }
+      const items = (Array.isArray(args.exercises) ? args.exercises : []).map((x) => ({
+        name: x?.name, note: x?.note ?? x?.settings ?? "", baseKg: x?.base_kg ?? x?.baseKg ?? "", feel: x?.feel ?? "", comment: x?.comment ?? x?.notes ?? "",
+        ...(x?.cardio ? { cardio: { ...x.cardio, hrAvg: x.cardio.hr_avg ?? x.cardio.hrAvg, hrMax: x.cardio.hr_max ?? x.cardio.hrMax } } : {}), sets: (Array.isArray(x?.sets) ? x.sets : []).map((s) => ({ reps: s?.reps, kg: s?.kg ?? "" })),
+      }));
+      const doc = await change({ op: "saveWorkout", id: old?.id, person: p, date: d, name: args.name ?? old?.name ?? "", minutes, kcal, note: args.note ?? old?.note ?? "", circuit: args.circuit ?? old?.circuit ?? false, items });
+      const saved = old ? doc.workouts.find((w) => w.id === old.id) : doc.workouts.at(-1);
+      return { saved: true, workout: workoutOut(saved), day: minutes ? diary(doc, p, d) : undefined, app: "https://japan-trip-budget.netlify.app/fitness/#workouts" };
+    }
+    case "get_workouts": {
+      const doc = await readDoc();
+      return workouts(doc, personOf(doc, args.person), { exercise: args.exercise, limit: args.limit });
+    }
+    case "delete_workout": {
+      const pre = await readDoc();
+      const w = (pre.workouts ?? []).find((x) => x.id === args.id);
+      if (!w) throw new ToolError("No workout with that id");
+      await change({ op: "deleteWorkout", id: w.id });
+      return { deleted: w.name || `workout on ${w.date}`, person: w.person, date: w.date };
+    }
+    case "log_water": {
+      const pre = await readDoc();
+      const p = personOf(pre, args.person);
+      const d = dayOf(args.date);
+      const doc = await change({ op: "addWater", person: p, date: d, ml: Math.round(Number(args.ml) || 0) });
+      return { saved: true, person: p, date: d, ...water(doc, p, d) };
+    }
+    case "delete_water": {
+      const pre = await readDoc();
+      const x = (pre.water ?? []).find((w) => w.id === args.id);
+      if (!x) throw new ToolError("No water entry with that id");
+      const doc = await change({ op: "deleteWater", id: x.id });
+      return { deleted_ml: x.ml, ...water(doc, x.person, x.date) };
+    }
+    case "log_poop": {
+      const pre = await readDoc();
+      const p = personOf(pre, args.person);
+      const d = dayOf(args.date);
+      if (![1, 2, 3, 4, 5, 6, 7].includes(Number(args.type))) throw new ToolError("type must be 1-7 on the Bristol stool scale");
+      const time = args.time ? str(args.time, 5).padStart(5, "0") : d === today() ? nowTime() : "";
+      const before = new Set((pre.toilet ?? []).map((x) => x.id));
+      const doc = await change({ op: "addBowel", person: p, date: d, time, type: args.type, note: args.note ?? "" });
+      const added = doc.toilet.find((x) => !before.has(x.id) && x.person === p && x.date === d);
+      return { logged: added ? poopOut(added) : true, today: d === today() ? doc.toilet.filter((x) => x.person === p && x.date === d).length : undefined, recent: toiletLog(doc, p, 7).per_day };
+    }
+    case "get_toilet_log": {
+      const doc = await readDoc();
+      return toiletLog(doc, personOf(doc, args.person), args.days);
+    }
+    case "delete_poop": {
+      const pre = await readDoc();
+      const x = (pre.toilet ?? []).find((e) => e.id === args.id);
+      if (!x) throw new ToolError("No toilet entry with that id");
+      await change({ op: "deleteBowel", id: x.id });
+      return { deleted: poopOut(x), person: x.person };
+    }
+    case "get_expenses": {
+      const doc = await readExpenses();
+      return expenses(doc, { from: args.from, to: args.to, person: args.person ? personOf(doc, args.person) : null });
+    }
+    case "log_expense": {
+      const pre = await readExpenses();
+      const kind = args.kind === "shared" ? "shared" : "personal";
+      const cat = categoryOf(pre, args.category);
+      const amount = Number(args.amount);
+      if (!(amount > 0)) throw new ToolError("amount must be more than 0 (SGD dollars)");
+      const owner = kind === "personal" ? personOf(pre, args.owner) : null;
+      const paidBy = kind === "shared" && args.paid_by ? personOf(pre, args.paid_by) : null;
+      const card = cardOf(pre, args.card, owner ?? paidBy);
+      if (kind === "shared" && !paidBy && !card) throw new ToolError("For a shared expense, say who paid (paid_by) or which card.");
+      let shares;
+      if (kind === "shared" && args.split && typeof args.split === "object") {
+        shares = {};
+        for (const [name, f] of Object.entries(args.split)) shares[personOf(pre, name)] = Number(f);
+      }
+      const body = {
+        op: "addItem", kind, date: dayOf(args.date), cat: cat.id, a: Math.round(amount * 100), note: args.note ?? "",
+        ...(owner ? { owner } : {}), ...(paidBy ? { paidBy } : {}), ...(shares ? { shares } : {}), ...(card ? { card: card.id } : {}),
+      };
+      const before = new Set(pre.items.map((i) => i.id));
+      const doc = await changeDoc(EXPENSES, body);
+      const added = doc.items.find((i) => !before.has(i.id));
+      const month = expenses(doc, { from: `${body.date.slice(0, 8)}01`, to: body.date, person: owner ?? undefined });
+      return {
+        logged: added ? expenseOut(doc, added) : true,
+        ...(card && owner && card.owner !== owner ? { heads_up: `${card.owner}'s card paid, so ${owner} owes ${card.owner} for it.` } : {}),
+        month_so_far: { from: month.from, to: month.to, spent_per_person_sgd: month.spent_per_person_sgd, per_category_sgd: month.per_category_sgd },
+      };
+    }
+    case "delete_expense": {
+      const pre = await readExpenses();
+      const i = pre.items.find((x) => x.id === args.id);
+      if (!i) throw new ToolError("No expense with that id");
+      await changeDoc(EXPENSES, { op: "deleteItem", id: i.id });
+      return { deleted: expenseOut(pre, i) };
+    }
     case "find_saved_foods": {
       const doc = await readDoc();
       const q = String(args.query ?? "").toLowerCase().trim();
@@ -303,6 +776,13 @@ async function callTool(name, args = {}) {
       return lookup("USDA FoodData Central", () => lookupUsda(args));
     case "lookup_open_food_facts":
       return lookup("Open Food Facts", () => lookupFood({ barcode: args.barcode ?? "", query: args.query ?? "" }));
+    case "gemini_nutrition":
+      if (!geminiEnabled()) throw new ToolError(`Unknown tool ${name}`);
+      try {
+        return await geminiNutrition(args);
+      } catch (err) {
+        throw new ToolError(`Couldn't get numbers from Gemini (${err.message}). Use lookup_usda, lookup_open_food_facts or web search instead, and tell the person.`);
+      }
     default:
       throw new ToolError(`Unknown tool ${name}`);
   }
@@ -328,12 +808,12 @@ async function handle(msg) {
         protocolVersion: PROTOCOLS.includes(params?.protocolVersion) ? params.protocolVersion : PROTOCOLS[0],
         capabilities: { tools: { listChanged: false } },
         serverInfo: SERVER,
-        instructions: INSTRUCTIONS,
+        instructions: instructions(),
       });
     case "ping":
       return rpcResult(id, {});
     case "tools/list":
-      return rpcResult(id, { tools: TOOLS });
+      return rpcResult(id, { tools: tools() });
     case "tools/call": {
       try {
         const out = await callTool(params?.name, params?.arguments);

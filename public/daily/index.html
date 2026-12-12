@@ -11,6 +11,7 @@
   <link rel="icon" type="image/png" href="/icons/favicon-64.png?v=4" />
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=4" />
   <link rel="stylesheet" href="/style.css" />
+  <link rel="stylesheet" href="/tour/tour.css" />
   <script src="/theme.js"></script>
 </head>
 <body class="daily">
@@ -63,17 +64,72 @@
     <div class="tx-days" id="txList" data-view="home" aria-live="polite"></div>
 
     <!-- 📊 Overview: cards, the summary and the daily table -->
-    <div class="month-bar" data-view="overview cards">
+    <div class="month-bar" data-view="overview cards income invest">
       <button type="button" class="icon-btn" id="prevMonth" aria-label="Previous month">‹</button>
       <h2 id="monthTitle">This month</h2>
       <button type="button" class="icon-btn" id="nextMonth" aria-label="Next month">›</button>
     </div>
+
+    <!-- 💰 Income: what came in, fixed expenses, savings and the surplus left over -->
+    <section class="panel surplus" data-view="income" aria-labelledby="surplusTotal">
+      <h2 class="surplus-h">Surplus</h2>
+      <p class="flow-total" id="surplusTotal"></p>
+      <p class="muted" id="surplusLabel"></p>
+      <div class="surplus-bar" id="surplusBar" role="img"></div>
+      <ol class="surplus-steps" id="surplusSteps"></ol>
+      <p class="surplus-note" id="surplusNote"></p>
+    </section>
+
+    <section class="panel" data-view="income">
+      <div class="panel-head">
+        <div><h2>💰 Income</h2><p class="muted small">Money that came in this month.</p></div>
+        <div class="head-actions"><button class="btn" type="button" id="addIncomeBtn">＋ Add income</button></div>
+      </div>
+      <ul class="tx-card" id="incomeList"></ul>
+    </section>
+
+    <section class="panel" id="incomeYearPanel" data-view="income">
+      <div class="panel-head">
+        <div><h2 id="incomeYearH">📅 Income by year</h2><p class="muted small" id="incomeYearSub"></p></div>
+      </div>
+      <div class="flow-chips" id="incomeYears" role="radiogroup" aria-label="Year"></div>
+      <div class="flow-pills income-pills" id="incomeYearPills"></div>
+      <div class="guide-wrap"><table class="card-guide months-table" id="incomeYearTable"></table></div>
+    </section>
+
+    <section class="panel" data-view="income">
+      <div class="panel-head">
+        <div><h2>🏠 Fixed expenses</h2><p class="muted small">Bills that come every month, like rent, phone or insurance, or a one-off for this month. Don't also add them as expenses, or they'll count twice.</p></div>
+        <div class="head-actions"><button class="btn" type="button" data-add-budget="fixed">＋ Add fixed expense</button></div>
+      </div>
+      <ul class="tx-card" id="fixedList"></ul>
+    </section>
+
+    <section class="panel" data-view="income">
+      <div class="panel-head">
+        <div><h2>🐷 Savings</h2><p class="muted small">What you set aside each month. Savings come out before anything goes to the surplus.</p></div>
+        <div class="head-actions"><button class="btn" type="button" data-add-budget="saving">＋ Add savings</button></div>
+      </div>
+      <ul class="tx-card" id="savingList"></ul>
+    </section>
 
     <section class="cards" aria-label="Summary" data-view="overview">
       <article class="card"><h2 id="c1Label">Spent this month</h2><p class="big" id="c1"></p><p class="muted" id="c1Sub"></p></article>
       <article class="card"><h2 id="c2Label">Average per day</h2><p class="big" id="c2"></p><p class="muted" id="c2Sub"></p></article>
       <article class="card"><h2 id="c3Label">Top category</h2><p class="big" id="c3"></p><p class="muted" id="c3Sub"></p></article>
       <article class="card"><h2 id="c4Label">Last month</h2><p class="big" id="c4"></p><p class="muted" id="c4Sub"></p></article>
+    </section>
+
+    <!-- Budget check: spending and saving in the five groups against their share of income -->
+    <section class="panel budget-check" id="budgetPanel" data-view="overview" data-only="personal">
+      <div class="panel-head">
+        <div>
+          <h2>Budget check</h2>
+          <p class="muted small" id="budgetNote"></p>
+        </div>
+        <button type="button" class="btn ghost" id="budgetSettings">⚙️ Income &amp; groups</button>
+      </div>
+      <div class="guide-wrap"><table class="card-guide budget-table" id="budgetTable"></table></div>
     </section>
 
     <nav class="fold-tabs" aria-label="More details" data-view="overview">
@@ -99,6 +155,41 @@
     <section class="panel fold" id="paymentsPanel" data-view="overview" hidden>
       <h2>Payments between you</h2>
       <ul class="items-list" id="payments"></ul>
+    </section>
+
+    <!-- 📈 Invest: a separate tracker for money put into investments, savings and debt -->
+    <section class="cards" aria-label="Investments" data-view="invest">
+      <article class="card"><h2 id="i1Label">Invested this month</h2><p class="big" id="i1"></p><p class="muted" id="i1Sub"></p></article>
+      <article class="card"><h2>Monthly target</h2><p class="big" id="i2"></p><p class="muted" id="i2Sub"></p><div class="meter" id="i2Meter"><span></span></div></article>
+      <article class="card"><h2 id="i3Label">This year</h2><p class="big" id="i3"></p><p class="muted" id="i3Sub"></p></article>
+      <article class="card"><h2>Total invested</h2><p class="big" id="i4"></p><p class="muted" id="i4Sub"></p></article>
+    </section>
+
+    <section class="panel" data-view="invest">
+      <div class="panel-head">
+        <div>
+          <h2>By goal</h2>
+          <p class="muted small" id="investGoalNote"></p>
+        </div>
+        <button class="btn" type="button" id="addInvestBtn">＋ Add investment</button>
+      </div>
+      <ul class="invest-goals" id="investGoals"></ul>
+    </section>
+
+    <section class="panel" data-view="invest">
+      <h2 id="investSummaryTitle">Investment summary</h2>
+      <p class="muted small" id="investMonthTotal"></p>
+      <ul class="cat-legend invest-types" id="investMonthTypes"></ul>
+    </section>
+
+    <section class="panel" data-view="invest">
+      <h2>By type <span class="muted small">(all time)</span></h2>
+      <ul class="cat-legend invest-types" id="investTypes"></ul>
+    </section>
+
+    <section class="panel" data-view="invest">
+      <h2 id="investListTitle">This month</h2>
+      <div class="tx-days" id="investList"></div>
     </section>
 
     <section class="panel" id="cardsPanel" data-view="cards">
@@ -144,12 +235,24 @@
 
   <nav class="bottom-nav" aria-label="Views">
     <button type="button" data-view-btn="home"><span aria-hidden="true">🧾</span>Spending</button>
+    <button type="button" data-view-btn="income"><span aria-hidden="true">💰</span>Income</button>
     <button type="button" data-view-btn="overview"><span aria-hidden="true">📊</span>Overview</button>
+    <button type="button" data-view-btn="invest"><span aria-hidden="true">📈</span>Invest</button>
     <button type="button" data-view-btn="cards"><span aria-hidden="true">💳</span>Cards</button>
     <button type="button" id="settingsBtn"><span aria-hidden="true">⚙️</span>Settings</button>
   </nav>
 
-  <button class="fab" type="button" data-add aria-label="Add expense">＋</button>
+  <button class="fab add-fab" type="button" id="addFab" aria-label="Add" aria-controls="addMenu"><i aria-hidden="true">＋</i></button>
+  <!-- The ＋ fans out these pills -->
+  <div class="add-menu add-menu-corner" id="addMenu" hidden>
+    <div class="add-scrim" data-close></div>
+    <nav class="add-pills" aria-label="Add">
+      <button type="button" class="add-pill" data-quick="invest"><span>📈</span>Investment</button>
+      <button type="button" class="add-pill" data-quick="payment"><span>🔁</span>Record a payment</button>
+      <button type="button" class="add-pill" data-quick="income"><span>💰</span>Income</button>
+      <button type="button" class="add-pill" data-quick="personal"><span>💸</span>Expense</button>
+    </nav>
+  </div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
   <dialog id="addDlg">
@@ -158,6 +261,7 @@
       <div class="seg kind-switch" id="kindSwitch" role="radiogroup" aria-label="Expense or income">
         <label><input type="radio" name="entryKind" value="expense" checked /><span>💸 Expense</span></label>
         <label><input type="radio" name="entryKind" value="income" /><span>💰 Income</span></label>
+        <label><input type="radio" name="entryKind" value="invest" /><span>📈 Invest</span></label>
       </div>
       <label>Date <input name="date" type="date" required /></label>
       <fieldset class="cat-pick">
@@ -170,6 +274,13 @@
         <legend>Paid with</legend>
         <div class="cat-choices" id="cardChoices" role="radiogroup" aria-label="Paid with"></div>
         <p class="convert" id="cardNote"></p>
+      </fieldset>
+      <fieldset class="cat-pick">
+        <legend>Shared?</legend>
+        <div class="seg shared-switch" id="sharedSwitch" role="radiogroup" aria-label="Is this expense shared">
+          <label><input type="radio" name="entryShared" value="personal" checked /><span>🙋 Personal</span></label>
+          <label><input type="radio" name="entryShared" value="shared" /><span>🤝 Shared</span></label>
+        </div>
       </fieldset>
       <fieldset class="cat-pick" data-kind="personal">
         <legend>Whose expense</legend>
@@ -199,6 +310,7 @@
   <dialog id="incomeDlg">
     <form id="incomeForm">
       <h2 id="incomeTitle">Add income</h2>
+      <div class="payslip" id="incomePayslip" hidden></div>
       <label>Date <input name="date" type="date" required /></label>
       <fieldset class="cat-pick">
         <legend>What is it</legend>
@@ -219,6 +331,63 @@
         <button class="btn ghost danger" type="button" id="incomeDelete" hidden>🗑 Delete</button>
         <button class="btn ghost" type="button" id="incomeCancel">Cancel</button>
         <button class="btn" type="submit" id="incomeSubmit">Add income</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="investDlg">
+    <form id="investForm">
+      <h2 id="investTitle">Add investment</h2>
+      <label>Date <input name="date" type="date" required /></label>
+      <fieldset class="cat-pick">
+        <legend>What is it</legend>
+        <div class="cat-choices" id="investTypeChoices" role="radiogroup" aria-label="Kind of investment"></div>
+      </fieldset>
+      <p class="muted small">Counts toward 🌱 long-term savings / investment (15% of income).</p>
+      <label>Amount (S$) <input name="amount" inputmode="decimal" autocomplete="off" placeholder="0.00" required /></label>
+      <label>Where, optional <input name="where" maxlength="40" placeholder="e.g. IBKR, Syfe, CPF SA, home loan" autocomplete="off" /></label>
+      <label>Note, optional <input name="note" maxlength="80" placeholder="e.g. monthly DCA into STI ETF" autocomplete="off" /></label>
+      <fieldset class="cat-pick">
+        <legend>Whose</legend>
+        <div class="cat-choices" id="investOwners" role="radiogroup" aria-label="Whose investment"></div>
+      </fieldset>
+      <div class="dlg-actions">
+        <button class="btn ghost danger" type="button" id="investDelete" hidden>🗑 Delete</button>
+        <button class="btn ghost" type="button" id="investCancel">Cancel</button>
+        <button class="btn" type="submit" id="investSubmit">Add investment</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="budgetDlg">
+    <form id="budgetForm">
+      <h2 id="budgetTitle">Add fixed expense</h2>
+      <fieldset class="cat-pick">
+        <legend>What is it</legend>
+        <div class="seg" role="radiogroup" aria-label="Fixed expense or savings">
+          <label><input type="radio" name="budgetKind" value="fixed" checked /><span>🏠 Fixed expense</span></label>
+          <label><input type="radio" name="budgetKind" value="saving" /><span>🐷 Savings</span></label>
+        </div>
+      </fieldset>
+      <label>Name <input name="name" maxlength="40" required autocomplete="off" placeholder="e.g. Rent, Phone bill, Emergency fund" /></label>
+      <label>Amount (S$) <input name="amount" inputmode="decimal" autocomplete="off" placeholder="0.00" required /></label>
+      <fieldset class="cat-pick">
+        <legend>How often</legend>
+        <div class="seg" role="radiogroup" aria-label="How often">
+          <label><input type="radio" name="budgetOnce" value="monthly" checked /><span>Every month</span></label>
+          <label><input type="radio" name="budgetOnce" value="once" /><span id="budgetOnceLabel">Only this month</span></label>
+        </div>
+        <p class="muted small" id="budgetFromNote"></p>
+      </fieldset>
+      <fieldset class="cat-pick">
+        <legend>Whose</legend>
+        <div class="cat-choices" id="budgetOwners" role="radiogroup" aria-label="Whose"></div>
+      </fieldset>
+      <div class="dlg-actions">
+        <button class="btn ghost danger" type="button" id="budgetDelete" hidden>🗑 Delete</button>
+        <button class="btn ghost" type="button" id="budgetStop" hidden>🛑 Stop</button>
+        <button class="btn ghost" type="button" id="budgetCancel">Cancel</button>
+        <button class="btn" type="submit" id="budgetSubmit">Add</button>
       </div>
     </form>
   </dialog>
@@ -282,11 +451,20 @@
       <div class="dlg-actions"><button class="btn" type="submit">Save names</button></div>
     </form>
     <hr />
-    <h3>Categories</h3>
+    <h3 id="budgetHeading">Budget check</h3>
+    <p class="muted small">Benchmarks are a share of each month's income: 55% non-negotiables, 5% surplus, 10% debt (or investment if no debt), 15% short-term and 15% long-term savings or investment. Income is the salary you record as 💰 Income, plus gifts, winnings and other income (not transfers or refunds). In a month with no salary recorded, the take-home pay below is used instead.</p>
+    <form id="budgetIncomeForm">
+      <div class="row" id="budgetInputs"></div>
+      <div class="dlg-actions"><button class="btn" type="submit">Save incomes</button></div>
+    </form>
+    <hr />
+    <h3 id="catHeading">Categories</h3>
+    <p class="muted small">Pick the budget group each category counts toward.</p>
     <ul class="cat-list" id="catList"></ul>
     <form id="catForm" class="row cat-add">
       <input name="emoji" maxlength="8" placeholder="☕" class="emoji-in" aria-label="Emoji" />
       <input name="name" maxlength="40" placeholder="New category" required aria-label="Category name" />
+      <select name="bucket" aria-label="Budget group" id="catAddBucket"></select>
       <button class="btn" type="submit">Add</button>
     </form>
     <hr />
@@ -330,5 +508,7 @@
 
   <script src="/daily/daily.js" type="module"></script>
   <script src="/notify.js" type="module"></script>
+  <script src="/tour/tour.js" defer></script>
+  <script src="/tour/tours.js" defer></script>
 </body>
 </html>

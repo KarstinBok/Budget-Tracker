@@ -1,5 +1,5 @@
 # Life Kalicc — Feature Log
-Version 1.0.0 · Last updated 2026-12-12 · 171 features
+Version 1.0.0 · Last updated 2026-12-12 · 214 features
 
 <!-- Generated from public/data/features.js by `npm run features:md`. Don't edit by hand. -->
 
@@ -13,50 +13,56 @@ Version 1.0.0 · Last updated 2026-12-12 · 171 features
 - Auth: None; optional shared passcode and a per-device name
 - Styling: One hand-written stylesheet (public/style.css) with CSS variables, light and dark
 - Mobile: Installable PWA + Android WebView app (Gradle, GitHub Actions)
-- AI: Anthropic Claude API; MCP connector for the Claude app
+- AI: Anthropic Claude API; Google Gemini API; MCP connector for the Claude app
 
 ## Summary
 | Category | Count | Live | Partial/Planned |
 |---|---|---|---|
-| Frontend — Pages & Navigation | 12 | 12 | 0 |
-| Frontend — UI & Interactions | 61 | 61 | 0 |
+| Frontend — Pages & Navigation | 15 | 15 | 0 |
+| Frontend — UI & Interactions | 76 | 76 | 0 |
 | Frontend — State & Client Storage | 6 | 6 | 0 |
 | Authentication & Authorisation | 3 | 3 | 0 |
-| Backend — API & Server Logic | 23 | 23 | 0 |
-| Backend — MCP / Agent Tools | 10 | 10 | 0 |
+| Backend — API & Server Logic | 27 | 27 | 0 |
+| Backend — MCP / Agent Tools | 23 | 23 | 0 |
 | Data & Database | 6 | 6 | 0 |
 | Integrations & Third-party Services | 5 | 5 | 0 |
-| AI / ML | 4 | 4 | 0 |
-| Notifications & Messaging | 3 | 3 | 0 |
-| Security & Privacy | 8 | 8 | 0 |
+| AI / ML | 6 | 6 | 0 |
+| Notifications & Messaging | 4 | 4 | 0 |
+| Security & Privacy | 10 | 10 | 0 |
 | Performance & Offline | 7 | 7 | 0 |
-| Native App (Android) | 5 | 5 | 0 |
+| Native App (Android) | 6 | 6 | 0 |
 | Accessibility & Localisation | 4 | 4 | 0 |
 | Analytics & Logging | 2 | 2 | 0 |
-| Infrastructure & Deployment | 6 | 6 | 0 |
+| Infrastructure & Deployment | 7 | 7 | 0 |
 | Developer Tooling & Testing | 3 | 3 | 0 |
-| Planned / Partial | 3 | 0 | 3 |
-| **Total** | **171** | **168** | **3** |
+| Planned / Partial | 4 | 0 | 4 |
+| **Total** | **214** | **210** | **4** |
 
 ## Frontend — Pages & Navigation
+- **✨ What's new** (`live`, user, frontend) — /new/: the latest features, newest first, each with a screenshot or a ▶ walkthrough, filter chips per app and Mark all as read. The ✨ button on Home and Overview shows a dot until they've been seen.
+  Files: `public/new/index.html`, `public/new/new.js`, `public/new/features.js` · Added: 2026-11-25
 - **🏠 Home button on every page** (`live`, user, frontend) — Each app's top bar has a 🏠 link back to the home page.
   Files: `public/daily/index.html`, `public/fitness/index.html`, `public/settings/index.html`
 - **App map** (`live`, user, frontend) — A tree in Settings of every page and the button that reaches it.
   Files: `public/settings/index.html` · Added: 2026-11-10
-- **Apps bottom bar** (`live`, user, frontend) — A bottom navigation bar on the home page with Expenses, Food, Toilet, Insurance, Japan and Settings.
-  Files: `public/index.html`, `public/style.css` · Added: 2026-11-12
-- **Everyday expenses page** (`live`, user, frontend) — /daily/: day-to-day SGD spending with 👤 Personal and 🤝 Shared screens (#personal, #shared) and a bottom bar of views: 🧾 Spending, 📊 Overview, 💳 Cards and ⚙️ Settings.
+- **Apps bottom bar** (`live`, user, frontend) — A bottom navigation bar on the Home and Overview pages linking the apps and Settings, with a ＋ quick-add button in the middle.
+  Files: `public/home/index.html`, `public/overview/index.html`, `public/style.css` · Added: 2026-11-12
+- **Category pages** (`live`, user, frontend) — /category/?c=finances: a category's apps and lists, grouped. Live items open their app; the rest open a page (…&i=item) with an empty preview of how it will look (table, list, checklist, recipe or board).
+  Files: `public/category/index.html`, `public/category/category.js`, `public/life.js` · Added: 2026-12-09
+- **Everyday expenses page** (`live`, user, frontend) — /daily/: day-to-day SGD spending with 👤 Personal and 🤝 Shared screens (#personal, #shared) and a bottom bar of views: 🧾 Spending, 💰 Income, 📊 Overview, 📈 Invest and 💳 Cards, plus ⚙️ Settings.
   Files: `public/daily/index.html`, `public/daily/daily.js` · Added: 2026-11-06
-- **Food & fitness page** (`live`, user, frontend) — /fitness/: a calorie and macro diary per person with 📒 Diary and 📈 Progress tabs (#diary, #progress) and a 🎯 Goals dialog.
+- **Food & fitness page** (`live`, user, frontend) — /fitness/: a calorie and macro diary per person with 📒 Diary, 🏋️ Workouts and 📈 Progress tabs (#diary, #workouts, #progress) and a 🎯 Goals dialog.
   Files: `public/fitness/index.html`, `public/fitness/fitness.js` · Added: 2026-11-07
-- **Home page** (`live`, user, frontend) — The app's start page (/): today at a glance, quick-add buttons and a bottom bar of apps. Opened by the installed web app and the Android app. _Note: Was the Japan budget page until the budget moved to /japan/._
-  Files: `public/index.html`, `public/home.js` · Added: 2026-10-26
+- **Home page by category** (`live`, user, frontend) — /home/: our life by category (Finances, Insurance, Health & fitness, Travels, Big events, Yearly, Personal, Interests) with ✨ daily insights, ＋ quick add, 📅 Upcoming, ⚠️ Needs attention, 📈 Our progress and ⭐ Quick access. Reached from 🏠 on the Overview. _Note: Until 2026-12-09 the home page was the day-to-day dashboard, now 📊 Overview._
+  Files: `public/home/index.html`, `public/hub.js`, `public/life.js` · Added: 2026-12-09
 - **Insurance page** (`live`, user, frontend) — /insurance/: Karstin and Lilin's insurance plans, what they cost, when they're due and what they cover.
   Files: `public/insurance/index.html`, `public/insurance/insurance.js` · Added: 2026-11-09
 - **Japan trip budget page** (`live`, user, frontend) — /japan/: the shared Japan trip budget in ¥ and S$, with a daily table, summary, payments, settle-up and trip settings. _Note: Moved from / to /japan/ on 2026-11-07._
   Files: `public/japan/index.html`, `public/app.js` · Added: 2026-10-26
-- **Quick-add deep links** (`live`, user, frontend) — Links like /daily/?add=personal&from=home open an app straight into its add dialog; with from=home the page returns to / when the dialog closes and the home page shows the saved message. _Note: Actions: add=personal|shared|income|payment (expenses), food|weight|exercise (fitness), add=1 (toilet)._
-  Files: `public/common.js`, `public/index.html` · Added: 2026-11-07
+- **Overview page** (`live`, user, frontend) — /overview/: the day-to-day dashboard the app opens on (/ redirects here): today at a glance, ＋ quick add, the Habits calendar and ✨ What's new. 🏠 opens the category home page. _Note: Was the home page (/) until 2026-12-09._
+  Files: `public/overview/index.html`, `public/overview/overview.js`, `netlify.toml` · Added: 2026-12-09
+- **Quick-add deep links** (`live`, user, frontend) — Links like /daily/?add=personal&from=home open an app straight into its add dialog; with from=home the page returns to where it came from when the dialog closes and shows the saved message. _Note: Actions: add=personal|shared|income|payment (expenses), food|weight|exercise (fitness), add=1 (toilet)._
+  Files: `public/common.js`, `public/overview/index.html` · Added: 2026-11-07
 - **Settings page** (`live`, user, frontend) — /settings/: who's using this phone, appearance, feedback, the app map and this feature log.
   Files: `public/settings/index.html`, `public/settings/settings.js` · Added: 2026-11-10
 - **Toilet log page** (`live`, user, frontend) — /toilet/: each person's toilet visits by date and time, with the type on the Bristol stool scale. The old /fitness/#toilet link redirects here.
@@ -65,12 +71,32 @@ Version 1.0.0 · Last updated 2026-12-12 · 171 features
   Files: `public/journal.html`, `public/journal.js` · Added: 2026-10-25
 
 ## Frontend — UI & Interactions
+- **＋ Quick add pills** (`live`, user, frontend) — The round ＋ in the bottom bar of Home, Overview and Expenses fans out pill buttons: Expense (with a Shared switch), Food, Food photo (opens Claude), Weight, Exercise, Income, Record a payment and Poop. _Note: Fan-out pills since 2026-12-10._
+  Files: `public/overview/index.html`, `public/home/index.html`, `public/daily/index.html` · Added: 2026-11-07
+- **⌚ Strava sync** (`live`, user, fullstack) — Each person connects their Strava once under Exercise; workouts from Garmin, Life Fitness etc. are added to the diary automatically (with a 🔔), and Sync now checks the last two weeks. Disconnect removes access.
+  Files: `public/fitness/fitness.js`, `netlify/functions/strava.mjs`, `netlify/lib/strava.mjs` · Services: Strava · Env: `STRAVA_CLIENT_ID`, `STRAVA_CLIENT_SECRET` · Added: 2026-11-26
+- **▶ Feature walkthroughs** (`live`, user, frontend) — A tour player opens the real pages and spotlights each button in turn (Play/Pause, Back, Next, speed, Close; Space, ←, →, Esc). Started with ?tour=<id>; steps only open forms and fill examples, nothing is saved.
+  Files: `public/tour/tour.js`, `public/tour/tours.js`, `public/tour/tour.css` · Added: 2026-11-25
+- **✨ Daily insights** (`live`, user, frontend) — At the top of Home, plain-language notes about yesterday for the phone's person (tab for the other): spending against the usual day and its biggest category, this month's pace, calories against goal with a streak, weight change, water and exercise.
+  Files: `public/insights.js`, `public/home/index.html` · Added: 2026-12-10
+- **🏋️ Gym workouts** (`live`, user, fullstack) — A gym log per person: name a workout and add exercises with sets of kg × reps (bodyweight allowed); last time's sets with Same again, best sets, repeat or edit past workouts, a note for machine settings and resistance unloaded, how it felt (Easy/Medium/Hard) and notes shown next time.
+  Files: `public/fitness/fitness.js`, `public/fitness/index.html`, `netlify/functions/fitness.mjs` · Added: 2026-12-04
+- **💧 Water** (`live`, user, fullstack) — Log drinks against a daily water goal (2,000 ml unless set in Goals) with a bar for the day; save your own one-tap amounts as buttons (up to 12 each) and delete drinks. _Note: Custom buttons since 2026-12-07._
+  Files: `public/fitness/fitness.js`, `netlify/functions/fitness.mjs` · Added: 2026-12-03
+- **📈 Investment tracker** (`live`, user, fullstack) — Money put into investments, savings and paying off debt, by kind (stocks & ETFs, robo-advisor, fixed deposit/T-bills/SSB, CPF/SRS, crypto, …), where and whose; it all counts toward the 🌱 long-term goal.
+  Files: `public/daily/daily.js`, `public/daily/index.html`, `netlify/functions/daily.mjs` · Added: 2026-12-08
+- **📋 Ready-made workout plans** (`live`, user, frontend) — Start a plan (starting with Glutes & Legs) to fill in its exercises, sets and target reps as the workout in progress.
+  Files: `public/fitness/fitness.js` · Added: 2026-12-11
 - **Add / edit / delete an expense** (`live`, user, fullstack) — Dialog with category buttons, an amount that accepts forms like "$12.5" or "S$ 12", date, note and Paid with. Tapping an expense edits or deletes it. The last category used is preselected.
   Files: `public/daily/daily.js`, `public/daily/index.html`, `netlify/functions/daily.mjs` · Added: 2026-11-06
 - **Add food** (`live`, user, frontend) — 🕒 Recent, 📖 Recipes and ✏️ Manual tabs. Picked foods go to a check-before-logging list with portion scaling (× or grams); one tap logs to the meal that fits the time of day and the dialog stays open. _Note: One-tap logging without a Log food button since 2026-11-10._
   Files: `public/fitness/fitness.js`, `public/fitness/index.html` · Added: 2026-11-07
 - **Borrowed-card debts** (`live`, user, fullstack) — Paying a personal expense with the other person's card means owing them the whole amount; on a shared expense the card's owner counts as the payer.
   Files: `public/calc.js`, `netlify/functions/daily.mjs` · Added: 2026-11-07
+- **Budget check** (`live`, user, fullstack) — On Overview (Personal), a table comparing each budget group with its share of the month's income: non-negotiables 55%, surplus 5%, debt or investment 10%, short-term 15% and long-term 15%. Categories are assigned to groups in Settings; take-home pay is used when no salary is recorded.
+  Files: `public/daily/daily.js`, `public/calc.js`, `netlify/functions/daily.mjs` · Added: 2026-12-08
+- **Calorie overview** (`live`, user, frontend) — 📈 Progress by Day, Week or Month: food, exercise, net, goal on logged days, over/under and average a day; a day splits by meal, a week by day and a month by week, with ‹ › to go back.
+  Files: `public/fitness/fitness.js` · Added: 2026-11-23
 - **Card pictures** (`live`, user, fullstack) — A picture of each card's front, cropped card-shaped and compressed to a small JPEG on the phone, shown on the 💳 Cards tiles.
   Files: `public/daily/daily.js`, `netlify/functions/card-art.mjs` · Added: 2026-11-08
 - **Cards and accounts** (`live`, user, fullstack) — Each card or bank account has an owner, emoji and the categories it's for. Adding an expense picks the card for that category (your own first). A card with expenses can't be removed or given to someone else. _Note: Accounts (kind "account") added 2026-11-10._
@@ -83,7 +109,7 @@ Version 1.0.0 · Last updated 2026-12-12 · 171 features
   Files: `public/fitness/fitness.js` · Added: 2026-11-07
 - **Edit, move or delete a logged food** (`live`, user, fullstack) — Tap a food to change its numbers, move it to another meal or delete it.
   Files: `public/fitness/fitness.js`, `netlify/functions/fitness.mjs` · Added: 2026-11-07
-- **Exercise logging** (`live`, user, fullstack) — Pick an activity and minutes; calories burned are estimated from MET values and the latest weight, or typed in.
+- **Exercise logging** (`live`, user, fullstack) — Pick an activity and minutes; calories burned are estimated from MET values and the latest weight, or typed in. Tap an exercise to edit it. _Note: Editing (updateExercise) added 2026-11-26._
   Files: `public/fitness/fitness.js`, `netlify/functions/fitness.mjs` · Added: 2026-11-07
 - **Expenses CSV and JSON export** (`live`, user, frontend) — Downloads every expense as CSV, or the whole document as JSON.
   Files: `public/daily/daily.js` · Added: 2026-11-06
@@ -91,7 +117,7 @@ Version 1.0.0 · Last updated 2026-12-12 · 171 features
   Files: `public/daily/daily.js`, `public/daily/index.html`, `netlify/functions/daily.mjs` · Added: 2026-11-06
 - **Expenses summary chart** (`live`, user, frontend) — 📊 Summary with an SVG donut by category and category rows.
   Files: `public/daily/daily.js` · Added: 2026-11-06
-- **Favourite foods** (`live`, user, fullstack) — Per-person favourites shown first when adding food, ordered by how often they're logged. A favourite is a copy, so it stays when the original log is deleted. _Note: Most-logged-first ordering added 2026-11-15._
+- **Favourite and recent foods** (`live`, user, fullstack) — Per-person favourites shown first when adding food, ordered by how often they're logged, then foods either person logged before (shared, marked with whose they were). A favourite is a copy, so it stays when the original log is deleted. _Note: Most-logged-first since 2026-11-15; recent foods shared between both people since 2026-12-09._
   Files: `public/fitness/fitness.js`, `netlify/functions/fitness.mjs` · Added: 2026-11-10
 - **Feature log** (`live`, user, frontend) — This list: every feature of the app by category, with search, status and layer filters, technical details and a changelog, read from one data file.
   Files: `public/data/features.js`, `public/settings/feature-log.js`, `public/settings/index.html` · Added: 2026-12-12
@@ -107,10 +133,16 @@ Version 1.0.0 · Last updated 2026-12-12 · 171 features
   Files: `public/theme.js`, `public/settings/index.html` · Added: 2026-11-09
 - **Goals** (`live`, user, fullstack) — 🎯 Sex, birth year, height, goal weight, weekly goal (±1 kg), activity level or a custom calorie goal, macro split, and switches for adding exercise back, making up for going over, and over-calorie alerts.
   Files: `public/fitness/fitness.js`, `public/fitness/index.html`, `netlify/functions/fitness.mjs` · Added: 2026-11-07
-- **Home calendar** (`live`, user, frontend) — 📅 A month calendar per person: calories met or over, toilet visits and, for a tapped day, what was eaten, logged and spent. The card shows the last 7 days as small marks.
-  Files: `public/home.js`, `public/index.html` · Added: 2026-11-16
+- **Habits calendar** (`live`, user, frontend) — 📅 On the Overview, a week or month calendar for Karstin or Lilin: ✓ when both habits were kept (calories within goal and a poop logged), ○ for one. Monthly/weekly progress per habit, tap a habit to see it alone, and tap a day for what was eaten, logged and spent. _Note: Became the Habits calendar on 2026-11-25._
+  Files: `public/overview/overview.js`, `public/overview/index.html`, `public/icons/cal-tick.png` · Added: 2026-11-16
+- **Home: upcoming, needs attention, progress and quick access** (`live`, user, frontend) — 📅 Upcoming (insurance payments due in 90 days), ⚠️ Needs attention (insurance due within 14 days or overdue, and who owes whom), 📈 Our progress and ⭐ Quick access shortcuts.
+  Files: `public/hub.js`, `public/home/index.html` · Added: 2026-12-09
 - **Income** (`live`, user, fullstack) — 💰 Income entries (transfer, winnings, salary, gift, refund, other) with who it came from and which account it landed in. An Expense / Income switch sits at the top of the add form.
   Files: `public/daily/daily.js`, `public/daily/index.html`, `netlify/functions/daily.mjs` · Added: 2026-11-12
+- **Income by year and payslips** (`live`, user, fullstack) — 📅 The year's take-home and gross pay, your and your employer's CPF, bonuses and overtime with a row per month; pay can carry payslip details (earnings, deductions, CPF), shown when it's tapped. _Note: Payslip details are added by Claude through addIncome/updateIncome._
+  Files: `public/daily/daily.js`, `netlify/functions/daily.mjs` · Added: 2026-12-09
+- **Income, fixed expenses and surplus** (`live`, user, fullstack) — 💰 Income view: each person's income for the month, 🏠 fixed expenses (monthly or one-off) and 🐷 savings, with a surplus calculator: income − fixed − savings − everyday spending.
+  Files: `public/daily/daily.js`, `public/daily/index.html`, `netlify/functions/daily.mjs` · Added: 2026-11-15
 - **Insurance plans** (`live`, user, fullstack) — Add and edit plans: type, status, insurer, policy no., whose (or Joint), monthly/yearly cost (each fills in the other), frequency, paid with (including cards from Everyday expenses), payment term, cover until, sum assured, what it covers, agent and a link. Filter by person.
   Files: `public/insurance/insurance.js`, `public/insurance/index.html`, `netlify/functions/insurance.mjs` · Added: 2026-11-09
 - **Journal entries** (`live`, user, fullstack) — Entries with date, topic, title and a write-up of any length (long ones collapse), grouped by trip day. Deleting takes two clicks.
@@ -125,6 +157,8 @@ Version 1.0.0 · Last updated 2026-12-12 · 171 features
   Files: `public/theme.js`, `public/style.css`, `public/settings/settings.js` · Added: 2026-11-09
 - **Live / saving / offline indicator** (`live`, user, frontend) — A badge showing Live, Saving…, Reconnecting…, Offline or Not saved for the synced document.
   Files: `public/common.js` · Added: 2026-10-24
+- **Live workout and timers** (`live`, user, frontend) — A workout timer, ✓ per set, a rest timer with recommended rest (longer for heavy compound sets), one exercise at a time, a ▶ hold timer for planks, and 🔁 circuit mode (a set of each exercise per round). _Note: Recommended rest 2026-12-09; hold timer and circuit 2026-12-10._
+  Files: `public/fitness/fitness.js` · Added: 2026-12-07
 - **Mark a premium paid** (`live`, user, fullstack) — Moves the plan's next payment date on by its frequency and keeps the last 60 payments.
   Files: `public/insurance/insurance.js`, `netlify/functions/insurance.mjs` · Added: 2026-11-09
 - **Month by month** (`live`, user, frontend) — 📅 Months lists every month's total, average per day, count and ▲▼ against the monthly average; tapping one opens it.
@@ -141,8 +175,6 @@ Version 1.0.0 · Last updated 2026-12-12 · 171 features
   Files: `public/style.css`
 - **Progress** (`live`, user, frontend) — 📈 Current and goal weight with an estimated date, the daily goal, last 7 days' average, an SVG weight chart with a goal line (1 mo / 3 mo / 1 yr), calories for the last 14 days against the goal, average macros on logged days and every weigh-in.
   Files: `public/fitness/fitness.js`, `public/fitness/index.html` · Added: 2026-11-07
-- **Quick add buttons** (`live`, user, frontend) — Home buttons for Expense, Shared expense, Food, Food photo (opens Claude), Weight, Exercise, Income, Record a payment and Poop.
-  Files: `public/index.html` · Added: 2026-11-07
 - **Saved foods and recipes** (`live`, user, fullstack) — A shared library of foods and home recipes with nutrition per portion and the full recipe text, added to a diary in one tap.
   Files: `public/fitness/fitness.js`, `netlify/functions/fitness.mjs` · Added: 2026-11-07
 - **Settle up and record a payment** (`live`, user, fullstack) — Shows who owes whom across shared expenses, borrowed cards and payments, as the fewest transfers, on both screens and the home page. 💸 Record a payment logs money paid back.
@@ -153,15 +185,17 @@ Version 1.0.0 · Last updated 2026-12-12 · 171 features
   Files: `public/daily/daily.js`, `public/daily/index.html` · Added: 2026-11-07
 - **Toast messages** (`live`, user, frontend) — A short status message after each action (saved, errors), announced to screen readers.
   Files: `public/common.js`, `public/style.css` · Added: 2026-10-24
-- **Today at a glance** (`live`, user, frontend) — Home cards per person: calories left with a progress meter, spending this month and today with who owes whom, today's toilet visits, and an insurance card that appears once plans exist. Each card opens its app; the phone's own person is listed first.
-  Files: `public/home.js`, `public/index.html` · Added: 2026-11-14
+- **Today at a glance** (`live`, user, frontend) — Overview cards per person: calories left with a progress meter, and spending this month and today with who owes whom. Each card opens its app; the phone's own person is listed first. _Note: The toilet card was dropped on 2026-11-25._
+  Files: `public/overview/overview.js`, `public/overview/index.html` · Added: 2026-11-14
 - **Toilet log** (`live`, user, fullstack) — Log a poop with date, time, Bristol type (with a small drawing of each type) and a note; list and delete per person.
   Files: `public/toilet/toilet.js`, `public/toilet/index.html`, `netlify/functions/fitness.mjs` · Added: 2026-11-09
 - **Transcript upload** (`live`, user, fullstack) — 📄 Upload a transcript as .txt, .srt, .docx (unzipped in the browser) or .pdf; Claude drafts the entry for checking before saving.
   Files: `public/journal.js`, `netlify/functions/categorize.mjs` · Services: Anthropic Claude API · Env: `ANTHROPIC_API_KEY` · Added: 2026-10-25
+- **Treadmill / cardio entries** (`live`, user, fullstack) — A cardio exercise records minutes, distance, speed, incline, heart rate and kcal instead of sets; calories count toward the workout.
+  Files: `public/fitness/fitness.js`, `netlify/functions/fitness.mjs` · Added: 2026-12-07
 - **Trip settings** (`live`, user, fullstack) — Trip name, dates, budget in S$, live or manual exchange rate, categories (add, rename, reorder, remove) and cards (owner, limit, shared limit, billed amount).
   Files: `public/app.js`, `public/japan/index.html`, `netlify/functions/trip.mjs` · Added: 2026-10-26
-- **Trip: add and edit expenses** (`live`, user, fullstack) — Enter a price in ¥ or S$ with the other currency shown as you type, a date and category; ✏️ edits an expense. On phones it's a round ＋ button.
+- **Trip: add and edit expenses** (`live`, user, fullstack) — Enter a price in ¥ or S$ with the other currency shown as you type, a date and category (new expenses start on Food); ✏️ edits an expense. On phones it's a round ＋ button.
   Files: `public/app.js`, `public/japan/index.html`, `netlify/functions/trip.mjs` · Added: 2026-10-26
 - **Trip: card limit warnings and shared limits** (`live`, user, fullstack) — Shows how much of a card's limit an expense uses, warns at 80% (dialog and banner) and needs a second click to go over. Cards can share one limit (the lower of the two).
   Files: `public/app.js`, `netlify/functions/trip.mjs` · Added: 2026-10-26
@@ -187,6 +221,8 @@ Version 1.0.0 · Last updated 2026-12-12 · 171 features
   Files: `public/daily/daily.js`, `netlify/functions/daily.mjs` · Added: 2026-11-07
 - **Who's using this phone** (`live`, user, frontend) — Settings picker that sets which person this device saves things under.
   Files: `public/settings/settings.js`, `public/settings/index.html` · Added: 2026-11-10
+- **Workout in progress synced** (`live`, user, fullstack) — The workout in progress is kept on the phone and synced through the server (newest wins), so it carries on on another device; these saves skip backups and 🔔.
+  Files: `public/fitness/fitness.js`, `netlify/functions/fitness.mjs`, `netlify/lib/shared-doc.mjs` · Added: 2026-12-10
 
 ## Frontend — State & Client Storage
 - **Cached exchange rate** (`live`, user, frontend) — The last live ¥/S$ rate is kept on the device for a quick start before /api/rate answers.
@@ -199,8 +235,8 @@ Version 1.0.0 · Last updated 2026-12-12 · 171 features
   Files: `public/common.js` · Added: 2026-10-24
 - **Remembered choices per device** (`live`, user, frontend) — localStorage keeps the open fold-out, person filters, the last category and payment method, the Add food tab, whose diary/plans are shown and when notifications were last read.
   Files: `public/common.js`, `public/daily/daily.js`, `public/fitness/fitness.js`, `public/insurance/insurance.js`, `public/app.js` · Added: 2026-10-27
-- **Saved message carried back home** (`live`, user, frontend) — After a quick add, the confirmation is passed to the home page through sessionStorage and shown there.
-  Files: `public/common.js`, `public/home.js` · Added: 2026-11-07
+- **Saved message carried back** (`live`, user, frontend) — After a quick add, the confirmation is passed back to the page it came from through sessionStorage and shown there.
+  Files: `public/common.js`, `public/overview/overview.js` · Added: 2026-11-07
 
 ## Authentication & Authorisation
 - **Connector secret URL** (`live`, admin, backend) — The MCP connector only answers at /mcp/<FITNESS_MCP_KEY>; the key must be at least 16 characters, is compared in constant time, and any other path returns 404.
@@ -217,7 +253,7 @@ Version 1.0.0 · Last updated 2026-12-12 · 171 features
   Files: `netlify/functions/card-art.mjs` · Services: Netlify Blobs, Netlify Functions · Added: 2026-11-08
 - **/api/categorize** (`live`, internal, backend) — Turns a transcript (text or base64 PDF up to ~6 MB) into a journal entry draft with Claude; nothing is saved.
   Files: `netlify/functions/categorize.mjs` · Services: Anthropic Claude API · Env: `ANTHROPIC_API_KEY`, `CLAUDE_MODEL` · Added: 2026-10-25
-- **/api/daily** (`live`, internal, backend) — Everyday expenses operations: add/update/deleteItem, add/update/deleteIncome, add/deleteSettlement, add/edit/removeCard, updateCardGuide, updateSettings, add/edit/removeCategory, importItems, undoImport.
+- **/api/daily** (`live`, internal, backend) — Everyday expenses operations: add/update/deleteItem, add/update/deleteIncome, add/update/deleteInvestment, add/update/stop/deleteBudget, setBudgetIncome, add/deleteSettlement, add/edit/removeCard, updateCardGuide, updateSettings, add/edit/removeCategory, importItems, undoImport.
   Files: `netlify/functions/daily.mjs` · Services: Netlify Blobs, Netlify Functions · Added: 2026-11-06
 - **/api/feedback** (`live`, internal, backend) — Feedback operations: addFeedback, updateFeedback (status, reply), deleteFeedback.
   Files: `netlify/functions/feedback.mjs` · Services: Netlify Blobs, Netlify Functions · Added: 2026-11-12
@@ -227,8 +263,10 @@ Version 1.0.0 · Last updated 2026-12-12 · 171 features
   Files: `netlify/functions/fireflies-sync.mjs`, `public/journal.js` · Services: Fireflies · Env: `FIREFLIES_API_KEY`, `ANTHROPIC_API_KEY` · Added: 2026-10-25
 - **/api/fireflies-webhook** (`live`, internal, backend) — Receives Fireflies' meeting.transcribed webhook (V1 and V2 formats), checks the signature and queues the recording for the background import.
   Files: `netlify/functions/fireflies-webhook.mjs` · Services: Fireflies · Env: `FIREFLIES_API_KEY`, `FIREFLIES_WEBHOOK_SECRET` · Added: 2026-10-25
-- **/api/fitness** (`live`, internal, backend) — Food & fitness operations: add/update/deleteFood, add/deleteWeight, add/deleteExercise, add/deleteBowel, add/removeFavourite, save/deleteLibraryFood, saveProfile.
+- **/api/fitness** (`live`, internal, backend) — Food & fitness operations: add/update/deleteFood, add/deleteWeight, add/update/deleteExercise, saveWorkout, saveWorkoutDraft (quiet: no backup or 🔔), deleteWorkout, add/deleteWater, add/removeWaterCup, add/deleteBowel, add/removeFavourite, save/deleteLibraryFood, saveProfile.
   Files: `netlify/functions/fitness.mjs` · Services: Netlify Blobs, Netlify Functions · Added: 2026-11-07
+- **/api/insights and the daily build** (`live`, user, backend) — Builds the day's insights from the expenses and fitness documents; a scheduled function runs at 7 AM Singapore time (23:00 UTC) and the API builds them on the spot if the stored ones are older.
+  Files: `netlify/functions/insights.mjs`, `netlify/functions/insights-daily.mjs`, `netlify/lib/insights.mjs` · Services: Netlify Scheduled Functions, Netlify Blobs · Added: 2026-12-10
 - **/api/insurance** (`live`, internal, backend) — Insurance operations: savePlan, deletePlan, markPaid.
   Files: `netlify/functions/insurance.mjs` · Services: Netlify Blobs, Netlify Functions · Added: 2026-11-09
 - **/api/journal** (`live`, internal, backend) — Journal operations: addEntry, updateEntry (refused with 409 if someone else changed the entry first), deleteEntry.
@@ -237,6 +275,10 @@ Version 1.0.0 · Last updated 2026-12-12 · 171 features
   Files: `netlify/functions/notifications.mjs` · Services: Netlify Blobs, Netlify Functions · Added: 2026-11-07
 - **/api/rate live exchange rate** (`live`, user, backend) — Returns ¥ per S$1 from Coinbase, falling back to the ECB rate (frankfurter.dev) then open.er-api.com, cached 5 minutes in Blobs so everyone sees the same rate; the last known rate if all fail.
   Files: `netlify/functions/rate.mjs` · Services: Coinbase, Frankfurter (ECB), open.er-api.com, Netlify Blobs · Added: 2026-10-24
+- **/api/rest-timer** (`live`, user, backend) — Schedules or cancels a push 10 seconds before a workout rest ends, for when the page is in the background; a background function waits and sends it only if it's still the latest alert.
+  Files: `netlify/functions/rest-timer.mjs`, `netlify/functions/rest-timer-background.mjs` · Services: Netlify Background Functions, Web Push (VAPID) · Added: 2026-12-07
+- **/api/strava/*** (`live`, internal, backend) — connect (OAuth URL), callback, sync, disconnect and webhook (subscription check and activity create/update/delete events). Tokens are refreshed and kept in a private Blobs store; the webhook subscription is made on first connect.
+  Files: `netlify/functions/strava.mjs`, `netlify/lib/strava.mjs` · Services: Strava, Netlify Blobs · Env: `STRAVA_CLIENT_ID`, `STRAVA_CLIENT_SECRET` · Added: 2026-11-26
 - **/api/trip** (`live`, internal, backend) — Japan trip document operations: addItem/addToCell, updateItem, deleteItem, addCard/editCard/removeCard, updateSettle, updateTrip, add/edit/remove/moveCategory.
   Files: `netlify/functions/trip.mjs` · Services: Netlify Blobs, Netlify Functions · Added: 2026-10-26
 - **Calorie and macro targets** (`live`, internal, fullstack) — Mifflin-St Jeor BMR × activity plus the weekly goal (7,700 kcal per kg), never below 1,200 kcal (women) or 1,500 (men), or the person's own goal (2,000 if unset); macros as a % split.
@@ -255,24 +297,52 @@ Version 1.0.0 · Last updated 2026-12-12 · 171 features
   Files: `public/calc.js` · Added: 2026-11-07
 - **Shared document engine** (`live`, internal, backend) — createDocHandler/updateDoc: GET with version check, POST applies one operation to the latest copy using the blob ETag (compare-and-swap, up to 10 retries with back-off), bumps the version, adds an activity-log line, backs up and notifies.
   Files: `netlify/lib/shared-doc.mjs` · Services: Netlify Blobs, Netlify Functions · Added: 2026-10-25
+- **Telegram bot webhook** (`live`, user, backend) — POST /api/telegram receives bot messages (checked against the webhook secret), hands meal photos and descriptions to a background job and handles ↩️ Undo; GET connects the webhook using the saved token.
+  Files: `netlify/functions/telegram-webhook.mjs`, `netlify/functions/telegram-background.mjs`, `netlify/lib/telegram.mjs` · Services: Telegram Bot API, Netlify Background Functions · Env: `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`, `TELEGRAM_USERS` · Added: 2026-11-28
 - **Weekly calorie budget and make-up** (`live`, user, fullstack) — Tracks each Monday–Sunday week against 7 × the daily goal; for people who chose it, lowers the next days' goal (down to the floor) to make up for going over, carrying into next week, with a plain-language reminder.
   Files: `public/calc.js` · Added: 2026-11-08
 
 ## Backend — MCP / Agent Tools
-- **Food diary MCP server** (`live`, user, backend) — A Streamable HTTP MCP server (stateless JSON-RPC: initialize, ping, tools/list, tools/call, batches) added to Claude as a custom connector, with usage instructions for logging meals from photos. Changes are signed "Claude" and notify like the app. _Note: Protocol versions 2025-11-25, 2025-06-18, 2025-03-26, 2024-11-05._
+- **Food diary MCP server** (`live`, user, backend) — A Streamable HTTP MCP server (stateless JSON-RPC: initialize, ping, tools/list, tools/call, batches) added to Claude as a custom connector, with usage instructions for logging meals, workouts, water, poops and expenses. Changes are signed "Claude" and notify like the app. _Note: Protocol versions 2025-11-25, 2025-06-18, 2025-03-26, 2024-11-05._
   Files: `netlify/functions/mcp.mjs` · Services: Claude app (MCP connector), Netlify Blobs · Env: `FITNESS_MCP_KEY` · Added: 2026-11-07
+- **Tool: delete_exercise** (`live`, user, backend) — Removes a logged exercise. Inputs: id.
+  Files: `netlify/functions/mcp.mjs`
+- **Tool: delete_expense** (`live`, user, backend) — Removes an everyday expense. Inputs: id.
+  Files: `netlify/functions/mcp.mjs`
 - **Tool: delete_food** (`live`, user, backend) — Removes a logged food. Inputs: id.
   Files: `netlify/functions/mcp.mjs` · Added: 2026-11-07
+- **Tool: delete_poop** (`live`, user, backend) — Removes a toilet entry. Inputs: id.
+  Files: `netlify/functions/mcp.mjs`
+- **Tool: delete_water** (`live`, user, backend) — Removes a drink. Inputs: id.
+  Files: `netlify/functions/mcp.mjs` · Added: 2026-12-03
+- **Tool: delete_workout** (`live`, user, backend) — Removes a workout and its calories from the diary. Inputs: id.
+  Files: `netlify/functions/mcp.mjs` · Added: 2026-12-04
 - **Tool: find_saved_foods** (`live`, user, backend) — Searches the shared saved foods and recipes with nutrition per portion. Inputs: query?
   Files: `netlify/functions/mcp.mjs` · Added: 2026-11-07
+- **Tool: gemini_nutrition** (`live`, user, backend) — Nutrition for described items and estimated grams from Gemini with Google Search; only offered when GEMINI_API_KEY is set.
+  Files: `netlify/functions/mcp.mjs`, `netlify/lib/gemini.mjs` · Services: Google Gemini API · Env: `GEMINI_API_KEY` · Added: 2026-11-28
+- **Tool: get_expenses** (`live`, user, backend) — The people, categories and cards/accounts to log against, and expenses between two dates with totals per person and category. Inputs: from?, to?, person?
+  Files: `netlify/functions/mcp.mjs`
 - **Tool: get_food_diary** (`live`, user, backend) — Reads a person's day: goals (lowered when making up), each meal's foods with ids, exercise, totals, what's left, the week's balance and latest/goal weight. Inputs: person, date?
   Files: `netlify/functions/mcp.mjs` · Added: 2026-11-07
+- **Tool: get_toilet_log** (`live`, user, backend) — A person's toilet visits (with ids) for the last few days with a count per day. Inputs: person, days?
+  Files: `netlify/functions/mcp.mjs`
+- **Tool: get_workouts** (`live`, user, backend) — A person's recent workouts and every exercise with its last and best set, or one exercise's full history. Inputs: person, exercise?
+  Files: `netlify/functions/mcp.mjs` · Added: 2026-12-04
 - **Tool: log_exercise** (`live`, user, backend) — Records exercise and calories burned. Inputs: person, date?, name, minutes, kcal, note?
   Files: `netlify/functions/mcp.mjs` · Added: 2026-11-07
+- **Tool: log_expense** (`live`, user, backend) — Adds a personal (owner) or shared (paid_by or card, optional split) SGD expense. Inputs: kind, amount, category, date?, note?, owner?, paid_by?, split?, card?
+  Files: `netlify/functions/mcp.mjs`
 - **Tool: log_food** (`live`, user, backend) — Logs foods to a meal with kcal, macros, optional fibre/sugar/sodium, grams, source and per-ingredient breakdown. Inputs: person, date?, meal, foods[].
   Files: `netlify/functions/mcp.mjs` · Added: 2026-11-07
+- **Tool: log_poop** (`live`, user, backend) — Logs a toilet visit with its Bristol type. Inputs: person, type, date?, time?, note?
+  Files: `netlify/functions/mcp.mjs`
+- **Tool: log_water** (`live`, user, backend) — Logs a drink in ml. Inputs: person, ml, date?
+  Files: `netlify/functions/mcp.mjs` · Added: 2026-12-03
 - **Tool: log_weight** (`live`, user, backend) — Records a weigh-in (replaces that day's). Inputs: person, date?, kg.
   Files: `netlify/functions/mcp.mjs` · Added: 2026-11-07
+- **Tool: log_workout** (`live`, user, backend) — Logs (or with an id, replaces) a gym workout: exercises with sets of reps and kg, base_kg, cardio details, feel, notes and minutes. Inputs: person, date?, name?, minutes?, kcal?, exercises[], id?
+  Files: `netlify/functions/mcp.mjs` · Added: 2026-12-04
 - **Tool: lookup_open_food_facts** (`live`, user, backend) — Searches Open Food Facts by barcode or name for up to 5 products with nutrition per 100 g/ml and per serving. Inputs: barcode?, query?
   Files: `netlify/functions/mcp.mjs`, `netlify/lib/food-lookup.mjs` · Services: Open Food Facts · Added: 2026-11-07
 - **Tool: lookup_usda** (`live`, user, backend) — Searches USDA FoodData Central (Foundation, SR Legacy) for up to 5 foods with nutrition per 100 g and links. Inputs: query.
@@ -289,8 +359,8 @@ Version 1.0.0 · Last updated 2026-12-12 · 171 features
   Files: `netlify/functions/daily.mjs`, `netlify/functions/fitness.mjs`, `netlify/functions/trip.mjs`, `public/common.js` · Added: 2026-10-26
 - **JSON documents** (`live`, internal, backend) — One JSON document per app: trip-v1, journal-v1, daily-v1, fitness-v1 (foods, weights, exercises, toilet, saved foods, favourites, profiles), insurance-v1 and feedback-v1, each with version, schema, updatedAt and an activity log.
   Files: `netlify/functions/trip.mjs`, `netlify/functions/journal.mjs`, `netlify/functions/daily.mjs`, `netlify/functions/fitness.mjs`, `netlify/functions/insurance.mjs`, `netlify/functions/feedback.mjs` · Services: Netlify Blobs · Added: 2026-10-26
-- **Netlify Blobs stores** (`live`, internal, backend) — Strongly consistent stores: japan-trip (live documents and the rate cache), japan-trip-backups, notify (feed, subscriptions, VAPID keys), card-art and feedback-photos.
-  Files: `netlify/lib/shared-doc.mjs`, `netlify/lib/backups.mjs`, `netlify/lib/notify.mjs`, `netlify/functions/card-art.mjs`, `netlify/functions/feedback-photo.mjs` · Services: Netlify Blobs · Added: 2026-10-24
+- **Netlify Blobs stores** (`live`, internal, backend) — Strongly consistent stores: japan-trip (live documents, the rate cache and insights), japan-trip-backups, notify (feed, subscriptions, VAPID keys, rest-timer alerts), card-art, feedback-photos, strava (private tokens) and telegram.
+  Files: `netlify/lib/shared-doc.mjs`, `netlify/lib/backups.mjs`, `netlify/lib/notify.mjs`, `netlify/lib/strava.mjs`, `netlify/functions/telegram-webhook.mjs` · Services: Netlify Blobs · Added: 2026-10-24
 - **Size limits** (`live`, internal, backend) — Caps on items per document (e.g. 20,000 everyday expenses, 40,000 foods, 100 plans, 2,000 feedback), text lengths and the activity log (150 lines).
   Files: `netlify/functions/daily.mjs`, `netlify/functions/fitness.mjs`, `netlify/functions/insurance.mjs`, `netlify/lib/shared-doc.mjs` · Added: 2026-10-24
 
@@ -300,7 +370,7 @@ Version 1.0.0 · Last updated 2026-12-12 · 171 features
 - **Fireflies.ai recordings** (`live`, user, backend) — Reads recordings over the Fireflies GraphQL API and imports only those made during the trip dates (Japan time) that Claude judges to be about the trip; other recordings are remembered by id only.
   Files: `netlify/lib/fireflies.mjs` · Services: Fireflies · Env: `FIREFLIES_API_KEY`, `FIREFLIES_WEBHOOK_SECRET` · Added: 2026-10-25
 - **Food photo in Claude** (`live`, user, frontend) — The 📷 Food photo quick-add opens claude.ai, where the Food diary connector logs the meal.
-  Files: `public/index.html` · Services: Claude app · Added: 2026-11-07
+  Files: `public/overview/index.html`, `public/home/index.html` · Services: Claude app · Added: 2026-11-07
 - **Open Food Facts** (`live`, user, backend) — Packaged food nutrition by barcode or name, with an identifying User-Agent.
   Files: `netlify/lib/food-lookup.mjs` · Services: Open Food Facts · Added: 2026-11-07
 - **USDA FoodData Central** (`live`, user, backend) — Nutrition per 100 g for whole foods; uses FDC_API_KEY or the shared, rate-limited DEMO_KEY.
@@ -309,20 +379,26 @@ Version 1.0.0 · Last updated 2026-12-12 · 171 features
 ## AI / ML
 - **✨ Sort what I wrote** (`live`, user, fullstack) — Sends text already typed into "What happened" to Claude to add lessons, keeping the text as written.
   Files: `public/journal.js`, `netlify/functions/categorize.mjs` · Services: Anthropic Claude API · Env: `ANTHROPIC_API_KEY` · Added: 2026-10-25
+- **Gemini nutrition for the connector** (`live`, user, backend) — When GEMINI_API_KEY is set, Claude describes each item and its weight and the gemini_nutrition tool asks Gemini (grounded in Google Search) for the numbers, with cited sources.
+  Files: `netlify/lib/gemini.mjs`, `netlify/functions/mcp.mjs` · Services: Google Gemini API · Env: `GEMINI_API_KEY`, `GEMINI_MODEL` · Added: 2026-11-28
 - **Meal logging from photos via Claude** (`live`, user, fullstack) — In the Claude app, Claude splits a meal photo or description into ingredients, estimates grams from scale cues, looks up nutrition and logs it through the connector; the app marks these foods 💬. _Note: Runs in the user's Claude app: no API key or cost on the site._
   Files: `netlify/functions/mcp.mjs`, `public/fitness/fitness.js` · Services: Claude app (MCP connector) · Added: 2026-11-07
+- **Telegram meal logging with Gemini** (`live`, user, backend) — Send the bot a meal photo or description: Gemini estimates each item's weight, searches Google for nutrition, logs it to the right diary and meal (from the caption or time of day) and replies with the breakdown, sources, calories left and Undo. _Note: Defaults to gemini-3.5-flash-lite; reports which free limit a 429 hit._
+  Files: `netlify/functions/telegram-background.mjs`, `netlify/lib/gemini.mjs` · Services: Google Gemini API, Telegram Bot API · Env: `GEMINI_API_KEY`, `GEMINI_MODEL`, `TELEGRAM_USERS` · Added: 2026-11-28
 - **Transcript → journal entry** (`live`, user, backend) — Claude (Messages API with a forced save_journal_entry tool) writes the title, topic, summary and lessons from a transcript of up to 200,000 characters, or reads a PDF directly. _Note: Model defaults to claude-sonnet-5-5; override with CLAUDE_MODEL._
   Files: `netlify/lib/claude.mjs`, `netlify/functions/categorize.mjs` · Services: Anthropic Claude API · Env: `ANTHROPIC_API_KEY`, `CLAUDE_MODEL` · Added: 2026-10-25
 - **Trip-recording privacy check** (`live`, user, backend) — For Fireflies imports Claude also answers is_travel_note, so health, work, money and other private recordings are never written to the shared journal.
   Files: `netlify/lib/claude.mjs`, `netlify/lib/fireflies.mjs` · Services: Anthropic Claude API · Env: `ANTHROPIC_API_KEY` · Added: 2026-10-25
 
 ## Notifications & Messaging
-- **🔔 Notification feed** (`live`, user, fullstack) — Every page has a 🔔 with one-line summaries of what the other person added (expenses, shared expenses, payments, imports, food, exercise, weight), an unread count, and a pop-up when something new arrives while the page is open.
+- **🔔 Notification feed** (`live`, user, fullstack) — Every page has a 🔔 with one-line summaries of what the other person added (expenses, shared expenses, payments, investments, imports, food, exercise including Strava, workouts, weight), an unread count, and a pop-up when something new arrives while the page is open.
   Files: `public/notify.js`, `netlify/lib/notify.mjs` · Services: Netlify Blobs · Added: 2026-11-07
 - **Over-calorie alert** (`live`, user, backend) — If chosen in Goals, adding food that puts a person over their calories sends a push to their own phones with the week's balance; a newer alert for the same day replaces the last.
   Files: `netlify/lib/notify.mjs`, `public/calc.js` · Added: 2026-11-07
 - **Phone push notifications** (`live`, user, fullstack) — Turn on notifications to get the other person's additions on the phone even when the app is closed (Web Push via the service worker). VAPID keys are generated and kept in Blobs; expired subscriptions are removed; tapping opens the page. _Note: On iPhone the app must be added to the Home Screen first._
   Files: `public/notify.js`, `public/sw.js`, `netlify/lib/notify.mjs`, `netlify/functions/notifications.mjs` · Services: Web Push (VAPID), Netlify Blobs · Added: 2026-11-07
+- **Rest timer heads-up** (`live`, user, fullstack) — A notification 10 seconds before a workout rest ends while the app is in the background: an Android alarm inside the app, or a server push in the browser and installed web app.
+  Files: `public/fitness/fitness.js`, `netlify/functions/rest-timer.mjs`, `android/app/src/main/java/app/netlify/japantripbudget/RestAlarmReceiver.java`, `public/sw.js` · Added: 2026-12-07
 
 ## Security & Privacy
 - **Download all data** (`live`, user, frontend) — Download the current trip and journal (Japan Settings → Backups), or the expenses (Expenses Settings), as JSON files you keep.
@@ -341,6 +417,10 @@ Version 1.0.0 · Last updated 2026-12-12 · 171 features
   Files: `.gitignore`, `netlify/lib/notify.mjs` · Added: 2026-10-24
 - **Server-side input validation** (`live`, internal, backend) — Every operation trims and caps text, checks dates (YYYY-MM-DD), numbers within ranges, enums and people, and keeps only https links.
   Files: `netlify/lib/shared-doc.mjs`, `netlify/functions/daily.mjs`, `netlify/functions/fitness.mjs`, `netlify/functions/insurance.mjs` · Added: 2026-10-24
+- **Strava tokens kept private** (`live`, internal, backend) — Strava logins live in a private Blobs store and are never sent to the page; the fitness document only notes who is connected.
+  Files: `netlify/lib/strava.mjs` · Added: 2026-11-26
+- **Telegram secret and allowlist** (`live`, internal, backend) — The bot webhook must carry TELEGRAM_WEBHOOK_SECRET, only accounts listed in TELEGRAM_USERS can log, and only the webhook can start the background job.
+  Files: `netlify/functions/telegram-webhook.mjs`, `netlify/lib/telegram.mjs` · Env: `TELEGRAM_WEBHOOK_SECRET`, `TELEGRAM_USERS` · Added: 2026-11-28
 
 ## Performance & Offline
 - **Cheap polling** (`live`, internal, fullstack) — Pages send their version; the server answers {changed:false} without the document when nothing changed, and hidden tabs poll less often.
@@ -354,12 +434,12 @@ Version 1.0.0 · Last updated 2026-12-12 · 171 features
 - **Installable web apps** (`live`, user, frontend) — Three manifests: Life Kalicc (/), Our Expenses (/daily/) and Japan Trip Budget (/japan/), with standalone display and regular and maskable icons.
   Files: `public/manifest.webmanifest`, `public/daily/manifest.webmanifest`, `public/japan/manifest.webmanifest`, `public/icons/icon-512.png` · Added: 2026-10-24
 - **No front-end build step** (`live`, developer, infra) — The front end is plain HTML, CSS and ES modules served as-is; only functions are bundled (esbuild).
-  Files: `netlify.toml`, `public/index.html` · Added: 2026-10-24
+  Files: `netlify.toml`, `public/overview/index.html` · Added: 2026-10-24
 - **Service worker with offline page** (`live`, user, frontend) — sw.js shows offline.html when a page can't load, without ever caching the app's data, and handles push notifications.
   Files: `public/sw.js`, `public/offline.html`, `public/common.js` · Added: 2026-10-24
 
 ## Native App (Android)
-- **Android app (WebView wrapper)** (`live`, user, frontend) — A small native app with no extra libraries that shows the live home page full screen, keeps localStorage, goes back through page history and opens other sites in the browser. _Note: Android 8+ (minSdk 26, targetSdk 34)._
+- **Android app (WebView wrapper)** (`live`, user, frontend) — A small native app with no extra libraries that shows the live site full screen (opening on the Overview), keeps localStorage, goes back through page history and opens other sites in the browser. _Note: Android 8+ (minSdk 26, targetSdk 34)._
   Files: `android/app/src/main/java/app/netlify/japantripbudget/MainActivity.java`, `android/app/src/main/AndroidManifest.xml` · Added: 2026-10-25
 - **Android day/night theme** (`live`, user, frontend) — Separate light and night themes for the app's window.
   Files: `android/app/src/main/res/values/themes.xml`, `android/app/src/main/res/values-night/themes.xml` · Added: 2026-10-24
@@ -367,12 +447,14 @@ Version 1.0.0 · Last updated 2026-12-12 · 171 features
   Files: `android/app/src/main/java/app/netlify/japantripbudget/MainActivity.java` · Added: 2026-10-25
 - **Print from the app** (`live`, user, frontend) — AndroidBridge.print opens Android's print dialog (which can also save a PDF) for the journal.
   Files: `android/app/src/main/java/app/netlify/japantripbudget/MainActivity.java`, `public/journal.js` · Added: 2026-10-25
+- **Rest alarm notifications** (`live`, user, frontend) — AndroidBridge.scheduleRest sets an alarm that shows "10 seconds left" as a notification, only when the app isn't on screen.
+  Files: `android/app/src/main/java/app/netlify/japantripbudget/RestAlarmReceiver.java`, `android/app/src/main/java/app/netlify/japantripbudget/MainActivity.java` · Added: 2026-12-07
 - **Save exports to Downloads** (`live`, user, fullstack) — AndroidBridge.saveFile saves CSV, Markdown and JSON exports to the phone's Downloads folder, since the WebView can't save blob downloads.
   Files: `android/app/src/main/java/app/netlify/japantripbudget/MainActivity.java`, `public/common.js` · Added: 2026-10-25
 
 ## Accessibility & Localisation
 - **ARIA labels and roles** (`live`, user, frontend) — Icon buttons have aria-labels, choice groups are radiogroups, fold-outs set aria-expanded and toasts are aria-live.
-  Files: `public/index.html`, `public/daily/index.html`, `public/fitness/index.html` · Added: 2026-10-24
+  Files: `public/overview/index.html`, `public/daily/index.html`, `public/fitness/index.html` · Added: 2026-10-24
 - **Currency formatting** (`live`, user, fullstack) — Amounts stored as whole cents (SGD) or yen and shown as S$1,234.50 and ¥1,234; narrow phone layouts show short forms like 12.6k.
   Files: `public/daily/daily.js`, `public/app.js`, `netlify/functions/trip.mjs` · Added: 2026-10-26
 - **Keyboard use** (`live`, user, frontend) — Native <dialog>s close with Escape, the theme menu closes with Escape, and diary foods open with Enter or Space.
@@ -387,14 +469,16 @@ Version 1.0.0 · Last updated 2026-12-12 · 171 features
   Files: `netlify/lib/backups.mjs`, `netlify/lib/notify.mjs`, `netlify/functions/rate.mjs` · Services: Netlify Functions · Added: 2026-10-24
 
 ## Infrastructure & Deployment
+- **/ redirects to the Overview** (`live`, developer, infra) — netlify.toml sends / to /overview/ (302); the installed app and APK open there.
+  Files: `netlify.toml` · Added: 2026-12-09
 - **Android build and release workflow** (`live`, developer, infra) — GitHub Actions builds the APK for pull requests touching android/; on main it publishes a GitHub release and commits the APK to public/downloads/ for Netlify to serve.
   Files: `.github/workflows/android.yml`, `android/app/build.gradle` · Services: GitHub Actions, GitHub Releases · Added: 2026-10-24
 - **APK download** (`live`, user, infra) — The latest APK is served at /downloads/japan-trip-budget.apk and on GitHub releases.
   Files: `public/downloads/japan-trip-budget.apk` · Added: 2026-10-24
 - **Custom headers** (`live`, developer, infra) — APK served as an Android package download, sw.js with no-cache so updates apply at once, and manifests as application/manifest+json.
   Files: `netlify.toml` · Added: 2026-10-24
-- **Environment variables** (`live`, developer, infra) — Optional settings on Netlify: passcode, Claude, Fireflies, the connector key and a USDA key. Everything else (Blobs, VAPID keys) needs no setup.
-  Files: `README.md`, `netlify/lib/claude.mjs`, `netlify/lib/fireflies.mjs`, `netlify/functions/mcp.mjs` · Env: `TRIP_PASSCODE`, `ANTHROPIC_API_KEY`, `CLAUDE_MODEL`, `FIREFLIES_API_KEY`, `FIREFLIES_WEBHOOK_SECRET`, `FITNESS_MCP_KEY`, `FDC_API_KEY` · Added: 2026-10-24
+- **Environment variables** (`live`, developer, infra) — Optional settings on Netlify: passcode, Claude, Fireflies, the connector key, a USDA key, Gemini, Strava and the Telegram bot. Everything else (Blobs, VAPID keys) needs no setup.
+  Files: `README.md`, `netlify/lib/claude.mjs`, `netlify/lib/gemini.mjs`, `netlify/lib/strava.mjs`, `netlify/lib/telegram.mjs` · Env: `TRIP_PASSCODE`, `ANTHROPIC_API_KEY`, `CLAUDE_MODEL`, `FIREFLIES_API_KEY`, `FIREFLIES_WEBHOOK_SECRET`, `FITNESS_MCP_KEY`, `FDC_API_KEY`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `STRAVA_CLIENT_ID`, `STRAVA_CLIENT_SECRET`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`, `TELEGRAM_USERS` · Added: 2026-10-24
 - **Fixed APK signing key** (`live`, developer, infra) — The APK is signed with a keystore kept in the repo so each version installs over the last; the version code is the CI run number. _Note: Deliberately not secret; a Play Store release would need a private key._
   Files: `android/app/trip-app.keystore`, `android/app/build.gradle` · Added: 2026-10-24
 - **Netlify hosting** (`live`, developer, infra) — netlify.toml publishes public/ and deploys netlify/functions/ (esbuild); functions set their own routes (config.path) such as /api/* and /mcp/:key.
@@ -413,8 +497,11 @@ Version 1.0.0 · Last updated 2026-12-12 · 171 features
   Files: `netlify/lib/backups.mjs`
 - **In-app food photo / description scan** (`deprecated`, developer, backend) — The fitness API still accepts food sources "photo" and "describe" and its header mentions food-scan.mjs, but that function no longer exists; photos and descriptions now go through Claude in the Claude app. _Note: Leftover references only._
   Files: `netlify/functions/fitness.mjs`
+- **Placeholder life categories** (`planned`, user, frontend) — Items in life.js without an href (e.g. Reno, Wedding, Yearly, Personal lists) only show an empty preview of the table, list or board they'll become; 📈 Our progress on Home is placeholders until they have data.
+  Files: `public/life.js`, `public/category/category.js`, `public/hub.js` · Added: 2026-12-09
 - **Trip setCell operation** (`deprecated`, developer, backend) — The old per-cell setCell operation is refused with "This page is out of date, please refresh it" since expenses became individual items.
   Files: `netlify/functions/trip.mjs`
 
 ## Changelog
+- 2026-12-12 — Merged main: added Overview, category home, What's new tours, daily insights, income/invest/budget check, water, workouts, Strava, Telegram + Gemini and the new connector tools to the log.
 - 2026-12-12 — Added the feature log (Settings → Feature log, FEATURES.md) covering every feature found in the codebase.

@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, interactive-widget=resizes-content" />
+  <title>Life Kalicc</title>
+  <meta name="application-name" content="Life Kalicc" />
+  <meta name="apple-mobile-web-app-title" content="Life Kalicc" />
+  <meta name="description" content="Our life in one place: finances, insurance, fitness, travels, the reno and wedding, and more." />
+  <link rel="icon" type="image/png" href="/icons/favicon-64.png?v=4" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <meta name="theme-color" content="#bc002d" />
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=4" />
+  <link rel="stylesheet" href="/style.css" />
+  <link rel="stylesheet" href="/tour/tour.css" />
+  <script src="/theme.js"></script>
+</head>
+<body class="home hub">
+  <header class="topbar">
+    <div class="brand">
+      <span class="sun" aria-hidden="true"></span>
+      <div>
+        <h1>Life Kalicc</h1>
+        <p class="muted">Karstin &amp; Lilin</p>
+      </div>
+    </div>
+    <div class="top-actions">
+      <a id="newTab" class="btn ghost new-btn" href="/new/" title="What's new" aria-label="What's new">✨</a>
+      <button id="whoBtn" class="chip" type="button" title="Who's using this phone">👤 <span id="whoName">You</span></button>
+    </div>
+  </header>
+
+  <main>
+    <section class="hub-hero" aria-labelledby="heroTitle">
+      <div>
+        <p class="hub-date" id="heroDate"></p>
+        <h2 id="heroTitle">Hello!</h2>
+        <p class="hub-tagline">Our life · plans · memories · everything</p>
+      </div>
+      <span class="hub-hero-art" aria-hidden="true">🌸<i>💕</i></span>
+    </section>
+
+
+    <section class="hub-panel insights" id="insights" aria-label="Daily insights"></section>
+
+    <section aria-labelledby="catTitle">
+      <h2 class="home-h" id="catTitle">Our life</h2>
+      <div class="hub-cats" id="cats"></div>
+    </section>
+
+    <div class="hub-pair">
+      <section class="hub-panel" aria-labelledby="upTitle">
+        <div class="hub-panel-head"><h2 id="upTitle">📅 Upcoming</h2></div>
+        <div id="upcoming"></div>
+      </section>
+      <section class="hub-panel" aria-labelledby="attTitle">
+        <div class="hub-panel-head"><h2 id="attTitle">⚠️ Needs attention</h2></div>
+        <div id="attention"><p class="muted small">Loading…</p></div>
+      </section>
+    </div>
+
+    <section class="hub-panel" aria-labelledby="progTitle">
+      <div class="hub-panel-head"><h2 id="progTitle">📈 Our progress</h2></div>
+      <div class="hub-progress" id="progress"></div>
+    </section>
+
+    <section class="hub-panel" aria-labelledby="qaTitle">
+      <div class="hub-panel-head"><h2 id="qaTitle">⭐ Quick access</h2></div>
+      <div class="hub-access" id="access"></div>
+    </section>
+  </main>
+
+  <nav class="bottom-nav app-nav hub-nav" aria-label="Main">
+    <a href="/home/" aria-current="page"><span aria-hidden="true">🏠</span>Home</a>
+    <a href="/overview/"><span aria-hidden="true">📊</span>Overview</a>
+    <span class="nav-fab-slot"><button type="button" class="nav-fab" id="addFab" aria-label="Quick add" aria-controls="addMenu"><i aria-hidden="true">＋</i></button></span>
+    <a href="/daily/"><span aria-hidden="true">💸</span>Expenses</a>
+    <a href="/fitness/"><span aria-hidden="true">🥗</span>Food</a>
+    <a href="/settings/"><span aria-hidden="true">⚙️</span>Settings</a>
+  </nav>
+
+  <!-- Quick add: the ＋ in the bottom bar fans out these pills; each opens its app straight into the dialog -->
+  <div class="add-menu" id="addMenu" hidden>
+    <div class="add-scrim" data-close></div>
+    <nav class="add-pills" aria-label="Quick add">
+      <a class="add-pill" href="/toilet/?add=1&amp;from=home"><span>💩</span>Poop</a>
+      <a class="add-pill" href="/daily/?add=payment&amp;from=home"><span>🔁</span>Record a payment</a>
+      <a class="add-pill" href="/daily/?add=income&amp;from=home"><span>💰</span>Income</a>
+      <a class="add-pill" href="/fitness/?add=exercise&amp;from=home"><span>🏃</span>Exercise</a>
+      <a class="add-pill" href="/fitness/?add=weight&amp;from=home"><span>⚖️</span>Weight</a>
+      <a class="add-pill" href="https://claude.ai/new" target="_blank" rel="noopener"><span>📷</span>Food photo <small>in Claude</small></a>
+      <a class="add-pill" href="/fitness/?add=food&amp;from=home"><span>🍔</span>Food</a>
+      <a class="add-pill" href="/daily/?add=personal&amp;from=home"><span>💸</span>Expense</a>
+    </nav>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <dialog id="nameDlg">
+    <form method="dialog" id="nameForm">
+      <h2>Who's this?</h2>
+      <p class="muted">Pick who uses this phone, so what you add goes under your name.</p>
+      <input id="nameInput" maxlength="30" placeholder="Your name" required autocomplete="nickname" />
+      <div class="dlg-actions"><button class="btn" value="ok">Continue</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="codeDlg">
+    <form method="dialog" id="codeForm">
+      <h2>Passcode</h2>
+      <p class="muted">This tracker is protected. Enter the passcode.</p>
+      <input id="codeInput" type="password" required autocomplete="current-password" />
+      <div class="dlg-actions"><button class="btn" value="ok">Unlock</button></div>
+    </form>
+  </dialog>
+  <script src="/hub.js" type="module"></script>
+  <script src="/notify.js" type="module"></script>
+  <script src="/tour/tour.js" defer></script>
+  <script src="/tour/tours.js" defer></script>
+</body>
+</html>
