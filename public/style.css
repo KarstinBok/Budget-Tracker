@@ -1302,3 +1302,38 @@ button.glance-card { font: inherit; text-align: left; cursor: pointer; }
 .hc-day[hidden] { display: none; }
 .hc-day h3 { margin: 0; font-size: 0.95rem; }
 .hc-day .btn { justify-self: start; }
+
+/* ---------- ⚙️ Settings → 🧩 feature log (public/settings/feature-log.js) ---------- */
+.fl-search { width: 100%; margin: 10px 0 8px; }
+input.fl-search { width: 100%; }
+.fl-filters { display: grid; gap: 6px; }
+.fl-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.fl-chip { padding: 4px 10px; font-size: 0.82rem; border-radius: 999px; }
+.fl-chip small { color: var(--muted); margin-left: 2px; }
+.fl-chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+.fl-chip[aria-pressed="true"] small { color: inherit; opacity: 0.85; }
+.fl-chip:focus-visible, .fl-group > summary:focus-visible, .fl-tech > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.fl-groups { display: grid; gap: 8px; margin-top: 6px; }
+.fl-group { border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+.fl-group > summary { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 12px; cursor: pointer; font-weight: 600; list-style: none; }
+.fl-group > summary::-webkit-details-marker { display: none; }
+.fl-group > summary::before { content: "▸"; color: var(--muted); transition: transform 0.15s; }
+.fl-group[open] > summary::before { transform: rotate(90deg); }
+.fl-group > summary > span:first-of-type { flex: 1; min-width: 0; }
+.fl-list { list-style: none; margin: 0; padding: 0 12px 10px; display: grid; gap: 8px; }
+.fl-item { padding: 10px 0 0; border-top: 1px solid var(--border); min-width: 0; }
+.fl-top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.fl-top b { margin-right: 2px; }
+.fl-item p { margin: 4px 0 0; overflow-wrap: anywhere; }
+.fl-status { font-size: 0.72rem; font-weight: 600; padding: 1px 8px; border-radius: 999px; border: 1px solid currentColor; }
+.fl-live { color: var(--good); }
+.fl-beta, .fl-partial { color: var(--warn); }
+.fl-deprecated { color: var(--muted); }
+.fl-planned { color: var(--accent); }
+.fl-tech { margin-top: 6px; font-size: 0.85rem; }
+.fl-tech > summary { cursor: pointer; color: var(--muted); width: fit-content; }
+.fl-tech dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; margin: 6px 0 0; }
+.fl-tech dt { color: var(--muted); }
+.fl-tech dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.fl-tech code { font-size: 0.8rem; background: var(--surface-2); border-radius: 4px; padding: 0 4px; margin-right: 4px; display: inline-block; }
+.fl-changelog { margin: 0; padding-left: 18px; display: grid; gap: 4px; }

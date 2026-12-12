@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, interactive-widget=resizes-content" />
   <title>Settings · Life Kalicc</title>
-  <meta name="description" content="Who's using this phone, light or dark mode, and a map of every page in Life Kalicc." />
+  <meta name="description" content="Who's using this phone, light or dark mode, a map of every page and a log of every feature in Life Kalicc." />
   <link rel="manifest" href="/manifest.webmanifest" />
   <meta name="theme-color" content="#bc002d" />
   <meta name="apple-mobile-web-app-title" content="Life Kalicc" />
@@ -111,11 +111,26 @@
                 <li><span class="fm-leaf">⚙️ Trip settings</span><small>button at the top</small></li>
               </ul>
             </li>
-            <li><span class="fm-node">⚙️ Settings</span><small>Home → bottom bar (this page): who's using the phone, appearance, 💬 feedback</small></li>
+            <li><span class="fm-node">⚙️ Settings</span><small>Home → bottom bar (this page): who's using the phone, appearance, 💬 feedback, 🧩 feature log</small></li>
           </ul>
         </li>
       </ul>
       <p class="muted small">Quick add on the home page (including 💰 Income) jumps straight into an app's add form and comes back home when you're done. 🔔 and 👤 are on every page.</p>
+    </section>
+
+    <section class="panel feature-log" aria-labelledby="flTitle">
+      <h2 id="flTitle">🧩 Feature log</h2>
+      <p class="muted small" id="flMeta"></p>
+      <p class="muted small">Everything the app does, from the buttons you see to the servers behind them. Tap a category to open it.</p>
+      <input id="flSearch" class="search fl-search" type="search" placeholder="Search features" aria-label="Search features" autocomplete="off" />
+      <div class="fl-filters">
+        <div class="fl-chips" id="flStatus" role="group" aria-label="Filter by status"></div>
+        <div class="fl-chips" id="flLayer" role="group" aria-label="Filter by layer"></div>
+      </div>
+      <p class="muted small" id="flShown" aria-live="polite"></p>
+      <div class="fl-groups" id="flGroups"></div>
+      <h3 class="guide-h">Changelog</h3>
+      <ul class="fl-changelog" id="flChangelog"></ul>
     </section>
   </main>
 
@@ -137,6 +152,7 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <script src="/settings/settings.js" type="module"></script>
+  <script src="/settings/feature-log.js" type="module"></script>
   <script src="/notify.js" type="module"></script>
 </body>
 </html>

@@ -5,7 +5,9 @@
   "type": "module",
   "description": "Shared, live-updating expense tracker for our Japan trip (Netlify Functions + Netlify Blobs).",
   "scripts": {
-    "dev": "netlify dev"
+    "dev": "netlify dev",
+    "features:check": "node scripts/features.mjs check",
+    "features:md": "node scripts/features.mjs md"
   },
   "dependencies": {
     "@netlify/blobs": "^11.1.6",
