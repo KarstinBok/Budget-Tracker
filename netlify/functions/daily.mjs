@@ -100,6 +100,7 @@ export function normalize(doc) {
   // Monthly history from the spreadsheet kept before the app (one row per person and month,
   // cents): { owner, month, bank, income, ot, net, fixed, spent, saved, surplus }. bank may be null.
   doc.history ??= [];
+  doc.balances ??= []; // { owner, month: "YYYY-MM", bank: cents }: bank balance at the end of a month
   doc.investments ??= [];
   for (const i of doc.investments) i.bucket = "long";
   doc.budgetIncome ??= {};
@@ -371,6 +372,19 @@ export function applyOp(doc, body, by) {
       return `imported ${owner}'s monthly history (${added} months added${replaced ? `, ${replaced} updated` : ""})`;
     }
 
+    // Bank balance at the end of a month (from a statement); bank null or blank clears it.
+    case "setBank": {
+      const owner = person(doc, body.owner, "whose bank balance this is");
+      const m = month(body.month);
+      doc.balances = doc.balances.filter((b) => !(b.owner === owner && b.month === m));
+      if (body.bank === null || body.bank === undefined || body.bank === "") return `cleared ${owner}'s bank balance for ${m}`;
+      const bank = Math.round(Number(body.bank));
+      if (!Number.isFinite(bank) || Math.abs(bank) > MAX_CENTS * 10) fail("Enter a bank balance");
+      doc.balances.push({ owner, month: m, bank });
+      doc.balances.sort((a, b) => a.month.localeCompare(b.month) || a.owner.localeCompare(b.owner));
+      return `set ${owner}'s bank balance for ${m} to ${money(bank)}`;
+    }
+
     case "deleteHistory": {
       const before = doc.history.length;
       doc.history = doc.history.filter((h) => !(h.owner === body.owner && h.month === body.month));
@@ -493,7 +507,7 @@ export function applyOp(doc, body, by) {
       for (const s of doc.settlements) Object.assign(s, { from: rename(s.from), to: rename(s.to) });
       for (const g of doc.cardGuide ?? []) g.picks = Object.fromEntries(Object.entries(g.picks ?? {}).map(([p, v]) => [rename(p), v]));
       for (const c of doc.cards) c.owner = rename(c.owner);
-      for (const x of [...doc.incomes, ...doc.budget, ...doc.investments, ...doc.history]) x.owner = rename(x.owner);
+      for (const x of [...doc.incomes, ...doc.budget, ...doc.investments, ...doc.history, ...doc.balances]) x.owner = rename(x.owner);
       doc.budgetIncome = Object.fromEntries(Object.entries(doc.budgetIncome).map(([p, v]) => [rename(p), v]));
       doc.people = people;
       return `updated the people to ${people.join(" and ")}`;

@@ -1511,15 +1511,17 @@ $("#incomeYearTable").addEventListener("click", (e) => {
 // and investments such as Syfe). Amounts in cents; bank is null when not known.
 function monthRowFor(p, m) {
   const h = (doc.history ?? []).find((x) => x.owner === p && x.month === m);
+  // A balance from a statement (setBank) wins over the spreadsheet's.
+  const bal = (doc.balances ?? []).find((x) => x.owner === p && x.month === m);
   // Plan premiums the spreadsheet kept inside Fixed (h.plans) count as saved, as they do in the app.
-  if (h) return { month: m, src: "sheet", bank: h.bank, income: h.net, fixed: h.fixed - (h.plans ?? 0), spent: h.spent, saved: h.saved + (h.plans ?? 0), surplus: h.surplus };
+  if (h) return { month: m, src: "sheet", bank: bal ? bal.bank : h.bank, income: h.net, fixed: h.fixed - (h.plans ?? 0), spent: h.spent, saved: h.saved + (h.plans ?? 0), surplus: h.surplus };
   const income = sum((doc.incomes ?? []).filter((i) => i.owner === p && i.date.startsWith(m)));
   const lines = (kinds) => sum((doc.budget ?? []).filter((b) => b.owner === p && kinds.includes(b.kind) && budgetApplies(b, m)));
   const fixed = lines(["fixed", "insurance"]);
   const spent = spentFor(m, p);
   const saved = lines(["saving", "investment"]) + Math.round(sum(investEntries(p).filter((e) => !e.line && e.date.startsWith(m))));
   if (!income && !spent && !saved) return null;
-  return { month: m, src: "app", owner: p, bank: null, income, fixed, spent, saved, surplus: income - fixed - spent - saved };
+  return { month: m, src: "app", owner: p, bank: bal?.bank ?? null, income, fixed, spent, saved, surplus: income - fixed - spent - saved };
 }
 
 // Every month with data for the person filter, newest first. The app's own months start

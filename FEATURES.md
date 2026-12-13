@@ -163,7 +163,7 @@ Version 1.0.0 · Last updated 2026-12-13 · 215 features
   Files: `public/insurance/insurance.js`, `netlify/functions/insurance.mjs` · Added: 2026-11-09
 - **Month by month** (`live`, user, frontend) — 📅 Months lists every month's total, average per day, count and ▲▼ against the monthly average; tapping one opens it.
   Files: `public/daily/daily.js` · Added: 2026-11-07
-- **Monthly history and 60/40 check** (`live`, user, fullstack) — 📜 On 💰 Income: a table per year of each month's take-home income, fixed expenses and insurance, everyday spending, saved and invested, surplus and bank balance, with a check against the targets (spend at most 60% of income, save or invest at least 40%) and a summary of the last 12 months. Months before the app come from our spreadsheet; later ones are worked out from the app. _Note: Spreadsheet months are stored in the daily doc's history (importHistory); savings and investment plan premiums the spreadsheet kept in Fixed are stored as plans and counted as saved._
+- **Monthly history and 60/40 check** (`live`, user, fullstack) — 📜 On 💰 Income: a table per year of each month's take-home income, fixed expenses and insurance, everyday spending, saved and invested, surplus and bank balance, with a check against the targets (spend at most 60% of income, save or invest at least 40%) and a summary of the last 12 months. Months before the app come from our spreadsheet; later ones are worked out from the app. _Note: Spreadsheet months are stored in the daily doc's history (importHistory) and month-end bank balances from statements in balances (setBank); savings and investment plan premiums the spreadsheet kept in Fixed are stored as plans and counted as saved._
   Files: `public/daily/daily.js`, `public/daily/index.html`, `netlify/functions/daily.mjs` · Added: 2026-12-13
 - **No pinch zoom** (`live`, user, frontend) — Pinch and gesture zoom are blocked (user-scalable=no plus gesture/touchmove handlers for iPhone Safari) so the app feels native. _Note: Trade-off: people who rely on zoom can't use it._
   Files: `public/theme.js` · Added: 2026-11-12
@@ -505,6 +505,7 @@ Version 1.0.0 · Last updated 2026-12-13 · 215 features
   Files: `netlify/functions/trip.mjs`
 
 ## Changelog
+- 2026-12-13 — Monthly history: month-end bank balances from statements (setBank) fill in the Bank column for months worked out from the app.
 - 2026-12-13 — Income: fixed lines now come in four kinds (expense, insurance, savings, investment plan) with notes; added the 📜 monthly history with the 60/40 check.
 - 2026-12-12 — Merged main: added Overview, category home, What's new tours, daily insights, income/invest/budget check, water, workouts, Strava, Telegram + Gemini and the new connector tools to the log.
 - 2026-12-12 — Added the feature log (Settings → Feature log, FEATURES.md) covering every feature found in the codebase.

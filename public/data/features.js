@@ -939,7 +939,7 @@ export default {
         "netlify/functions/daily.mjs"
       ],
       "addedOn": "2026-12-13",
-      "notes": "Spreadsheet months are stored in the daily doc's history (importHistory); savings and investment plan premiums the spreadsheet kept in Fixed are stored as plans and counted as saved."
+      "notes": "Spreadsheet months are stored in the daily doc's history (importHistory) and month-end bank balances from statements in balances (setBank); savings and investment plan premiums the spreadsheet kept in Fixed are stored as plans and counted as saved."
     },
     {
       "id": "ui-no-zoom",
@@ -3325,6 +3325,10 @@ export default {
     }
   ],
   "changelog": [
+    {
+      "date": "2026-12-13",
+      "summary": "Monthly history: month-end bank balances from statements (setBank) fill in the Bank column for months worked out from the app."
+    },
     {
       "date": "2026-12-13",
       "summary": "Income: fixed lines now come in four kinds (expense, insurance, savings, investment plan) with notes; added the 📜 monthly history with the 60/40 check."
