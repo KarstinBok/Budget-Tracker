@@ -27,7 +27,7 @@ export const CATEGORIES = [
 export default {
   "app": "Life Kalicc",
   "version": "1.0.0",
-  "lastUpdated": "2026-12-12",
+  "lastUpdated": "2026-12-13",
   "stack": {
     "framework": "Static HTML + vanilla JavaScript ES modules (no front-end build)",
     "language": "JavaScript (ES modules); Java for the Android wrapper",
@@ -774,7 +774,7 @@ export default {
       "id": "daily-income-month",
       "name": "Income, fixed expenses and surplus",
       "category": "Frontend — UI & Interactions",
-      "description": "💰 Income view: each person's income for the month, 🏠 fixed expenses (monthly or one-off) and 🐷 savings, with a surplus calculator: income − fixed − savings − everyday spending.",
+      "description": "💰 Income view: each person's income for the month and their fixed lines in four kinds — 🏠 expenses, 🛡️ insurance, 🐷 savings and 📈 investment plans (monthly or one-off, with an optional note such as when a yearly premium is paid) — with a surplus calculator: income − fixed − insurance − savings − plans − investments − everyday spending. Investment plans also count in 📈 Invest and the long-term goal.",
       "audience": "user",
       "status": "live",
       "layer": "fullstack",
@@ -924,6 +924,22 @@ export default {
         "public/daily/daily.js"
       ],
       "addedOn": "2026-11-07"
+    },
+    {
+      "id": "daily-history",
+      "name": "Monthly history and 60/40 check",
+      "category": "Frontend — UI & Interactions",
+      "description": "📜 On 💰 Income: a table per year of each month's take-home income, fixed expenses and insurance, everyday spending, saved and invested, surplus and bank balance, with a check against the targets (spend at most 60% of income, save or invest at least 40%) and a summary of the last 12 months. Months before the app come from our spreadsheet; later ones are worked out from the app.",
+      "audience": "user",
+      "status": "live",
+      "layer": "fullstack",
+      "files": [
+        "public/daily/daily.js",
+        "public/daily/index.html",
+        "netlify/functions/daily.mjs"
+      ],
+      "addedOn": "2026-12-13",
+      "notes": "Spreadsheet months are stored in the daily doc's history (importHistory); savings and investment plan premiums the spreadsheet kept in Fixed are stored as plans and counted as saved."
     },
     {
       "id": "ui-no-zoom",
@@ -3309,6 +3325,10 @@ export default {
     }
   ],
   "changelog": [
+    {
+      "date": "2026-12-13",
+      "summary": "Income: fixed lines now come in four kinds (expense, insurance, savings, investment plan) with notes; added the 📜 monthly history with the 60/40 check."
+    },
     {
       "date": "2026-12-12",
       "summary": "Merged main: added Overview, category home, What's new tours, daily insights, income/invest/budget check, water, workouts, Strava, Telegram + Gemini and the new connector tools to the log."

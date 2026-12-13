@@ -189,6 +189,14 @@ function budgetActuals(ym, who = filter) {
     const c = catOf(i.cat);
     add(bucketOfCat(i.cat), `c:${c.id}`, `${c.emoji} ${c.name}`, a);
   }
+  // Fixed lines from 💰 Income: expenses and insurance are non-negotiables, savings short-term,
+  // investment plans long-term.
+  const LINE_BUCKET = { fixed: "needs", insurance: "needs", saving: "short", investment: "long" };
+  for (const b of doc.budget ?? []) {
+    if (!ps.includes(b.owner) || !budgetApplies(b, ym)) continue;
+    const [emoji, , label] = BUDGET_KINDS[b.kind] ?? BUDGET_KINDS.fixed;
+    add(LINE_BUCKET[b.kind] ?? "needs", `b:${b.kind}`, `${emoji} ${label}`, b.a);
+  }
   for (const i of doc.investments ?? []) {
     if (!i.date.startsWith(ym) || !ps.includes(i.owner)) continue;
     const [id, emoji, name] = investType(i.type);
@@ -313,6 +321,14 @@ function investEntries(who = filter) {
     const c = catOf(i.cat);
     out.push({ key: `c:${c.id}`, emoji: c.emoji, name: c.name, a, date: i.date, t: i.t, bucket: c.bucket, owner: i.owner ?? "Shared", where: cardOf(i.card)?.name ?? "", note: i.note, item: i });
   }
+  // 📈 Investment plans from 💰 Income: one entry for each month they count in, up to now.
+  for (const b of doc.budget ?? []) {
+    if (b.kind !== "investment" || !ps.includes(b.owner)) continue;
+    const last = b.once ? b.from : [b.to, thisMonth()].filter(Boolean).sort()[0];
+    for (let m = b.from; m <= last; m = shiftMonth(m, 1)) {
+      out.push({ key: `b:${b.name}`, emoji: "📈", name: b.name, a: b.a, date: `${m}-01`, t: b.t, bucket: "long", owner: b.owner, where: "Monthly plan", note: b.note, line: b });
+    }
+  }
   return out;
 }
 
@@ -398,7 +414,7 @@ function investRow(e) {
   if (filter === "all") chips.push(esc(e.owner));
   if (e.where) chips.push(esc(e.where));
   if (e.item) chips.push("🧾 From expenses");
-  const target = e.inv ? `data-invest="${esc(e.inv.id)}"` : `data-tx="${esc(e.item.id)}"`;
+  const target = e.inv ? `data-invest="${esc(e.inv.id)}"` : e.line ? `data-budget="${esc(e.line.id)}"` : `data-tx="${esc(e.item.id)}"`;
   return `<li><button type="button" class="tx income" ${target} aria-label="Edit ${esc(e.name)} ${money(e.a)}">
     <span class="tx-icon in"><span>${esc(e.emoji)}</span></span>
     <span class="tx-main">
@@ -1333,7 +1349,8 @@ function updateCardUI() {
 
 // ---------------------------------------------------------------- 💰 income tab and surplus
 
-const BUDGET_KINDS = { fixed: ["🏠", "fixed expense", "Fixed expenses"], saving: ["🐷", "savings", "Savings"] };
+const BUDGET_KINDS = { fixed: ["🏠", "fixed expense", "Fixed expenses"], insurance: ["🛡️", "insurance", "Insurance"],
+  saving: ["🐷", "savings", "Savings"], investment: ["📈", "investment plan", "Investment plans"] };
 // A fixed expense or savings line counts every month from `from` (until `to`, if stopped),
 // or only in its own month when `once`.
 const budgetApplies = (b, ym) => (b.once ? b.from === ym : b.from <= ym && (!b.to || ym <= b.to));
@@ -1370,9 +1387,15 @@ function renderIncomeTab() {
   const who = filter;
   const incomes = incomesFor(month, who).sort((a, b) => b.date.localeCompare(a.date) || b.t - a.t);
   const fixedL = budgetFor(month, "fixed", who);
+  const insuranceL = budgetFor(month, "insurance", who);
   const savingL = budgetFor(month, "saving", who);
-  const income = sum(incomes), fixed = sum(fixedL), saving = sum(savingL), everyday = spentFor(month, who);
-  const invested = Math.round(sum(investEntries(who).filter((e) => e.date.startsWith(month))));
+  const investL = budgetFor(month, "investment", who);
+  const income = sum(incomes), everyday = spentFor(month, who);
+  const bills = sum(fixedL), insurance = sum(insuranceL), plans = sum(investL);
+  // Fixed costs (expenses and insurance) come first, then what's set aside (savings and
+  // investment plans), then other investments (e.g. Syfe) and everyday spending.
+  const fixed = bills + insurance, saving = sum(savingL) + plans;
+  const invested = Math.round(sum(investEntries(who).filter((e) => !e.line && e.date.startsWith(month))));
   const spent = everyday + invested; // what comes out after savings
   const r = surplusOf({ income, fixed, saving, spent });
   const whose = who === "all" ? "Both of you" : who;
@@ -1383,9 +1406,11 @@ function renderIncomeTab() {
 
   const steps = [
     ["income", "💰 Income", income, "+"],
-    ["fixed", "🏠 Fixed expenses", fixed, "−"],
-    ["saving", "🐷 Savings", saving, "−", r.savingShort ? `S$${twoDp.format(r.saved / 100)} covered, ${money(r.savingShort)} short` : ""],
-    ...(invested ? [["invest", "📈 Investments", invested, "−", "From 📈 Invest, including Syfe and Investment"]] : []),
+    ["fixed", "🏠 Fixed expenses", bills, "−"],
+    ...(insurance ? [["fixed", "🛡️ Insurance", insurance, "−"]] : []),
+    ["saving", "🐷 Savings", saving - plans, "−", r.savingShort ? `Savings and plans: S$${twoDp.format(r.saved / 100)} covered, ${money(r.savingShort)} short` : ""],
+    ...(plans ? [["saving", "📈 Investment plans", plans, "−"]] : []),
+    ...(invested ? [["invest", "📈 Other investments", invested, "−", "From 📈 Invest, including Syfe and Investment"]] : []),
     ["spent", "🧾 Everyday spending", everyday, "−", who === "all" ? "Personal and shared expenses" : "Personal expenses and your share of shared ones"],
   ];
   $("#surplusSteps").innerHTML = steps.map(([k, label, v, sign, sub]) => `<li class="ss-${k}"><span><i aria-hidden="true"></i>${label}${sub ? `<small>${esc(sub)}</small>` : ""}</span>
@@ -1413,7 +1438,13 @@ function renderIncomeTab() {
   $("#incomeList").innerHTML = incomes.map(incomeRow).join("") || empty(`No income ${month === now ? "this month" : `in ${monthName(month)}`} yet.`);
   $("#fixedList").innerHTML = fixedL.map(budgetRow).join("") || empty("No fixed expenses yet.");
   $("#savingList").innerHTML = savingL.map(budgetRow).join("") || empty("No savings yet.");
+  $("#insuranceList").innerHTML = insuranceL.map(budgetRow).join("") || empty("No insurance yet.");
+  $("#investmentList").innerHTML = investL.map(budgetRow).join("") || empty("No investment plans yet.");
+  for (const [id, l] of [["#fixedList", fixedL], ["#insuranceList", insuranceL], ["#savingList", savingL], ["#investmentList", investL]]) {
+    if (l.length > 1) $(id).insertAdjacentHTML("beforeend", `<li class="tx-none muted small budget-total">Total <b>${money(sum(l))}</b> a month</li>`);
+  }
   renderIncomeYear();
+  renderHistory();
 }
 
 // 📅 Income by year: take-home, gross pay and CPF from the payslips, bonuses and overtime,
@@ -1472,6 +1503,129 @@ $("#incomeYearTable").addEventListener("click", (e) => {
   window.scrollTo({ top: 0, behavior: "smooth" });
 });
 
+// ---------------------------------------------------------------- 📜 month by month
+
+// One person's month: from the spreadsheet kept before the app (doc.history) where there is
+// a row, otherwise worked out from the app: take-home income (💰 Income), fixed expenses and
+// insurance, everyday spending, and what was saved or invested (savings, investment plans
+// and investments such as Syfe). Amounts in cents; bank is null when not known.
+function monthRowFor(p, m) {
+  const h = (doc.history ?? []).find((x) => x.owner === p && x.month === m);
+  // Plan premiums the spreadsheet kept inside Fixed (h.plans) count as saved, as they do in the app.
+  if (h) return { month: m, src: "sheet", bank: h.bank, income: h.net, fixed: h.fixed - (h.plans ?? 0), spent: h.spent, saved: h.saved + (h.plans ?? 0), surplus: h.surplus };
+  const income = sum((doc.incomes ?? []).filter((i) => i.owner === p && i.date.startsWith(m)));
+  const lines = (kinds) => sum((doc.budget ?? []).filter((b) => b.owner === p && kinds.includes(b.kind) && budgetApplies(b, m)));
+  const fixed = lines(["fixed", "insurance"]);
+  const spent = spentFor(m, p);
+  const saved = lines(["saving", "investment"]) + Math.round(sum(investEntries(p).filter((e) => !e.line && e.date.startsWith(m))));
+  if (!income && !spent && !saved) return null;
+  return { month: m, src: "app", owner: p, bank: null, income, fixed, spent, saved, surplus: income - fixed - spent - saved };
+}
+
+// Every month with data for the person filter, newest first. The app's own months start
+// after the last spreadsheet month.
+function monthRows(who = filter) {
+  const ps = peopleIn(who);
+  const hist = doc.history ?? [];
+  const months = new Set(hist.filter((h) => ps.includes(h.owner)).map((h) => h.month));
+  const lastSheet = [...months].sort().at(-1) ?? "0000-00";
+  for (let m = thisMonth(); m > lastSheet && m >= "2023-01"; m = shiftMonth(m, -1)) months.add(m);
+  const rows = [];
+  for (const m of [...months].sort().reverse()) {
+    const per = ps.map((p) => {
+      const ownLast = hist.filter((h) => h.owner === p).map((h) => h.month).sort().at(-1) ?? "0000-00";
+      return m <= ownLast && !hist.some((h) => h.owner === p && h.month === m) ? null : monthRowFor(p, m);
+    }).filter(Boolean);
+    if (!per.length) continue;
+    const add = (k) => per.reduce((s, r) => s + r[k], 0);
+    rows.push({ month: m, src: per.every((r) => r.src === "sheet") ? "sheet" : per.every((r) => r.src === "app") ? "app" : "mixed",
+      people: per.length, missing: per.filter((r) => r.src === "app" && !r.income).map((r) => r.owner), bank: per.length === ps.length && per.every((r) => r.bank !== null) ? add("bank") : null,
+      income: add("income"), fixed: add("fixed"), spent: add("spent"), saved: add("saved"), surplus: add("surplus") });
+  }
+  return rows;
+}
+
+// The requirement: spending (fixed expenses, insurance and everyday spending) within 60% of
+// income (55% non-negotiables + 5% surplus) and at least 40% saved or invested (10% debt or
+// investment + 15% short-term + 15% long-term).
+const SPEND_MAX = 0.6, SAVE_MIN = 0.4;
+function checkOf(r) {
+  if (r.missing?.length || !r.income) return { cls: "todo", text: `No income${r.missing?.length ? ` for ${r.missing.join(" & ")}` : ""}`, spendPct: null, savePct: null };
+  const spendPct = (r.fixed + r.spent) / r.income, savePct = r.saved / r.income;
+  const over = spendPct > SPEND_MAX, short = savePct < SAVE_MIN;
+  const text = !over && !short ? "✅ On track" : over && short ? "⚠️ Over & short" : over ? "⚠️ Overspent" : "🟡 Saving short";
+  return { cls: !over && !short ? "ok" : over ? "over" : "near", text, spendPct, savePct };
+}
+const pctOf = (v) => (v === null ? "–" : `${Math.round(v * 100)}%`);
+
+let historyYear = null;
+function renderHistory() {
+  const rows = monthRows();
+  const whose = filter === "all" ? "Both of you" : filter;
+  if (!rows.length) {
+    $("#historySub").textContent = "Nothing yet.";
+    $("#historyYears").innerHTML = $("#historyPills").innerHTML = $("#historyTable").innerHTML = "";
+    return;
+  }
+  const years = [...new Set(rows.map((r) => r.month.slice(0, 4)))].sort().reverse();
+  const year = historyYear && years.includes(historyYear) ? historyYear : years.includes(month.slice(0, 4)) ? month.slice(0, 4) : years[0];
+  const list = rows.filter((r) => r.month.startsWith(year));
+  const tot = (l, k) => l.reduce((s, r) => s + r[k], 0);
+
+  // How you're doing: the last 12 complete months (this month is still going).
+  const recent = rows.filter((r) => r.month < thisMonth() && r.income && !r.missing.length).slice(0, 12);
+  const inc = tot(recent, "income"), spend = tot(recent, "fixed") + tot(recent, "spent"), saved = tot(recent, "saved");
+  const onTrack = recent.filter((r) => checkOf(r).cls === "ok").length;
+  const banks = rows.filter((r) => r.bank !== null);
+  const bankNow = banks[0], bankYearAgo = banks.find((r) => r.month <= shiftMonth(banks[0]?.month ?? thisMonth(), -12));
+  let verdict = "";
+  if (recent.length) {
+    const sp = spend / inc, sv = saved / inc;
+    verdict = `Over the last ${recent.length} month${recent.length === 1 ? "" : "s"}, ${whose.toLowerCase() === "both of you" ? "you" : whose} spent ${pctOf(sp)} of income (target: at most 60%) and saved or invested ${pctOf(sv)} (target: at least 40%). `
+      + `${onTrack} of ${recent.length} months were on track. `
+      + (sp <= SPEND_MAX && sv >= SAVE_MIN ? "✅ Overall you're meeting the requirement."
+        : sp > SPEND_MAX ? `⚠️ Spending is ${money(spend - inc * SPEND_MAX)} over the 60% limit across these months.`
+        : `🟡 Spending is within the limit, but saving is ${money(inc * SAVE_MIN - saved)} short of 40% across these months.`)
+      + (bankNow && bankYearAgo ? ` Bank balance: ${money(bankNow.bank)} (${monthName(bankNow.month, { month: "short", year: "numeric" })}), ${bankNow.bank >= bankYearAgo.bank ? "up" : "down"} ${money(Math.abs(bankNow.bank - bankYearAgo.bank))} on a year before.` : "");
+  }
+  $("#historySub").textContent = `${whose}. Income is take-home (after CPF). Months before the app come from your spreadsheet 📄 (savings and investment plan premiums it kept in Fixed count as saved); later months are worked out from the app. The check: spend at most 60% of income, save or invest at least 40%. Tap a month to see it above.`;
+  $("#historyVerdict").textContent = verdict;
+  $("#historyVerdict").hidden = !verdict;
+  $("#historyYears").innerHTML = years.map((y) => `<button type="button" class="flow-chip${y === year ? " on" : ""}" data-year="${y}" role="radio" aria-checked="${y === year}">${y}</button>`).join("");
+
+  // Year totals count only months with everyone's income, so a missing payslip doesn't skew them.
+  const full = list.filter((r) => r.income && !r.missing?.length);
+  const yi = tot(full, "income"), ys = tot(full, "fixed") + tot(full, "spent"), yv = tot(full, "saved");
+  const yOk = full.filter((r) => checkOf(r).cls === "ok").length;
+  $("#historyPills").innerHTML = [["Income", yi, "in"], ["Spent (fixed + everyday)", ys], ["Saved & invested", yv], ["Saving rate", null, "", yi ? pctOf(yv / yi) : "–"], ["On track", null, "", `${yOk} of ${full.length} months`]]
+    .map(([k, v, cls, txt]) => `<span class="flow-pill${cls ? ` ${cls}` : ""}"><span>${esc(k)}</span><b>${txt ?? `${cls ? "+" : ""}${money(v)}`}</b></span>`).join("");
+
+  const cells = (r) => {
+    const c = checkOf(r);
+    return `<td>${money(r.income)}</td><td>${money(r.fixed)}</td><td>${money(r.spent)}</td><td>${money(r.saved)}${c.savePct === null ? "" : `<small>${pctOf(c.savePct)}</small>`}</td>
+      <td class="${r.surplus < 0 ? "neg" : ""}">${r.surplus < 0 ? "−" : ""}${money(Math.abs(r.surplus))}</td><td>${r.bank === null ? "–" : money(r.bank)}</td>
+      <td><span class="b-status ${c.cls}" title="Spent ${pctOf(c.spendPct)} of income, saved ${pctOf(c.savePct)}">${c.text}</span>${c.spendPct === null ? "" : `<small>spent ${pctOf(c.spendPct)}</small>`}</td>`;
+  };
+  const totalRow = { income: yi, fixed: tot(full, "fixed"), spent: tot(full, "spent"), saved: yv, surplus: tot(full, "surplus"), bank: list[0]?.bank ?? null };
+  $("#historyTable").innerHTML = `
+    <thead><tr><th scope="col">Month</th><th scope="col">Income</th><th scope="col">Fixed</th><th scope="col">Spent</th><th scope="col">Saved</th><th scope="col">Surplus</th><th scope="col">Bank</th><th scope="col">Check</th></tr></thead>
+    <tbody>${list.map((r) => `<tr data-month="${r.month}" class="${r.month === month ? "on" : ""}"><th scope="row">${monthName(r.month, { month: "short", year: "numeric" })}${r.src === "sheet" ? ' <span title="From your spreadsheet">📄</span>' : ""}${r.month === thisMonth() ? ' <small>so far</small>' : ""}</th>${cells(r)}</tr>`).join("")}</tbody>
+    <tfoot><tr><th scope="row">${year}${full.length < list.length ? `<small>${full.length} month${full.length === 1 ? "" : "s"} with income</small>` : ""}</th>${cells(totalRow)}</tr></tfoot>`;
+}
+$("#historyYears").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-year]");
+  if (b) { historyYear = b.dataset.year; renderHistory(); }
+});
+$("#historyTable").addEventListener("click", (e) => {
+  const tr = e.target.closest("tr[data-month]");
+  if (!tr) return;
+  month = tr.dataset.month;
+  historyYear = month.slice(0, 4);
+  openCell = null;
+  render();
+  window.scrollTo({ top: 0, behavior: "smooth" });
+});
+
 // The payslip behind a pay entry, shown in its dialog.
 function payslipHtml(p, net) {
   const kind = { pay: "Pay", bonus: "Bonus", overtime: "Overtime pay" }[p.kind] ?? "Pay";
@@ -1493,7 +1647,8 @@ function budgetRow(b) {
   chips.push(b.once ? `Only ${short(b.from)}` : `Monthly since ${short(b.from)}${b.to ? `, until ${short(b.to)}` : ""}`);
   return `<li><button type="button" class="tx" data-budget="${esc(b.id)}" aria-label="Edit ${esc(b.name)} ${money(b.a)}">
     <span class="tx-icon ${b.kind}"><span>${emoji}</span></span>
-    <span class="tx-main"><b>${esc(b.name)}</b><span class="tx-chips">${chips.map((x) => `<span class="tx-chip">${x}</span>`).join("")}</span></span>
+    <span class="tx-main"><b>${esc(b.name)}</b><span class="tx-chips">${chips.map((x) => `<span class="tx-chip">${x}</span>`).join("")}</span>
+      ${b.note ? `<span class="tx-note">${esc(b.note)}</span>` : ""}</span>
     <span class="tx-amt"><b>−${money(b.a)}</b></span>
   </button></li>`;
 }
@@ -1525,6 +1680,7 @@ function openBudget(kind, item = null) {
   budgetForm.querySelector(`input[name="budgetOnce"][value="${item?.once ? "once" : "monthly"}"]`).checked = true;
   f.name.value = item?.name ?? "";
   f.amount.value = item ? (item.a / 100).toFixed(2) : "";
+  f.note.value = item?.note ?? "";
   chips("#budgetOwners", "budgetOwner", doc.people.map((p) => ({ value: p, label: esc(p) })),
     item?.owner ?? (filter !== "all" ? filter : me() ?? doc.people[0]));
   $("#budgetDelete").hidden = !item;
@@ -1543,7 +1699,7 @@ budgetForm.addEventListener("submit", async (e) => {
   const f = budgetForm.elements;
   const a = parseCents(f.amount.value);
   if (!(a > 0)) return toast("Enter an amount, e.g. 50");
-  const body = { kind: budgetKind(), name: f.name.value, a, once: budgetOnce(), from: budgetFrom(),
+  const body = { kind: budgetKind(), name: f.name.value, a, note: f.note.value, once: budgetOnce(), from: budgetFrom(),
     owner: budgetForm.querySelector('input[name="budgetOwner"]:checked')?.value ?? "" };
   const ok = editingBudget
     ? await sync.runOp({ op: "updateBudget", id: editingBudget.id, ...body }, `Saved ${body.name}`)

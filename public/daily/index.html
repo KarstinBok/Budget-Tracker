@@ -99,10 +99,18 @@
 
     <section class="panel" data-view="income">
       <div class="panel-head">
-        <div><h2>🏠 Fixed expenses</h2><p class="muted small">Bills that come every month, like rent, phone or insurance, or a one-off for this month. Don't also add them as expenses, or they'll count twice.</p></div>
+        <div><h2>🏠 Fixed expenses</h2><p class="muted small">Bills that come every month, like the phone, allowances, tax or the car, or a one-off for this month. Don't also add them as expenses, or they'll count twice.</p></div>
         <div class="head-actions"><button class="btn" type="button" data-add-budget="fixed">＋ Add fixed expense</button></div>
       </div>
       <ul class="tx-card" id="fixedList"></ul>
+    </section>
+
+    <section class="panel" data-view="income">
+      <div class="panel-head">
+        <div><h2>🛡️ Insurance</h2><p class="muted small">Insurance premiums, as a monthly amount. A premium paid once a year counts as a twelfth each month.</p></div>
+        <div class="head-actions"><button class="btn" type="button" data-add-budget="insurance">＋ Add insurance</button></div>
+      </div>
+      <ul class="tx-card" id="insuranceList"></ul>
     </section>
 
     <section class="panel" data-view="income">
@@ -111,6 +119,24 @@
         <div class="head-actions"><button class="btn" type="button" data-add-budget="saving">＋ Add savings</button></div>
       </div>
       <ul class="tx-card" id="savingList"></ul>
+    </section>
+
+    <section class="panel" data-view="income">
+      <div class="panel-head">
+        <div><h2>📈 Investment plans</h2><p class="muted small">Regular investments, like investment-linked plans, as a monthly amount. They also show under 📈 Invest.</p></div>
+        <div class="head-actions"><button class="btn" type="button" data-add-budget="investment">＋ Add investment plan</button></div>
+      </div>
+      <ul class="tx-card" id="investmentList"></ul>
+    </section>
+
+    <section class="panel" id="historyPanel" data-view="income">
+      <div class="panel-head">
+        <div><h2 id="historyH">📜 Monthly history</h2><p class="muted small" id="historySub"></p></div>
+      </div>
+      <p class="history-verdict" id="historyVerdict" hidden></p>
+      <div class="flow-chips" id="historyYears" role="radiogroup" aria-label="Year"></div>
+      <div class="flow-pills income-pills" id="historyPills"></div>
+      <div class="guide-wrap"><table class="card-guide months-table history-table" id="historyTable"></table></div>
     </section>
 
     <section class="cards" aria-label="Summary" data-view="overview">
@@ -364,13 +390,16 @@
       <h2 id="budgetTitle">Add fixed expense</h2>
       <fieldset class="cat-pick">
         <legend>What is it</legend>
-        <div class="seg" role="radiogroup" aria-label="Fixed expense or savings">
-          <label><input type="radio" name="budgetKind" value="fixed" checked /><span>🏠 Fixed expense</span></label>
+        <div class="seg seg-wrap" role="radiogroup" aria-label="Expense, insurance, savings or investment">
+          <label><input type="radio" name="budgetKind" value="fixed" checked /><span>🏠 Expense</span></label>
+          <label><input type="radio" name="budgetKind" value="insurance" /><span>🛡️ Insurance</span></label>
           <label><input type="radio" name="budgetKind" value="saving" /><span>🐷 Savings</span></label>
+          <label><input type="radio" name="budgetKind" value="investment" /><span>📈 Investment</span></label>
         </div>
       </fieldset>
       <label>Name <input name="name" maxlength="40" required autocomplete="off" placeholder="e.g. Rent, Phone bill, Emergency fund" /></label>
-      <label>Amount (S$) <input name="amount" inputmode="decimal" autocomplete="off" placeholder="0.00" required /></label>
+      <label>Amount a month (S$) <input name="amount" inputmode="decimal" autocomplete="off" placeholder="0.00" required /></label>
+      <label>Note, optional <input name="note" maxlength="80" autocomplete="off" placeholder="e.g. S$4,800 paid yearly in May" /></label>
       <fieldset class="cat-pick">
         <legend>How often</legend>
         <div class="seg" role="radiogroup" aria-label="How often">

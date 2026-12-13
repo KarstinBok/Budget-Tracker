@@ -1911,3 +1911,13 @@ dialog .wo-cardio label { font-size: 0.82rem; }
 .add-menu-corner .add-pill:nth-child(even) { margin-left: 0; margin-right: 0; }
 @media (min-width: 900px) { .add-menu-corner .add-pills { right: 24px; bottom: 92px; } }
 @media (prefers-reduced-motion: reduce) { .add-pill, .add-scrim, .nav-fab i, .add-fab i { transition: none; } }
+
+/* 💰 Income: four kinds of fixed line, and the 📜 monthly history with its 60/40 check */
+.seg-wrap { flex-wrap: wrap; }
+.tx-icon.insurance { --c: var(--warn); } .tx-icon.investment { --c: var(--good); }
+.budget-total { font-weight: 700; border-top: 2px solid var(--border); }
+.history-verdict { margin: 0 0 12px; padding: 10px 12px; border-radius: 10px; background: var(--surface-2); line-height: 1.45; }
+.history-table small { display: block; font-size: 0.72rem; font-weight: 400; color: var(--muted); }
+.history-table .neg { color: var(--accent); }
+.history-table .b-status { font-size: 0.75rem; }
+.history-table tbody th { white-space: nowrap; }

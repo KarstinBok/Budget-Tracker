@@ -97,6 +97,9 @@ export function normalize(doc) {
   doc.budget ??= [];
   // Imports from other apps (e.g. Spendee): { id, source, by, t, count, total }, so one can be undone.
   doc.imports ??= [];
+  // Monthly history from the spreadsheet kept before the app (one row per person and month,
+  // cents): { owner, month, bank, income, ot, net, fixed, spent, saved, surplus }. bank may be null.
+  doc.history ??= [];
   doc.investments ??= [];
   for (const i of doc.investments) i.bucket = "long";
   doc.budgetIncome ??= {};
@@ -213,7 +216,7 @@ function readInvestment(doc, body) {
 }
 const describeInvestment = (i) => `${i.owner}'s ${money(i.a)} into ${i.where || "an investment"} (${BUCKET_NAMES[i.bucket].toLowerCase()})`;
 const YM_RE = /^\d{4}-\d{2}$/;
-const BUDGET_KINDS = { fixed: "fixed expense", saving: "savings" };
+const BUDGET_KINDS = { fixed: "fixed expense", insurance: "insurance", saving: "savings", investment: "investment plan" };
 const MAX_BUDGET = 300;
 
 function month(value) {
@@ -226,8 +229,11 @@ function month(value) {
 function readBudget(doc, body) {
   const name = str(body.name, 40);
   if (!name) fail("Give it a name, e.g. Rent");
-  if (!BUDGET_KINDS[body.kind]) fail("Pick fixed expense or savings");
-  return { kind: body.kind, owner: person(doc, body.owner, "whose this is"), name, a: cents(body.a), from: month(body.from), once: !!body.once };
+  if (!BUDGET_KINDS[body.kind]) fail("Pick expense, insurance, savings or investment");
+  const b = { kind: body.kind, owner: person(doc, body.owner, "whose this is"), name, a: cents(body.a), from: month(body.from), once: !!body.once };
+  const note = str(body.note, 80); // e.g. "S$4,800 paid yearly in May"
+  if (note) b.note = note;
+  return b;
 }
 
 const describeBudget = (b) => `${b.owner}'s ${BUDGET_KINDS[b.kind]} ${b.name} (${money(b.a)}${b.once ? "" : " a month"})`;
@@ -312,6 +318,7 @@ export function applyOp(doc, body, by) {
     case "updateBudget": {
       const old = doc.budget.find((b) => b.id === body.id);
       if (!old) fail("This was deleted by someone else", 409);
+      delete old.note;
       Object.assign(old, readBudget(doc, body), { editedBy: by, editedAt: Date.now() });
       if (old.once || (old.to && old.to < old.from)) delete old.to;
       return `edited ${describeBudget(old)}`;
@@ -325,6 +332,49 @@ export function applyOp(doc, body, by) {
       if (to < old.from) fail("It starts after that month, so delete it instead");
       old.to = to;
       return `stopped ${describeBudget(old)} after ${new Date(`${to}-01T00:00:00Z`).toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" })}`;
+    }
+
+    // Many fixed lines at once, e.g. from a spreadsheet: one log line for the lot.
+    case "addBudgets": {
+      const rows = Array.isArray(body.lines) ? body.lines.slice(0, 100) : [];
+      if (!rows.length) fail("Nothing to add");
+      if (doc.budget.length + rows.length > MAX_BUDGET) fail("Too many fixed expenses and savings");
+      const lines = rows.map((r) => readBudget(doc, r));
+      const t = Date.now();
+      for (const b of lines) doc.budget.push({ id: randomUUID(), ...b, by, t });
+      const owners = [...new Set(lines.map((b) => b.owner))].join(" and ");
+      return `added ${lines.length} fixed expenses, insurance, savings and investment plans for ${owners} (${money(lines.reduce((s, b) => s + b.a, 0))} a month)`;
+    }
+
+    // Monthly history rows (from a spreadsheet), added or replaced by person and month.
+    case "importHistory": {
+      const owner = person(doc, body.owner, "whose history this is");
+      const rows = Array.isArray(body.rows) ? body.rows.slice(0, 600) : [];
+      if (!rows.length) fail("Nothing to import");
+      const amt = (v, nullable) => {
+        if (v === null || v === undefined || v === "") { if (nullable) return null; fail("Missing an amount"); }
+        const c = Math.round(Number(v));
+        if (!Number.isFinite(c) || Math.abs(c) > MAX_CENTS * 10) fail("An amount is out of range");
+        return c;
+      };
+      let added = 0, replaced = 0;
+      for (const r of rows) {
+        const row = { owner, month: month(r.month), bank: amt(r.bank, true), income: amt(r.income), ot: amt(r.ot ?? 0), net: amt(r.net),
+          fixed: amt(r.fixed), spent: amt(r.spent), saved: amt(r.saved), surplus: amt(r.surplus) };
+        // Savings and investment plan premiums that the spreadsheet counted inside fixed.
+        const plans = amt(r.plans ?? 0);
+        if (plans > 0 && plans <= row.fixed) row.plans = plans;
+        const n = doc.history.findIndex((h) => h.owner === owner && h.month === row.month);
+        if (n >= 0) { doc.history[n] = row; replaced++; } else { doc.history.push(row); added++; }
+      }
+      doc.history.sort((a, b) => a.month.localeCompare(b.month) || a.owner.localeCompare(b.owner));
+      return `imported ${owner}'s monthly history (${added} months added${replaced ? `, ${replaced} updated` : ""})`;
+    }
+
+    case "deleteHistory": {
+      const before = doc.history.length;
+      doc.history = doc.history.filter((h) => !(h.owner === body.owner && h.month === body.month));
+      return before === doc.history.length ? null : `removed ${body.owner}'s history for ${body.month}`;
     }
 
     case "deleteBudget": {
@@ -443,7 +493,7 @@ export function applyOp(doc, body, by) {
       for (const s of doc.settlements) Object.assign(s, { from: rename(s.from), to: rename(s.to) });
       for (const g of doc.cardGuide ?? []) g.picks = Object.fromEntries(Object.entries(g.picks ?? {}).map(([p, v]) => [rename(p), v]));
       for (const c of doc.cards) c.owner = rename(c.owner);
-      for (const x of [...doc.incomes, ...doc.budget, ...doc.investments]) x.owner = rename(x.owner);
+      for (const x of [...doc.incomes, ...doc.budget, ...doc.investments, ...doc.history]) x.owner = rename(x.owner);
       doc.budgetIncome = Object.fromEntries(Object.entries(doc.budgetIncome).map(([p, v]) => [rename(p), v]));
       doc.people = people;
       return `updated the people to ${people.join(" and ")}`;

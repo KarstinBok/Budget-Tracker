@@ -1,5 +1,5 @@
 # Life Kalicc — Feature Log
-Version 1.0.0 · Last updated 2026-12-12 · 214 features
+Version 1.0.0 · Last updated 2026-12-13 · 215 features
 
 <!-- Generated from public/data/features.js by `npm run features:md`. Don't edit by hand. -->
 
@@ -19,7 +19,7 @@ Version 1.0.0 · Last updated 2026-12-12 · 214 features
 | Category | Count | Live | Partial/Planned |
 |---|---|---|---|
 | Frontend — Pages & Navigation | 15 | 15 | 0 |
-| Frontend — UI & Interactions | 76 | 76 | 0 |
+| Frontend — UI & Interactions | 77 | 77 | 0 |
 | Frontend — State & Client Storage | 6 | 6 | 0 |
 | Authentication & Authorisation | 3 | 3 | 0 |
 | Backend — API & Server Logic | 27 | 27 | 0 |
@@ -36,7 +36,7 @@ Version 1.0.0 · Last updated 2026-12-12 · 214 features
 | Infrastructure & Deployment | 7 | 7 | 0 |
 | Developer Tooling & Testing | 3 | 3 | 0 |
 | Planned / Partial | 4 | 0 | 4 |
-| **Total** | **214** | **210** | **4** |
+| **Total** | **215** | **211** | **4** |
 
 ## Frontend — Pages & Navigation
 - **✨ What's new** (`live`, user, frontend) — /new/: the latest features, newest first, each with a screenshot or a ▶ walkthrough, filter chips per app and Mark all as read. The ✨ button on Home and Overview shows a dot until they've been seen.
@@ -141,7 +141,7 @@ Version 1.0.0 · Last updated 2026-12-12 · 214 features
   Files: `public/daily/daily.js`, `public/daily/index.html`, `netlify/functions/daily.mjs` · Added: 2026-11-12
 - **Income by year and payslips** (`live`, user, fullstack) — 📅 The year's take-home and gross pay, your and your employer's CPF, bonuses and overtime with a row per month; pay can carry payslip details (earnings, deductions, CPF), shown when it's tapped. _Note: Payslip details are added by Claude through addIncome/updateIncome._
   Files: `public/daily/daily.js`, `netlify/functions/daily.mjs` · Added: 2026-12-09
-- **Income, fixed expenses and surplus** (`live`, user, fullstack) — 💰 Income view: each person's income for the month, 🏠 fixed expenses (monthly or one-off) and 🐷 savings, with a surplus calculator: income − fixed − savings − everyday spending.
+- **Income, fixed expenses and surplus** (`live`, user, fullstack) — 💰 Income view: each person's income for the month and their fixed lines in four kinds — 🏠 expenses, 🛡️ insurance, 🐷 savings and 📈 investment plans (monthly or one-off, with an optional note such as when a yearly premium is paid) — with a surplus calculator: income − fixed − insurance − savings − plans − investments − everyday spending. Investment plans also count in 📈 Invest and the long-term goal.
   Files: `public/daily/daily.js`, `public/daily/index.html`, `netlify/functions/daily.mjs` · Added: 2026-11-15
 - **Insurance plans** (`live`, user, fullstack) — Add and edit plans: type, status, insurer, policy no., whose (or Joint), monthly/yearly cost (each fills in the other), frequency, paid with (including cards from Everyday expenses), payment term, cover until, sum assured, what it covers, agent and a link. Filter by person.
   Files: `public/insurance/insurance.js`, `public/insurance/index.html`, `netlify/functions/insurance.mjs` · Added: 2026-11-09
@@ -163,6 +163,8 @@ Version 1.0.0 · Last updated 2026-12-12 · 214 features
   Files: `public/insurance/insurance.js`, `netlify/functions/insurance.mjs` · Added: 2026-11-09
 - **Month by month** (`live`, user, frontend) — 📅 Months lists every month's total, average per day, count and ▲▼ against the monthly average; tapping one opens it.
   Files: `public/daily/daily.js` · Added: 2026-11-07
+- **Monthly history and 60/40 check** (`live`, user, fullstack) — 📜 On 💰 Income: a table per year of each month's take-home income, fixed expenses and insurance, everyday spending, saved and invested, surplus and bank balance, with a check against the targets (spend at most 60% of income, save or invest at least 40%) and a summary of the last 12 months. Months before the app come from our spreadsheet; later ones are worked out from the app. _Note: Spreadsheet months are stored in the daily doc's history (importHistory); savings and investment plan premiums the spreadsheet kept in Fixed are stored as plans and counted as saved._
+  Files: `public/daily/daily.js`, `public/daily/index.html`, `netlify/functions/daily.mjs` · Added: 2026-12-13
 - **No pinch zoom** (`live`, user, frontend) — Pinch and gesture zoom are blocked (user-scalable=no plus gesture/touchmove handlers for iPhone Safari) so the app feels native. _Note: Trade-off: people who rely on zoom can't use it._
   Files: `public/theme.js` · Added: 2026-11-12
 - **Overview cards and month browsing** (`live`, user, frontend) — Spent this month, average per day, top category and change from last month, with ‹ › to browse months.
@@ -503,5 +505,6 @@ Version 1.0.0 · Last updated 2026-12-12 · 214 features
   Files: `netlify/functions/trip.mjs`
 
 ## Changelog
+- 2026-12-13 — Income: fixed lines now come in four kinds (expense, insurance, savings, investment plan) with notes; added the 📜 monthly history with the 60/40 check.
 - 2026-12-12 — Merged main: added Overview, category home, What's new tours, daily insights, income/invest/budget check, water, workouts, Strava, Telegram + Gemini and the new connector tools to the log.
 - 2026-12-12 — Added the feature log (Settings → Feature log, FEATURES.md) covering every feature found in the codebase.
