@@ -1,4 +1,4 @@
-// Calories, macros, weight and exercise API: GET/POST /api/fitness (see netlify/lib/shared-doc.mjs).
+// Calories, macros, weight and exercise API: GET/POST /api/fitness (see server/lib/shared-doc.mjs).
 //
 // One shared document, with a separate diary per person:
 //  - profiles: body details and goals, which set the daily calorie and macro targets;

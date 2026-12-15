@@ -3,19 +3,19 @@
 // feed, which every page shows under 🔔, and as a push notification to the phones of
 // everyone else who turned notifications on.
 //
-// Netlify Blobs store "notify":
+// Store "notify":
 //   feed  { items: [{ id, t, app, actor, text, url }] }  newest first, capped
 //   subs  { subs: [{ endpoint, keys, name, t }] }         push subscriptions, by device name
 //   vapid { publicKey, privateKey }                       made on first use; the private key
 //                                                         never leaves the server
 
 import { randomUUID } from "node:crypto";
-import { getStore } from "@netlify/blobs";
-import { generateVAPIDKeys, sendNotification } from "web-push";
+import { getStore } from "./store.mjs";
+import { generateVAPIDKeys, sendNotification } from "./webpush.mjs";
 import { weekBalance, weekNote } from "../../public/calc.js";
 
 const MAX_FEED = 200;
-const SITE = "https://japan-trip-budget.netlify.app";
+import { SITE } from "./site.mjs";
 
 export const notifyStore = () => getStore({ name: "notify", consistency: "strong" });
 
@@ -118,7 +118,7 @@ export function overAlert(doc, body) {
 async function vapidKeys(store) {
   const saved = await store.get("vapid", { type: "json" });
   if (saved?.publicKey) return saved;
-  const keys = generateVAPIDKeys();
+  const keys = await generateVAPIDKeys();
   await store.setJSON("vapid", keys, { onlyIfNew: true });
   return (await store.get("vapid", { type: "json" })) ?? keys; // whichever was saved first
 }

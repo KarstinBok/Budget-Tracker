@@ -8,7 +8,7 @@
 //
 // Needs FIREFLIES_API_KEY (Fireflies → Settings → Developer settings) and ANTHROPIC_API_KEY.
 
-import { createHash, createHmac, timingSafeEqual } from "node:crypto";
+import { createHmac, timingSafeEqual } from "node:crypto";
 import { draftEntry } from "./claude.mjs";
 import { liveStore, updateDoc } from "./shared-doc.mjs";
 import {
@@ -115,29 +115,76 @@ export async function importRecording(id) {
   return added ? "imported" : "already";
 }
 
-// Every recording made during the trip that isn't in the journal yet.
-export async function importTripRecordings() {
+// ---------------------------------------------------------------- import queue
+//
+// Fetching a recording and asking Claude can take longer than Fireflies waits for an
+// answer, and a webhook can arrive before the transcript is ready. So recordings to import
+// go on a pending list: the webhook and "Check Fireflies" add to it and start on it straight
+// away (after answering), and the Worker's cron works through anything left every 10
+// minutes, retrying ones that weren't transcribed yet.
+
+const PENDING_KEY = "fireflies-pending";
+const RETRY_MS = [60_000, 3 * 60_000, 10 * 60_000, 30 * 60_000, 2 * 3600_000]; // then give up
+
+async function changePending(change) {
+  const store = liveStore();
+  for (let attempt = 0; attempt < 8; attempt++) {
+    const cur = await store.getWithMetadata(PENDING_KEY, { type: "json" });
+    const value = cur?.data ?? { ids: {} };
+    change(value.ids);
+    const res = await store.setJSON(PENDING_KEY, value, cur ? { onlyIfMatch: cur.etag } : { onlyIfNew: true });
+    if (res.modified) return;
+    await new Promise((r) => setTimeout(r, 40 + Math.random() * 120));
+  }
+  throw new Error("The Fireflies import list stayed busy");
+}
+
+export async function queueImport(ids) {
+  await changePending((pending) => {
+    for (const id of ids) pending[id] ??= { tries: 0, next: 0 };
+  });
+}
+
+// Every recording made during the trip that isn't in the journal yet goes on the list.
+export async function queueTripRecordings() {
   const trip = await tripDates();
-  if (!trip) return {};
+  if (!trip) return 0;
+  const journal = normalize((await liveStore().get(JOURNAL_KEY, { type: "json" })) ?? defaultDoc());
+  const ids = (await listRecordings(trip.start, trip.end)).filter((id) => !seenRecording(journal, id));
+  if (ids.length) await queueImport(ids);
+  return ids.length;
+}
+
+// Imports the recordings that are due, until timeLimit ms have passed. Returns what
+// happened to each.
+export async function processPending({ timeLimit = 25_000 } = {}) {
+  const started = Date.now();
+  const due = Object.entries((await liveStore().get(PENDING_KEY, { type: "json" }))?.ids ?? {})
+    .filter(([, p]) => p.next <= Date.now()).map(([id]) => id);
   const results = {};
-  for (const id of await listRecordings(trip.start, trip.end)) {
+  for (const id of due) {
+    if (Date.now() - started > timeLimit) break;
+    let result;
     try {
-      results[id] = await importRecording(id);
+      result = await importRecording(id);
     } catch (err) {
       console.error("Fireflies import failed for", id, err);
-      results[id] = "error";
+      result = "error";
     }
+    results[id] = result;
+    await changePending((pending) => {
+      const p = pending[id];
+      if (!p) return;
+      if (result !== "empty" && result !== "error") delete pending[id];
+      else if (p.tries >= RETRY_MS.length) delete pending[id];
+      else { p.next = Date.now() + RETRY_MS[p.tries]; p.tries += 1; }
+    });
   }
+  if (Object.keys(results).length) console.log("Fireflies import", results);
   return results;
 }
 
 // ---------------------------------------------------------------- request checks
-
-// The token functions on this site use to start the background import, so it can't be
-// started from outside. Derived from the Fireflies key, so there's no extra setting.
-export function internalToken() {
-  return createHash("sha256").update(`trip-journal-import:${process.env.FIREFLIES_API_KEY}`).digest("hex");
-}
 
 export function sameSecret(a, b) {
   const x = Buffer.from(String(a ?? ""));
@@ -151,14 +198,4 @@ export function validWebhookSignature(rawBody, header) {
   if (!secret) return false;
   const expected = `sha256=${createHmac("sha256", secret).update(rawBody).digest("hex")}`;
   return sameSecret(expected, header);
-}
-
-// Starts the background import on this site and returns once it has been accepted.
-export async function startImport(siteUrl, body) {
-  const res = await fetch(new URL("/.netlify/functions/fireflies-import-background", siteUrl), {
-    method: "POST",
-    headers: { "content-type": "application/json", "x-import-token": internalToken() },
-    body: JSON.stringify(body),
-  });
-  if (!res.ok) throw new Error(`Couldn't start the import (${res.status})`);
 }

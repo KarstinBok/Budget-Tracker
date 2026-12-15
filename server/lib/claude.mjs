@@ -84,7 +84,7 @@ function prompt({ fileName, date, tags, travelCheck }) {
 export async function draftEntry({ text, pdf, fileName = "", date = "", tags = [], travelCheck = false }) {
   const key = process.env.ANTHROPIC_API_KEY;
   if (!key) {
-    throw new DraftError("Auto-categorise isn't set up yet: add ANTHROPIC_API_KEY in Netlify's environment variables, then redeploy.", 503);
+    throw new DraftError("Auto-categorise isn't set up yet: add ANTHROPIC_API_KEY as a secret on the Cloudflare Worker (see README).", 503);
   }
   const topics = tags.map((t) => str(t, 30)).filter(Boolean).slice(0, 30);
   if (!topics.length) topics.push("General");
@@ -112,7 +112,7 @@ export async function draftEntry({ text, pdf, fileName = "", date = "", tags = [
         tool_choice: { type: "tool", name: tool.name },
         messages: [{ role: "user", content }],
       }),
-      signal: AbortSignal.timeout(55_000), // Netlify stops synchronous functions at 60 s
+      signal: AbortSignal.timeout(55_000),
     });
   } catch (err) {
     throw new DraftError(err?.name === "TimeoutError"

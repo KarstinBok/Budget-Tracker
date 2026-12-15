@@ -5,7 +5,7 @@
 // Kept apart from the feedback document so that stays small; feedback items list the ids.
 
 import { randomUUID } from "node:crypto";
-import { getStore } from "@netlify/blobs";
+import { getStore } from "../lib/store.mjs";
 import { json, passcodeError } from "../lib/shared-doc.mjs";
 
 const store = () => getStore({ name: "feedback-photos", consistency: "strong" });

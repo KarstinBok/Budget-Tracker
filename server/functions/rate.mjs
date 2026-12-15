@@ -4,9 +4,9 @@
 //
 // Coinbase's public exchange-rate feed tracks the market and updates every few minutes;
 // the two daily reference-rate feeds are only used if it is unreachable. The result is
-// cached in Netlify Blobs for a few minutes so everyone on the trip sees the same rate.
+// cached in storage for a few minutes so everyone on the trip sees the same rate.
 
-import { getStore } from "@netlify/blobs";
+import { getStore } from "../lib/store.mjs";
 
 const KEY = "rate-sgd-jpy";
 const TTL_MS = 5 * 60 * 1000;

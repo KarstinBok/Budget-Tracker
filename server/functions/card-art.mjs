@@ -6,7 +6,7 @@
 // Kept apart from the expenses document so that stays small; each card notes the picture's
 // version (card.art) so every device knows when to reload.
 
-import { getStore } from "@netlify/blobs";
+import { getStore } from "../lib/store.mjs";
 import { json, passcodeError } from "../lib/shared-doc.mjs";
 
 const store = () => getStore({ name: "card-art", consistency: "strong" });

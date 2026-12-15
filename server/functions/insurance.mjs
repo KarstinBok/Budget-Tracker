@@ -1,4 +1,4 @@
-// Insurance plans API: GET/POST /api/insurance (see netlify/lib/shared-doc.mjs).
+// Insurance plans API: GET/POST /api/insurance (see server/lib/shared-doc.mjs).
 //
 // One shared document with Karstin and Lilin's insurance plans: what each covers, what it
 // costs (monthly and yearly), how it's paid, the payment term and dates, and how long it

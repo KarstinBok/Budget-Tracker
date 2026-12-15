@@ -1,4 +1,4 @@
-// Trip journal API: GET/POST /api/journal (see netlify/lib/shared-doc.mjs).
+// Trip journal API: GET/POST /api/journal (see server/lib/shared-doc.mjs).
 // Entries are write-ups of what happened on the trip, each with lessons learned
 // ("avoid", "tip" or "keep") to look back on when planning the next one.
 

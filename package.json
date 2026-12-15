@@ -7,8 +7,8 @@
   "scripts": {
     "dev": "netlify dev"
   },
-  "dependencies": {
-    "@netlify/blobs": "^11.1.6",
-    "web-push": "^4.0.0"
+  "devDependencies": {
+    "@netlify/blobs": "^11.1.13",
+    "wrangler": "^4.173.1"
   }
 }

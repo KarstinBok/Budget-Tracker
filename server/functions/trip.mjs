@@ -1,4 +1,4 @@
-// Shared trip document API: GET/POST /api/trip (see netlify/lib/shared-doc.mjs).
+// Shared trip document API: GET/POST /api/trip (see server/lib/shared-doc.mjs).
 // The whole trip lives in a single JSON blob: settings, categories, payment cards,
 // expense items and an activity log.
 

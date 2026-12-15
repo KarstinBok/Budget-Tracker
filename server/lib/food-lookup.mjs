@@ -1,4 +1,4 @@
-// Food database lookups for the Claude connector (netlify/functions/mcp.mjs), so Claude
+// Food database lookups for the Claude connector (server/functions/mcp.mjs), so Claude
 // can check nutrition per 100 g against real data when it logs a meal:
 //  - lookupUsda: USDA FoodData Central (Foundation and SR Legacy foods), for whole foods
 //    and cooked staples. Uses FDC_API_KEY (a free api.data.gov key) if set, else the
@@ -6,10 +6,11 @@
 //  - lookupFood: Open Food Facts, for packaged foods and drinks, by barcode or name.
 // Both return JSON text.
 
+import { SITE } from "./site.mjs";
 import { str } from "./shared-doc.mjs";
 
 const OFF_FIELDS = "code,product_name,brands,serving_size,quantity,nutriments";
-const UA = "OurExpenses-FoodDiary/1.0 (https://japan-trip-budget.netlify.app/fitness/)";
+const UA = `OurExpenses-FoodDiary/1.0 (${SITE}/fitness/)`;
 
 const per = (nm, key) => {
   const v = nm?.[key];

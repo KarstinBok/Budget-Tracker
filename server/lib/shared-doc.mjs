@@ -1,4 +1,4 @@
-// Shared JSON document over Netlify Blobs, used by the trip tracker and the journal.
+// Shared JSON document in R2 (server/lib/store.mjs), used by the trip tracker and the journal.
 //
 //   GET  <path>?v=<version>  -> { changed:false, version } when the client is up to date,
 //                               otherwise { changed:true, doc }
@@ -8,7 +8,7 @@
 // using the blob's ETag for compare-and-swap, so two people saving at the same moment
 // never overwrite each other.
 
-import { getStore } from "@netlify/blobs";
+import { getStore } from "./store.mjs";
 import { saveBackup } from "./backups.mjs";
 import { notifyChange } from "./notify.mjs";
 
@@ -103,9 +103,10 @@ export async function updateDoc({ key, defaultDoc, normalize = (doc) => doc, mut
       doc.log.length = Math.min(doc.log.length, MAX_LOG);
     }
 
-    const result = await store.setJSON(key, doc, current ? { onlyIfMatch: current.etag } : { onlyIfNew: true });
+    const text = JSON.stringify(doc); // once, for the save and the backup
+    const result = await store.setJSON(key, text, current ? { onlyIfMatch: current.etag } : { onlyIfNew: true });
     if (result.modified) {
-      await saveBackup(key, doc);
+      await saveBackup(key, doc, text);
       return doc;
     }
     // Someone else wrote in between; back off briefly and re-apply on the newer copy.

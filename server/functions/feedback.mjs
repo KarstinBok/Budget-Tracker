@@ -1,4 +1,4 @@
-// Feedback API: GET/POST /api/feedback (see netlify/lib/shared-doc.mjs).
+// Feedback API: GET/POST /api/feedback (see server/lib/shared-doc.mjs).
 //
 // Problems and ideas either of us sends from ⚙️ Settings, so they can be gone through and
 // fixed. Each has a status (open → planned → done, or won't do) and an optional reply.

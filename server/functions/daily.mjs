@@ -1,4 +1,4 @@
-// Everyday expenses API: GET/POST /api/daily (see netlify/lib/shared-doc.mjs).
+// Everyday expenses API: GET/POST /api/daily (see server/lib/shared-doc.mjs).
 //
 // One shared document holds two kinds of expense:
 //  - "personal": someone's own spending (owner), visible to everyone;

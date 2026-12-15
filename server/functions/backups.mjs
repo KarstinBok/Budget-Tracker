@@ -1,4 +1,4 @@
-// Backups API (see netlify/lib/backups.mjs):
+// Backups API (see server/lib/backups.mjs):
 //
 //   GET  /api/backups?doc=trip|journal      -> { backups: [{ key, t, version, count }] }, newest first
 //   GET  /api/backups?key=<backup key>      -> that backup's JSON, as a file download

@@ -5,8 +5,9 @@
 // Central, Open Food Facts, the web) and logs the result here, where the app shows it.
 //
 // The secret in the URL is the only key, so it's off until FITNESS_MCP_KEY is set on
-// Netlify, and the URL should be kept private like a password.
+// the Worker, and the URL should be kept private like a password.
 
+import { SITE } from "../lib/site.mjs";
 import { timingSafeEqual } from "node:crypto";
 import { json, str, updateDoc, liveStore } from "../lib/shared-doc.mjs";
 import { lookupFood, lookupUsda } from "../lib/food-lookup.mjs";
@@ -18,7 +19,7 @@ const SERVER = { name: "our-food-diary", version: "1.0.0" };
 const PROTOCOLS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 const TZ = "Asia/Singapore";
 
-const INSTRUCTIONS = `Karstin and Lilin's food & fitness diary (calories, macros, weight, exercise), shown in their app at https://japan-trip-budget.netlify.app/fitness/.
+const INSTRUCTIONS = `Karstin and Lilin's food & fitness diary (calories, macros, weight, exercise), shown in their app at ${SITE}/fitness/.
 When someone sends a photo or description of food to log:
 0. Check find_saved_foods first: their saved foods and home recipes have exact numbers per portion.
 1. Identify each dish and break it into ingredients. Estimate each ingredient's weight in grams from the photo's scale cues (a dinner plate is ~26 cm, a hawker plate ~23 cm, a rice bowl ~250 ml, a dessert spoon ~15 cm), counting pieces where you can, and include cooking oil and sauces.
@@ -216,7 +217,7 @@ function diary(doc, p, d) {
     })(),
     weight_kg: latest?.kg ?? null,
     goal_weight_kg: doc.profiles[p]?.goalKg ?? null,
-    app: "https://japan-trip-budget.netlify.app/fitness/",
+    app: `${SITE}/fitness/`,
   };
 }
 

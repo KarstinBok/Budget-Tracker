@@ -1,4 +1,4 @@
-// 🔔 Notifications API (see netlify/lib/notify.mjs):
+// 🔔 Notifications API (see server/lib/notify.mjs):
 //   GET  /api/notifications -> { items, people, publicKey }   the feed, newest first
 //   POST { op: "subscribe", subscription, name }               this device gets push notifications
 //   POST { op: "unsubscribe", endpoint }                       it stops

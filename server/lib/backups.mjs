@@ -1,11 +1,11 @@
-// Backups of the shared documents in their own Netlify Blobs store, separate from the live
+// Backups of the shared documents in their own store, separate from the live
 // data. A copy is saved after every change, once a day (scheduled), and on request.
 //
 // Backup keys look like "trip-v1/2026-10-23T04-33-17-120Z_v42_n37": the document, when it
 // was saved, its version and how many expenses or journal entries it held, so a listing
 // needs no extra reads.
 
-import { getStore } from "@netlify/blobs";
+import { getStore } from "./store.mjs";
 
 const STORE = "japan-trip-backups";
 const KEEP_RECENT = 300; // newest backups kept per document; older ones thin out to one per day
@@ -25,13 +25,14 @@ export function docNameForKey(docKey) {
   return Object.keys(DOCS).find((name) => DOCS[name].key === docKey);
 }
 
-// Saves a copy of doc. Never throws: a failed backup must not fail the change itself.
-export async function saveBackup(docKey, doc) {
+// Saves a copy of doc (text: the doc as JSON, if already made). Never throws: a failed
+// backup must not fail the change itself.
+export async function saveBackup(docKey, doc, text) {
   try {
     const name = docNameForKey(docKey);
     const count = name ? DOCS[name].count(doc) : 0;
     const stamp = new Date(doc.updatedAt ?? Date.now()).toISOString().replace(/[:.]/g, "-");
-    await backupStore().setJSON(`${docKey}/${stamp}_v${doc.version}_n${count}`, doc);
+    await backupStore().setJSON(`${docKey}/${stamp}_v${doc.version}_n${count}`, text ?? doc);
     if (Math.random() < 0.05) await pruneBackups(docKey);
   } catch (err) {
     console.error(`Backup of ${docKey} failed:`, err);
@@ -62,10 +63,7 @@ async function pruneBackups(docKey) {
       b.keep = true;
     }
   }
-  const store = backupStore();
-  for (const b of all.slice(KEEP_RECENT)) {
-    if (!b.keep) await store.delete(b.key);
-  }
+  await backupStore().deleteMany(all.slice(KEEP_RECENT).filter((b) => !b.keep).map((b) => b.key));
 }
 
 // Backs up every document as it is right now. Returns how many were saved.

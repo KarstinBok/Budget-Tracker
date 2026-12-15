@@ -1,0 +1,34 @@
+// Cloudflare Worker for the app. Deployed by .github/workflows/cloudflare.yml on every
+// push to main (or by hand: npx wrangler deploy). See "Deploy to Cloudflare" in README.md.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "japan-trip-budget",
+  "main": "server/worker.mjs",
+  "compatibility_date": "2026-12-01",
+  // Node's crypto and Buffer, and secrets readable as process.env.NAME as before.
+  "compatibility_flags": ["nodejs_compat"],
+
+  // The pages. /api/* and /mcp/* go to the Worker first; everything else is a file.
+  "assets": {
+    "directory": "public",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*", "/mcp/*"]
+  },
+
+  // All the data: the shared documents, backups, notifications, photos.
+  "r2_buckets": [{ "binding": "DATA", "bucket_name": "japan-trip-budget-data" }],
+
+  "triggers": {
+    // Daily backup at 2 am Singapore time (server/worker.mjs), and the Fireflies import
+    // list every 10 minutes.
+    "crons": ["0 18 * * *", "*/10 * * * *"]
+  },
+
+  "vars": {
+    // The app's address, for links in notifications and the Claude connector. Set to the
+    // real workers.dev address after the first deploy.
+    "SITE_URL": "https://japan-trip-budget.workers.dev"
+  },
+
+  "observability": { "enabled": true }
+}

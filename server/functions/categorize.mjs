@@ -6,7 +6,7 @@
 // -> { title, tag, text, lessons: [{ type: "avoid" | "tip" | "keep", text }] }
 //
 // Claude writes a short summary and sorts the lessons into Avoid / Tip / Do again
-// (netlify/lib/claude.mjs). Nothing is saved here: the page fills the entry form with
+// (server/lib/claude.mjs). Nothing is saved here: the page fills the entry form with
 // the result so it can be checked before saving.
 
 import { DraftError, draftEntry } from "../lib/claude.mjs";
