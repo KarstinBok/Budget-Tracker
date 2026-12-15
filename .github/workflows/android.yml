@@ -14,6 +14,7 @@ on:
 
 permissions:
   contents: write
+  actions: write # to start the Cloudflare deploy once the APK is committed
 
 jobs:
   build:
@@ -55,9 +56,8 @@ jobs:
 
             **Install:** download `japan-trip-budget.apk` below on your Android phone (Android 8 or newer) and open it. If asked, allow your browser to install apps. Newer builds install over older ones.
 
-      # Commits made with GITHUB_TOKEN don't start workflows, so this doesn't loop; the
-      # Cloudflare deploy runs once this workflow has finished (workflow_run in
-      # cloudflare.yml), which puts the new APK on the website.
+      # Commits made with GITHUB_TOKEN don't start workflows, so this doesn't loop; the next
+      # step starts the Cloudflare deploy by hand, which puts the new APK on the website.
       - name: Put the APK on the website
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         run: |
@@ -69,3 +69,9 @@ jobs:
           git add public/downloads/japan-trip-budget.apk
           git commit -m "Publish Android app 1.0.${{ github.run_number }} on the website" || exit 0
           git push origin HEAD:main
+
+      - name: Deploy the website with the new APK
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run cloudflare.yml --ref main

@@ -8,19 +8,14 @@ on:
   push:
     branches: [main]
     paths-ignore: ["android/**", "**.md"]
-  # The Android build commits the new APK to public/downloads/ with GITHUB_TOKEN, which
-  # doesn't start other workflows, so deploy again once it has finished.
-  workflow_run:
-    workflows: ["Android app"]
-    types: [completed]
-    branches: [main]
+  # Also started by the Android build (android.yml) after it commits a new APK, since
+  # commits made with GITHUB_TOKEN don't start workflows.
   workflow_dispatch:
 
 concurrency: cloudflare-deploy
 
 jobs:
   deploy:
-    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
