@@ -9,8 +9,9 @@ on:
   workflow_dispatch:
     inputs:
       worker_url:
-        description: "The Worker's address, e.g. https://japan-trip-budget.yourname.workers.dev"
+        description: "The Worker's address"
         required: true
+        default: "https://japan-trip-budget.lohlilin.workers.dev"
       copy_secrets:
         description: "Also copy the API keys and passwords set on Netlify to the Worker"
         type: boolean
