@@ -3343,6 +3343,10 @@ export default {
   ],
   "changelog": [
     {
+      "date": "2026-12-15",
+      "summary": "Workouts: average and max heart rate for any workout (strength and circuits too); calories are worked out from heart rate, age, sex and weight (Keytel) when not typed in, in the app and the Claude connector."
+    },
+    {
       "date": "2026-12-13",
       "summary": "Monthly history: month-end bank balances from statements (setBank) fill in the Bank column for months worked out from the app."
     },

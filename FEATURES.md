@@ -507,6 +507,7 @@ Version 1.0.0 · Last updated 2026-12-15 · 216 features
   Files: `netlify/functions/trip.mjs`
 
 ## Changelog
+- 2026-12-15 — Workouts: average and max heart rate for any workout (strength and circuits too); calories are worked out from heart rate, age, sex and weight (Keytel) when not typed in, in the app and the Claude connector.
 - 2026-12-13 — Monthly history: month-end bank balances from statements (setBank) fill in the Bank column for months worked out from the app.
 - 2026-12-13 — Income: fixed lines now come in four kinds (expense, insurance, savings, investment plan) with notes; added the 📜 monthly history with the 60/40 check.
 - 2026-12-12 — Merged main: added Overview, category home, What's new tours, daily insights, income/invest/budget check, water, workouts, Strava, Telegram + Gemini and the new connector tools to the log.
