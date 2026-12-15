@@ -36,8 +36,8 @@ import java.nio.charset.StandardCharsets;
  */
 public class MainActivity extends Activity {
 
-    static final String HOME = "https://japan-trip-budget.netlify.app/overview/"; // the Overview opens first
-    static final String HOST = "japan-trip-budget.netlify.app";
+    static final String HOME = "https://japan-trip-budget.lohlilin.workers.dev/overview/"; // the Overview opens first
+    static final String HOST = "japan-trip-budget.lohlilin.workers.dev";
 
     static final String OFFLINE_PAGE =
             "<!doctype html><meta name=viewport content='width=device-width,initial-scale=1'>"

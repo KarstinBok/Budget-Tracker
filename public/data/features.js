@@ -34,7 +34,7 @@ export default {
     "packageManager": "npm",
     "backend": "Cloudflare Workers (one Worker, server/worker.mjs; Node.js compatibility)",
     "database": "Cloudflare R2 (JSON documents, ETag compare-and-swap)",
-    "hosting": "Cloudflare Workers static assets (workers.dev); the old Netlify site is frozen",
+    "hosting": "Cloudflare Workers static assets (japan-trip-budget.lohlilin.workers.dev); the old Netlify site is frozen",
     "auth": "None; optional shared passcode and a per-device name",
     "styling": "One hand-written stylesheet (public/style.css) with CSS variables, light and dark",
     "mobile": "Installable PWA + Android WebView app (Gradle, GitHub Actions)",
@@ -3410,6 +3410,10 @@ export default {
     }
   ],
   "changelog": [
+    {
+      "date": "2026-12-15",
+      "summary": "The app and the Android app now use the Cloudflare address, japan-trip-budget.lohlilin.workers.dev."
+    },
     {
       "date": "2026-12-15",
       "summary": "Moved hosting from Netlify to Cloudflare Workers (free plan): R2 storage, cron jobs, a Durable Object for the rest timer, Web Push with Web Crypto, deploys from GitHub Actions and a one-off copy of all the data. The Netlify site is frozen."

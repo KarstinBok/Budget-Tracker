@@ -9,7 +9,7 @@ Version 1.0.0 · Last updated 2026-12-15 · 219 features
 - Package manager: npm
 - Backend: Cloudflare Workers (one Worker, server/worker.mjs; Node.js compatibility)
 - Database: Cloudflare R2 (JSON documents, ETag compare-and-swap)
-- Hosting: Cloudflare Workers static assets (workers.dev); the old Netlify site is frozen
+- Hosting: Cloudflare Workers static assets (japan-trip-budget.lohlilin.workers.dev); the old Netlify site is frozen
 - Auth: None; optional shared passcode and a per-device name
 - Styling: One hand-written stylesheet (public/style.css) with CSS variables, light and dark
 - Mobile: Installable PWA + Android WebView app (Gradle, GitHub Actions)
@@ -513,6 +513,7 @@ Version 1.0.0 · Last updated 2026-12-15 · 219 features
   Files: `server/functions/trip.mjs`
 
 ## Changelog
+- 2026-12-15 — The app and the Android app now use the Cloudflare address, japan-trip-budget.lohlilin.workers.dev.
 - 2026-12-15 — Moved hosting from Netlify to Cloudflare Workers (free plan): R2 storage, cron jobs, a Durable Object for the rest timer, Web Push with Web Crypto, deploys from GitHub Actions and a one-off copy of all the data. The Netlify site is frozen.
 - 2026-12-15 — Workouts: average and max heart rate for any workout (strength and circuits too); calories are worked out from heart rate, age, sex and weight (Keytel) when not typed in, in the app and the Claude connector.
 - 2026-12-13 — Monthly history: month-end bank balances from statements (setBank) fill in the Bank column for months worked out from the app.

@@ -29,9 +29,9 @@
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["RestTimer"] }],
 
   "vars": {
-    // The app's address, for links in notifications and the Claude connector. Set to the
-    // real workers.dev address after the first deploy.
-    "SITE_URL": "https://japan-trip-budget.workers.dev"
+    // The app's address, for links in notifications and the Claude connector: the
+    // app's workers.dev address.
+    "SITE_URL": "https://japan-trip-budget.lohlilin.workers.dev"
   },
 
   "observability": { "enabled": true }

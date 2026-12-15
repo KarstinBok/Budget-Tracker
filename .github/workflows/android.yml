@@ -51,7 +51,7 @@ jobs:
           make_latest: true
           files: japan-trip-budget.apk
           body: |
-            Android app for the Japan trip budget tracker. It opens https://japan-trip-budget.netlify.app full screen, so it always has the latest data.
+            Android app for the Japan trip budget tracker. It opens https://japan-trip-budget.lohlilin.workers.dev full screen, so it always has the latest data.
 
             **Install:** download `japan-trip-budget.apk` below on your Android phone (Android 8 or newer) and open it. If asked, allow your browser to install apps. Newer builds install over older ones.
 
