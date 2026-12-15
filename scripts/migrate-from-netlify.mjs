@@ -35,15 +35,34 @@ async function put(store, key, value, isJson) {
       body: value,
     }).catch((err) => ({ ok: false, status: err.message }));
     if (res.ok) return;
-    if (attempt >= 5) throw new Error(`Couldn't copy ${store}/${key}: ${res.status}`);
-    await new Promise((r) => setTimeout(r, 1000 * attempt));
+    if (attempt >= 8) throw new Error(`Couldn't copy ${store}/${key}: ${res.status}`);
+    await sleep(1000 * attempt);
   }
 }
 
-async function targetKeys(store) {
-  const res = await fetch(`${target}/api/migrate?store=${store}`, { headers: { "x-migrate-key": migrateKey } });
-  if (!res.ok) throw new Error(`The Worker's import isn't on (${res.status}): is MIGRATE_KEY set as a Worker secret?`);
-  return new Set((await res.json()).keys);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// A new secret reaches Cloudflare's servers gradually, so a request can still land on the
+// Worker version from before MIGRATE_KEY was set (404): those are retried.
+async function targetKeys(store, tries = 10) {
+  for (let attempt = 1; ; attempt++) {
+    const res = await fetch(`${target}/api/migrate?store=${store}`, { headers: { "x-migrate-key": migrateKey } }).catch((err) => ({ ok: false, status: err.message }));
+    if (res.ok) return new Set((await res.json()).keys);
+    if (attempt >= tries) throw new Error(`The Worker's import isn't on (${res.status}): is MIGRATE_KEY set as a Worker secret?`);
+    await sleep(3000);
+  }
+}
+
+// Waits until the import has answered 8 times in a row (up to about 3 minutes).
+async function waitForImport() {
+  let inARow = 0;
+  for (let i = 0; i < 90 && inARow < 8; i++) {
+    const res = await fetch(`${target}/api/migrate?store=japan-trip`, { headers: { "x-migrate-key": migrateKey } }).catch(() => ({ ok: false }));
+    inARow = res.ok ? inARow + 1 : 0;
+    await sleep(res.ok ? 500 : 2000);
+  }
+  if (inARow < 8) throw new Error("The Worker's import didn't turn on: is MIGRATE_KEY set as a Worker secret?");
+  console.log("The Worker's import is on.");
 }
 
 // Not copied: phones' push sign-ups and pending rest-timer alerts belong to the old address
@@ -53,6 +72,7 @@ const SKIP = (store, key) => store === "notify" && (key === "subs" || key.starts
 async function copyStore(name) {
   const source = getStore({ name, siteID, token });
   const blobs = (await source.list()).blobs.filter((b) => !SKIP(name, b.key));
+  if (name === "japan-trip" && !blobs.length) throw new Error("Netlify returned no data for this site: check NETLIFY_SITE_ID (and that NETLIFY_AUTH_TOKEN is yours).");
   let done = 0;
   const queue = [...blobs];
   await Promise.all(Array.from({ length: 6 }, async () => {
@@ -94,7 +114,7 @@ async function netlifyEnv() {
   return out;
 }
 
-await targetKeys(STORES[0]); // stops here if the Worker's import isn't on
+await waitForImport(); // stops here if the Worker's import isn't on
 let missing = 0;
 for (const name of STORES) missing += await copyStore(name);
 
