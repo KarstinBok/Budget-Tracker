@@ -27,7 +27,7 @@ export const CATEGORIES = [
 export default {
   "app": "Life Kalicc",
   "version": "1.0.0",
-  "lastUpdated": "2026-12-13",
+  "lastUpdated": "2026-12-15",
   "stack": {
     "framework": "Static HTML + vanilla JavaScript ES modules (no front-end build)",
     "language": "JavaScript (ES modules); Java for the Android wrapper",
@@ -1352,6 +1352,23 @@ export default {
         "public/settings/index.html"
       ],
       "addedOn": "2026-11-10"
+    },
+    {
+      "id": "fitness-workout-heart-rate",
+      "name": "Workout heart rate calories",
+      "category": "Frontend — UI & Interactions",
+      "description": "Any workout (strength and circuits too) records the watch's average and max heart rate; calories are then worked out from heart rate, age, sex and weight (Keytel formula) instead of a flat MET estimate, in the app and through the Claude connector.",
+      "audience": "user",
+      "status": "live",
+      "layer": "fullstack",
+      "files": [
+        "public/calc.js",
+        "public/fitness/fitness.js",
+        "public/fitness/index.html",
+        "netlify/functions/fitness.mjs",
+        "netlify/functions/mcp.mjs"
+      ],
+      "addedOn": "2026-12-15"
     },
     {
       "id": "fitness-workout-draft-sync",

@@ -1,5 +1,5 @@
 # Life Kalicc — Feature Log
-Version 1.0.0 · Last updated 2026-12-13 · 215 features
+Version 1.0.0 · Last updated 2026-12-15 · 216 features
 
 <!-- Generated from public/data/features.js by `npm run features:md`. Don't edit by hand. -->
 
@@ -19,7 +19,7 @@ Version 1.0.0 · Last updated 2026-12-13 · 215 features
 | Category | Count | Live | Partial/Planned |
 |---|---|---|---|
 | Frontend — Pages & Navigation | 15 | 15 | 0 |
-| Frontend — UI & Interactions | 77 | 77 | 0 |
+| Frontend — UI & Interactions | 78 | 78 | 0 |
 | Frontend — State & Client Storage | 6 | 6 | 0 |
 | Authentication & Authorisation | 3 | 3 | 0 |
 | Backend — API & Server Logic | 27 | 27 | 0 |
@@ -36,7 +36,7 @@ Version 1.0.0 · Last updated 2026-12-13 · 215 features
 | Infrastructure & Deployment | 7 | 7 | 0 |
 | Developer Tooling & Testing | 3 | 3 | 0 |
 | Planned / Partial | 4 | 0 | 4 |
-| **Total** | **215** | **211** | **4** |
+| **Total** | **216** | **212** | **4** |
 
 ## Frontend — Pages & Navigation
 - **✨ What's new** (`live`, user, frontend) — /new/: the latest features, newest first, each with a screenshot or a ▶ walkthrough, filter chips per app and Mark all as read. The ✨ button on Home and Overview shows a dot until they've been seen.
@@ -223,6 +223,8 @@ Version 1.0.0 · Last updated 2026-12-13 · 215 features
   Files: `public/daily/daily.js`, `netlify/functions/daily.mjs` · Added: 2026-11-07
 - **Who's using this phone** (`live`, user, frontend) — Settings picker that sets which person this device saves things under.
   Files: `public/settings/settings.js`, `public/settings/index.html` · Added: 2026-11-10
+- **Workout heart rate calories** (`live`, user, fullstack) — Any workout (strength and circuits too) records the watch's average and max heart rate; calories are then worked out from heart rate, age, sex and weight (Keytel formula) instead of a flat MET estimate, in the app and through the Claude connector.
+  Files: `public/calc.js`, `public/fitness/fitness.js`, `public/fitness/index.html`, `netlify/functions/fitness.mjs`, `netlify/functions/mcp.mjs` · Added: 2026-12-15
 - **Workout in progress synced** (`live`, user, fullstack) — The workout in progress is kept on the phone and synced through the server (newest wins), so it carries on on another device; these saves skip backups and 🔔.
   Files: `public/fitness/fitness.js`, `netlify/functions/fitness.mjs`, `netlify/lib/shared-doc.mjs` · Added: 2026-12-10
 

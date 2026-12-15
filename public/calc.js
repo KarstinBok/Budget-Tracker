@@ -83,6 +83,24 @@ export function fitnessTargets(doc, p, onDay) {
   return { ...macroGoals(pr, kcal), calc, set: !!(pr.kcalTarget || calc) };
 }
 
+// Calories burned from average heart rate (Keytel et al. 2005), for any kind of workout:
+// strength and circuits too, which speed-based formulas can't cover. Needs sex, birth year
+// and a weigh-in: { kcal } or { missing: "…" } saying what's not set. Never below 1.5 MET.
+export function hrKcal(doc, p, { hr, minutes, onDay = "9999", kg } = {}) {
+  const pr = doc.profiles?.[p] ?? {};
+  kg = Number(kg) > 0 ? Number(kg) : latestWeightOf(doc, p, onDay)?.kg;
+  hr = Number(hr);
+  minutes = Number(minutes);
+  if (!(hr > 0 && minutes > 0)) return { kcal: null, missing: "" };
+  const missing = [!["male", "female"].includes(pr.sex) && "sex", !pr.birthYear && "birth year", !kg && "weight"].filter(Boolean);
+  if (missing.length) return { kcal: null, missing: missing.join(", ") };
+  const age = (onDay !== "9999" ? Number(onDay.slice(0, 4)) : new Date().getFullYear()) - pr.birthYear;
+  const perMin = pr.sex === "male"
+    ? (-55.0969 + 0.6309 * hr + 0.1988 * kg + 0.2017 * age) / 4.184
+    : (-20.4022 + 0.4472 * hr - 0.1263 * kg + 0.074 * age) / 4.184;
+  return { kcal: Math.round(Math.max(perMin, (1.5 * kg) / 60) * minutes), missing: "" };
+}
+
 function macroGoals(pr, kcal) {
   const m = pr.macros ?? { p: 30, c: 40, f: 30 };
   return { kcal, p: (kcal * m.p) / 100 / 4, c: (kcal * m.c) / 100 / 4, f: (kcal * m.f) / 100 / 9, pct: m };

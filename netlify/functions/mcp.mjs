@@ -15,7 +15,7 @@ import { geminiEnabled, geminiNutrition } from "../lib/gemini.mjs";
 import { notifyChange } from "../lib/notify.mjs";
 import { FITNESS_KEY, MEALS, applyOp, defaultDoc, normalize } from "./fitness.mjs";
 import { DAILY_KEY, applyOp as applyDailyOp, defaultDoc as defaultDailyDoc, normalize as normalizeDaily } from "./daily.mjs";
-import { dayTargets, weekBalance, weekNote } from "../../public/calc.js";
+import { dayTargets, hrKcal, weekBalance, weekNote } from "../../public/calc.js";
 
 const SERVER = { name: "our-food-diary", version: "1.2.0" };
 const PROTOCOLS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
@@ -31,7 +31,7 @@ Use get_food_diary to answer questions about the day, goals and what's left. Use
 
 The same connector also logs the rest of their day:
 - Weight: log_weight. Exercise: log_exercise (estimate calories burned if not given); delete_exercise to fix a mistake.
-- Gym workouts (the app's 🏋️ Workouts tab): log_workout with each exercise and its sets (reps, and kg unless bodyweight). A screenshot from a workout app works too: read every exercise and set from it. Give minutes when known so the calories count in the diary. Use the same exercise names as before (get_workouts lists them) so history and best sets line up. Each exercise can have a note for its machine settings (seat height, pin, pad position); get_workouts shows the latest settings for each exercise. A treadmill (or bike, rower) is an exercise with cardio (minutes, km, kmh, incline, hr_avg, hr_max, kcal) instead of sets; if kcal isn't given, estimate it (ACSM: walking VO2 = 0.1·v + 1.8·v·grade + 3.5, running 0.2·v + 0.9·v·grade + 3.5 ml/kg/min with v in m/min; kcal = VO2·kg/1000·5·minutes) and give the workout's minutes and kcal too. A machine's resistance when unloaded goes in base_kg (kg per set stays what was added). Each exercise can also have how it felt (feel: easy = go up next time, medium = stay, hard = go down) and a comment for other notes (e.g. "watch posture"); when asked what to lift today, use the last sets, feel and notes from get_workouts. get_workouts shows recent workouts, an exercise's history and best set (e.g. "what did I squat last time?"). To fix a workout, log_workout with its id; delete_workout to remove it.
+- Gym workouts (the app's 🏋️ Workouts tab): log_workout with each exercise and its sets (reps, and kg unless bodyweight). A screenshot from a workout app works too: read every exercise and set from it. Give minutes when known so the calories count in the diary. For any workout (strength and circuits too) send the watch's average and max heart rate (hr_avg, hr_max) when known: without kcal, the calories are then worked out from heart rate, age, sex and weight. Use the same exercise names as before (get_workouts lists them) so history and best sets line up. Each exercise can have a note for its machine settings (seat height, pin, pad position); get_workouts shows the latest settings for each exercise. A treadmill (or bike, rower) is an exercise with cardio (minutes, km, kmh, incline, hr_avg, hr_max, kcal) instead of sets; if kcal isn't given, estimate it (ACSM: walking VO2 = 0.1·v + 1.8·v·grade + 3.5, running 0.2·v + 0.9·v·grade + 3.5 ml/kg/min with v in m/min; kcal = VO2·kg/1000·5·minutes) and give the workout's minutes and kcal too. A machine's resistance when unloaded goes in base_kg (kg per set stays what was added). Each exercise can also have how it felt (feel: easy = go up next time, medium = stay, hard = go down) and a comment for other notes (e.g. "watch posture"); when asked what to lift today, use the last sets, feel and notes from get_workouts. get_workouts shows recent workouts, an exercise's history and best set (e.g. "what did I squat last time?"). To fix a workout, log_workout with its id; delete_workout to remove it.
 - Water: log_water in ml (a glass is 250 ml, a bottle 500 ml unless they say otherwise); delete_water to fix a mistake. get_food_diary shows the day's water against the goal.
 - Toilet log (https://japan-trip-budget.netlify.app/toilet/): log_poop with the Bristol stool type 1-7 (1 hard lumps, 2 lumpy sausage, 3 cracked sausage, 4 smooth soft sausage, 5 soft blobs, 6 mushy, 7 watery). If they don't say the type, ask, or use 4 for "normal". The time defaults to now. get_toilet_log and delete_poop to read and fix.
 - Everyday expenses in SGD (https://japan-trip-budget.netlify.app/daily/): call get_expenses first for the categories and cards, then log_expense. Personal expenses belong to one person; shared ones are split (equally unless told otherwise) and record who paid. Pick the category that fits; set the card only when they say which card or account paid. A receipt photo works too: read the total, shop and date from it. delete_expense to fix a mistake.
@@ -151,6 +151,8 @@ const TOOLS = [
         circuit: { type: "boolean", description: "A circuit: one set of each exercise in turn, repeated in rounds (set n of each exercise is round n)." },
         minutes: num("How long the workout took (optional)."),
         kcal: num("Calories burned, if the person or their watch gives it (optional)."),
+        hr_avg: num("The whole workout's average heart rate from their watch (optional). With minutes and no kcal, the calories are worked out from it (Keytel formula), which suits strength and circuit workouts better than the default estimate."),
+        hr_max: num("The whole workout's max heart rate (optional)."),
         note: { type: "string" },
         exercises: {
           type: "array",
@@ -450,7 +452,7 @@ function cardioKcal(c, kg) {
 const cardioOut = (c) => ({ minutes: c.minutes, km: c.km, kmh: c.kmh, incline: c.incline, hr_avg: c.hrAvg, hr_max: c.hrMax, kcal: c.kcal });
 const workoutOut = (w) => ({
   ...(w.circuit ? { circuit: true } : {}),
-  id: w.id, date: w.date, name: w.name || undefined, minutes: w.minutes ?? undefined, kcal: w.minutes ? w.kcal : undefined,
+  id: w.id, date: w.date, name: w.name || undefined, minutes: w.minutes ?? undefined, kcal: w.minutes ? w.kcal : undefined, hr_avg: w.hrAvg ?? undefined, hr_max: w.hrMax ?? undefined,
   note: w.note || undefined, exercises: w.items.map((x) => ({ name: x.name, ...(x.note ? { settings: x.note } : {}), ...(x.baseKg != null ? { base_kg: x.baseKg } : {}), ...(x.feel ? { feel: x.feel } : {}), ...(x.comment ? { notes: x.comment } : {}), ...(x.cardio ? { cardio: cardioOut(x.cardio) } : { sets: setsOut(x.sets) }) })),
 });
 const bestSet = (sets) => sets.reduce((b, s) => !b || (s.kg || 0) > (b.kg || 0) || ((s.kg || 0) === (b.kg || 0) && s.reps > b.reps) ? s : b, null);
@@ -653,10 +655,17 @@ async function callTool(name, args = {}) {
       const cardioMin = cardios.reduce((s, c) => s + (Number(c.minutes) || 0), 0);
       const minutes = Number(args.minutes) > 0 ? Math.round(Number(args.minutes)) : cardioMin ? Math.round(cardioMin) : "";
       const kg = pre.weights.filter((w) => w.person === p && w.date <= d).sort((a, b) => a.date.localeCompare(b.date)).at(-1)?.kg;
-      for (const c of cardios) if (c.kcal == null || c.kcal === "") { const est = cardioKcal(c, kg); if (est != null) c.kcal = est; }
+      for (const c of cardios) if (c.kcal == null || c.kcal === "") {
+        const hr = hrKcal(pre, p, { hr: c.hr_avg ?? c.hrAvg, minutes: c.minutes, onDay: d }).kcal; // heart rate first, else speed
+        const est = hr ?? cardioKcal(c, kg);
+        if (est != null) c.kcal = est;
+      }
+      const hrAvg = args.hr_avg ?? (args.id ? old?.hrAvg : undefined), hrMax = args.hr_max ?? (args.id ? old?.hrMax : undefined);
+      const fromHr = minutes ? hrKcal(pre, p, { hr: hrAvg, minutes, onDay: d }) : { kcal: null, missing: "" };
       let kcal = "";
       if (minutes) {
         if (args.kcal != null && args.kcal !== "") kcal = Math.round(Number(args.kcal) || 0);
+        else if (fromHr.kcal != null) kcal = fromHr.kcal; // the whole workout's average heart rate
         else {
           const cardioKcalSum = cardios.reduce((s, c) => s + (Number(c.kcal) || 0), 0);
           kcal = kg || cardioKcalSum ? Math.round(cardioKcalSum + (kg ? (5 * kg * Math.max(0, minutes - cardioMin)) / 60 : 0)) : 0; // MET 5 for weight training
@@ -666,9 +675,10 @@ async function callTool(name, args = {}) {
         name: x?.name, note: x?.note ?? x?.settings ?? "", baseKg: x?.base_kg ?? x?.baseKg ?? "", feel: x?.feel ?? "", comment: x?.comment ?? x?.notes ?? "",
         ...(x?.cardio ? { cardio: { ...x.cardio, hrAvg: x.cardio.hr_avg ?? x.cardio.hrAvg, hrMax: x.cardio.hr_max ?? x.cardio.hrMax } } : {}), sets: (Array.isArray(x?.sets) ? x.sets : []).map((s) => ({ reps: s?.reps, kg: s?.kg ?? "" })),
       }));
-      const doc = await change({ op: "saveWorkout", id: old?.id, person: p, date: d, name: args.name ?? old?.name ?? "", minutes, kcal, note: args.note ?? old?.note ?? "", circuit: args.circuit ?? old?.circuit ?? false, items });
+      const doc = await change({ op: "saveWorkout", id: old?.id, person: p, date: d, name: args.name ?? old?.name ?? "", minutes, kcal, hrAvg: hrAvg ?? "", hrMax: hrMax ?? "", note: args.note ?? old?.note ?? "", circuit: args.circuit ?? old?.circuit ?? false, items });
       const saved = old ? doc.workouts.find((w) => w.id === old.id) : doc.workouts.at(-1);
-      return { saved: true, workout: workoutOut(saved), day: minutes ? diary(doc, p, d) : undefined, app: "https://japan-trip-budget.netlify.app/fitness/#workouts" };
+      const kcal_from = !minutes ? undefined : args.kcal != null && args.kcal !== "" ? "given" : fromHr.kcal != null ? "heart rate" : "estimate (MET 5 for weights, plus cardio)";
+      return { saved: true, workout: workoutOut(saved), kcal_from, ...(fromHr.missing ? { note: `Set ${p}'s ${fromHr.missing} in the app's Goals to work out calories from heart rate.` } : {}), day: minutes ? diary(doc, p, d) : undefined, app: "https://japan-trip-budget.netlify.app/fitness/#workouts" };
     }
     case "get_workouts": {
       const doc = await readDoc();

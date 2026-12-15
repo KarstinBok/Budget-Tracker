@@ -11,7 +11,7 @@ import {
   $, esc, store, localToday, fmtDay, timeAgo, toast, myName, setupIdentity, createSync,
   launchAction, returnHomeAfter, checkIdentity, inAndroidApp, sendBeaconJson, postJson
 } from "/common.js";
-import { dayTargets, exerciseAddsBack, fitnessTargets, latestWeightOf, weekBalance, weekNote, weighInsOf } from "/calc.js";
+import { dayTargets, exerciseAddsBack, fitnessTargets, hrKcal, latestWeightOf, weekBalance, weekNote, weighInsOf } from "/calc.js";
 
 const MEALS = [
   { id: "breakfast", name: "Breakfast", emoji: "🌅" },
@@ -1023,7 +1023,7 @@ function writeDraft(d, p = who) {
   draftPending = { person: p, draft: d ? JSON.parse(JSON.stringify(d)) : null, t };
   pushDraft(!d);
 }
-const woHasContent = (w) => !!w && (w.startedAt || w.name || w.note || w.items.some((x) => x.name || x.note || x.baseKg || x.comment || x.feel || (x.cardio && Object.values(x.cardio).some((v) => v !== "")) || x.sets.some((s) => s.reps !== "" || s.kg !== "")));
+const woHasContent = (w) => !!w && (w.startedAt || w.name || w.note || w.hrAvg || w.items.some((x) => x.name || x.note || x.baseKg || x.comment || x.feel || (x.cardio && Object.values(x.cardio).some((v) => v !== "")) || x.sets.some((s) => s.reps !== "" || s.kg !== "")));
 function saveDraft() {
   if (wo && !wo.id) writeDraft(woHasContent(wo) ? wo : null);
 }
@@ -1072,7 +1072,9 @@ function cardioEstimate(c, kg = latestWeight()?.kg) {
   const vo2 = kmh <= 6.5 ? walk : kmh >= 8 ? run : walk + ((run - walk) * (kmh - 6.5)) / 1.5;
   return r0(((vo2 * kg) / 1000) * 5 * min);
 }
-const cardioKcal = (c) => String(c.kcal ?? "").trim() !== "" && num(c.kcal) >= 0 ? num(c.kcal) : cardioEstimate(c);
+// From heart rate when there is one (age, sex and weight), else from speed and incline.
+const hrEstimate = (hr, minutes) => doc ? hrKcal(doc, who, { hr: num(hr), minutes: num(minutes) }) : { kcal: null, missing: "" };
+const cardioKcal = (c) => String(c.kcal ?? "").trim() !== "" && num(c.kcal) >= 0 ? num(c.kcal) : hrEstimate(c.hrAvg, c.minutes).kcal ?? cardioEstimate(c);
 function cardioText(c) {
   if (!c) return "";
   const km = cardioKm(c), kmh = cardioSpeed(c);
@@ -1168,7 +1170,7 @@ function renderWorkouts() {
 
   $("#woList").innerHTML = list.slice(0, woShown).map((w) => `<li class="wo-card">
       <div class="wo-card-head">
-        <div><b>${esc(w.name || "Workout")}</b><span class="item-meta">${w.circuit ? "🔁 Circuit · " : ""}${fmtDay(w.date)}${w.minutes ? ` · ${w.minutes} min · ${fmt(w.kcal)} kcal` : ""} · by ${esc(w.by)}</span></div>
+        <div><b>${esc(w.name || "Workout")}</b><span class="item-meta">${w.circuit ? "🔁 Circuit · " : ""}${fmtDay(w.date)}${w.minutes ? ` · ${w.minutes} min · ${fmt(w.kcal)} kcal` : ""}${w.hrAvg ? ` · ♥ ${w.hrAvg}${w.hrMax ? `/${w.hrMax}` : ""} bpm` : ""} · by ${esc(w.by)}</span></div>
         <button type="button" class="icon-btn" data-wo-repeat="${esc(w.id)}" title="Do this workout again" aria-label="Do ${esc(w.name || "this workout")} again">🔁</button>
         <button type="button" class="icon-btn" data-wo-edit="${esc(w.id)}" title="Edit" aria-label="Edit workout">✏️</button>
         <button type="button" class="icon-btn" data-wo-del="${esc(w.id)}" title="Delete" aria-label="Delete workout">🗑</button>
@@ -1210,13 +1212,13 @@ const copyItems = (items, keepComment = false) => items.map((x) => ({ name: x.na
 // New (carrying on this phone's draft), `repeat` (a past workout's exercises and numbers, for today) or `edit`.
 function fillWoForm() {
   const f = $("#woForm").elements;
-  for (const k of ["date", "name", "minutes", "kcal", "note"]) f[k].value = wo[k] ?? "";
+  for (const k of ["date", "name", "minutes", "kcal", "hrAvg", "hrMax", "note"]) f[k].value = wo[k] ?? "";
   f.circuit.checked = !!wo.circuit;
 }
 function openWorkout({ repeat = null, edit = null } = {}) {
   const draft = readDraft();
   if (edit) {
-    wo = { id: edit.id, date: edit.date, name: edit.name, minutes: edit.minutes ?? "", kcal: edit.minutes ? edit.kcal : "", note: edit.note, circuit: !!edit.circuit, items: copyItems(edit.items, true) };
+    wo = { id: edit.id, date: edit.date, name: edit.name, minutes: edit.minutes ?? "", kcal: edit.minutes ? edit.kcal : "", hrAvg: edit.hrAvg ?? "", hrMax: edit.hrMax ?? "", note: edit.note, circuit: !!edit.circuit, items: copyItems(edit.items, true) };
   } else if (repeat) {
     if (woHasContent(draft) && !confirm("Replace the workout in progress with this one?")) return;
     wo = { date: localToday(), name: repeat.name, minutes: "", kcal: "", note: "", circuit: !!repeat.circuit, items: copyItems(repeat.items) };
@@ -1316,8 +1318,12 @@ function renderWoItems(focus) {
 // The minutes typed in, or else the timer's, or else the cardio's.
 const cardioMinutes = () => wo.items.reduce((s, x) => s + (x.cardio && num(x.cardio.minutes) > 0 ? num(x.cardio.minutes) : 0), 0);
 const woMinutes = () => num(wo.minutes) > 0 ? num(wo.minutes) : wo.startedAt ? Math.max(1, Math.round((Date.now() - wo.startedAt) / 60000)) : cardioMinutes() || NaN;
-// Cardio's own calories, plus weight training (MET 5) for the rest of the time.
+// From the whole workout's average heart rate when there is one (best for strength and
+// circuits); else cardio's own calories, plus weight training (MET 5) for the rest of the time.
+const woHr = () => num(wo.hrAvg) > 0 && woMinutes() > 0 ? hrEstimate(wo.hrAvg, woMinutes()) : { kcal: null, missing: "" };
 function woEstimate() {
+  const hr = woHr().kcal;
+  if (hr != null) return hr;
   const kg = latestWeight()?.kg;
   const min = woMinutes();
   if (!(kg && min > 0)) return null;
@@ -1342,13 +1348,22 @@ function cardioCalc(c) {
   if (!(num(c.km) > 0) && cardioKm(c) > 0) out.push(`≈ ${cardioKm(c)} km`);
   if (!(num(c.kmh) > 0) && cardioSpeed(c) > 0) out.push(`≈ ${cardioSpeed(c)} km/h`);
   if (String(c.kcal).trim() === "") {
-    const est = cardioEstimate(c);
-    out.push(est ? `≈ ${fmt(est)} kcal (from speed, incline and ${latestWeight().kg} kg)` : latestWeight() ? "" : "Log your weight to have the calories worked out");
+    const hr = hrEstimate(c.hrAvg, c.minutes).kcal, est = cardioEstimate(c);
+    out.push(hr != null ? `≈ ${fmt(hr)} kcal (from heart rate)` : est ? `≈ ${fmt(est)} kcal (from speed, incline and ${latestWeight().kg} kg)` : latestWeight() ? "" : "Log your weight to have the calories worked out");
   }
   return out.filter(Boolean).join(" · ");
 }
 function updateWoHint() {
   const est = woEstimate();
+  const hr = woHr();
+  if (!String(wo.kcal).trim() && hr.kcal != null) {
+    $("#woHint").textContent = `♥ About ${fmt(hr.kcal)} kcal for ${who} from an average heart rate of ${num(wo.hrAvg)} over ${woMinutes()} min${num(wo.minutes) > 0 ? "" : wo.startedAt ? " (the timer's)" : " (the cardio's)"}.`;
+    return;
+  }
+  if (!String(wo.kcal).trim() && hr.missing) {
+    $("#woHint").textContent = `Set your ${hr.missing} in 🎯 Goals to work out calories from heart rate.${est ? ` For now about ${fmt(est)} kcal.` : ""}`;
+    return;
+  }
   $("#woHint").textContent = !(woMinutes() > 0) ? "Add the minutes (or start the timer) to count this workout's calories in the diary."
     : String(wo.kcal).trim() ? (num(wo.minutes) > 0 ? "" : `${wo.startedAt ? "⏱ The timer's" : "🏃 The cardio's"} ${woMinutes()} min are used when you save.`)
       : !(num(wo.minutes) > 0) && est ? `${wo.startedAt ? "⏱ The timer's" : "🏃 The cardio's"} ${woMinutes()} min are used when you save: about ${fmt(est)} kcal for ${who}.`
@@ -1517,9 +1532,9 @@ $("#woForm").addEventListener("input", (e) => {
     saveDraft();
     return renderWoItems();
   }
-  if (!["date", "name", "minutes", "kcal", "note"].includes(e.target.name)) return;
+  if (!["date", "name", "minutes", "kcal", "hrAvg", "hrMax", "note"].includes(e.target.name)) return;
   wo[e.target.name] = e.target.value;
-  if (["minutes", "kcal"].includes(e.target.name)) updateWoHint();
+  if (["minutes", "kcal", "hrAvg"].includes(e.target.name)) updateWoHint();
   saveDraft();
 });
 $("#woForm").addEventListener("submit", async (e) => {
@@ -1537,10 +1552,12 @@ $("#woForm").addEventListener("submit", async (e) => {
     if (!(num(s.reps) > 0)) return toast(`Enter the ${isHold(x.name) ? "seconds" : "reps"} for each set of ${x.name}`);
     if (s.kg !== "" && !(num(s.kg) >= 0)) return toast(`Check the weight for ${x.name}`);
   }
+  for (const k of ["hrAvg", "hrMax"]) if (String(wo[k] ?? "").trim() && !(num(wo[k]) >= 30 && num(wo[k]) <= 250)) return toast("Check the heart rate (30 to 250)");
   const minutes = woMinutes() > 0 ? woMinutes() : "";
   const kcal = !minutes ? "" : String(wo.kcal).trim() ? num(wo.kcal) : woEstimate() ?? 0;
   const body = {
     op: "saveWorkout", id: wo.id, person: who, date: wo.date || localToday(), name: wo.name.trim(), minutes, kcal, note: wo.note.trim(), circuit: !!wo.circuit,
+    hrAvg: String(wo.hrAvg ?? "").trim() ? num(wo.hrAvg) : "", hrMax: String(wo.hrMax ?? "").trim() ? num(wo.hrMax) : "",
     items: items.map((x) => ({ name: x.name, note: x.note, baseKg: x.baseKg === "" ? "" : num(x.baseKg), feel: x.feel, comment: x.comment,
       ...(x.cardio ? { cardio: { ...Object.fromEntries(CARDIO_KEYS.map((k) => [k, x.cardio[k] === "" ? "" : num(x.cardio[k])])), km: cardioKm(x.cardio) || "", kmh: cardioSpeed(x.cardio) || "", kcal: cardioKcal(x.cardio) ?? "" } } : {}),
       sets: x.sets.map((s) => ({ reps: num(s.reps), kg: s.kg === "" ? "" : num(s.kg) })) })),

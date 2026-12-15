@@ -50,7 +50,7 @@ export function defaultDoc() {
     // { id, person, date, name, minutes, kcal, note, by, t, edited?,
     //   source?: "strava", stravaId? (synced from Strava, netlify/lib/strava.mjs) }
     exercises: [],
-    // Gym workouts: { id, person, date, name, minutes, kcal, note,
+    // Gym workouts: { id, person, date, name, minutes, kcal, hrAvg?, hrMax? (the whole workout's heart rate, from a watch), note,
     //   items: [{ name, note? (machine settings, e.g. seat 4), baseKg? (the machine's resistance unloaded), feel? (easy | medium | hard), comment? (notes, e.g. watch posture), sets,
     //   cardio? { minutes, km, kmh, incline, hrAvg, hrMax, kcal } (treadmill etc., instead of sets): [{ reps, kg }] }], by, t, editedBy?, editedAt? }
     workouts: [],
@@ -327,7 +327,12 @@ export function applyOp(doc, body, by) {
       const w = {
         date: date(body.date), name: str(body.name, 60), minutes, kcal: minutes ? kcal ?? 0 : null,
         note: str(body.note, 200), items, circuit: !!body.circuit,
+        hrAvg: num(body.hrAvg, { min: 30, max: 250, label: "average heart rate", optional: true }),
+        hrMax: num(body.hrMax, { min: 30, max: 250, label: "max heart rate", optional: true }),
       };
+      if (w.hrAvg === null) delete w.hrAvg;
+      if (w.hrMax === null) delete w.hrMax;
+      if (old) { delete old.hrAvg; delete old.hrMax; }
       if (old) Object.assign(old, w, { editedBy: by, editedAt: Date.now() });
       else {
         if (doc.workouts.length >= MAX_ROWS) fail("Too many workouts");
