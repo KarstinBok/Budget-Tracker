@@ -1,0 +1,41 @@
+# Deploys the app to Cloudflare Workers on every push to main (and by hand from the
+# Actions tab). Needs two repository secrets: CLOUDFLARE_API_TOKEN (a token made from the
+# "Edit Cloudflare Workers" template, plus Workers R2 Storage: Edit) and
+# CLOUDFLARE_ACCOUNT_ID. See "Deploy to Cloudflare" in README.md.
+name: Deploy to Cloudflare
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["android/**", "**.md"]
+  # The Android build commits the new APK to public/downloads/ with GITHUB_TOKEN, which
+  # doesn't start other workflows, so deploy again once it has finished.
+  workflow_run:
+    workflows: ["Android app"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+concurrency: cloudflare-deploy
+
+jobs:
+  deploy:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      WRANGLER_SEND_METRICS: "false"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+
+      - name: Make the storage bucket (first deploy only)
+        run: npx wrangler r2 bucket info japan-trip-budget-data >/dev/null 2>&1 || npx wrangler r2 bucket create japan-trip-budget-data
+
+      - name: Deploy
+        run: npx wrangler deploy

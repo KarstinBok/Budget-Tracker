@@ -1,0 +1,58 @@
+# One-off: copies all the data (and, if ticked, the environment variables) from the frozen
+# Netlify site to the Cloudflare Worker. Start it from the Actions tab → "Copy data from
+# Netlify" → Run workflow. Safe to run again: documents already changed on Cloudflare are
+# kept. Needs repository secrets CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID,
+# NETLIFY_AUTH_TOKEN and NETLIFY_SITE_ID. See "Moving from Netlify" in README.md.
+name: Copy data from Netlify
+
+on:
+  workflow_dispatch:
+    inputs:
+      worker_url:
+        description: "The Worker's address, e.g. https://japan-trip-budget.yourname.workers.dev"
+        required: true
+      copy_secrets:
+        description: "Also copy the API keys and passwords set on Netlify to the Worker"
+        type: boolean
+        default: true
+
+concurrency: cloudflare-deploy
+
+jobs:
+  copy:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+      NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}
+      TARGET_URL: ${{ inputs.worker_url }}
+      WRANGLER_SEND_METRICS: "false"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+
+      - name: Turn on the Worker's import with a one-time key
+        run: |
+          key=$(openssl rand -hex 24)
+          echo "::add-mask::$key"
+          echo "MIGRATE_KEY=$key" >> "$GITHUB_ENV"
+          printf '%s' "$key" | npx wrangler secret put MIGRATE_KEY
+          sleep 20 # let the new secret reach every Cloudflare location
+
+      - name: Copy the data
+        run: node scripts/migrate-from-netlify.mjs ${{ inputs.copy_secrets && '--secrets "$RUNNER_TEMP/secrets.json"' || '' }}
+
+      - name: Copy the environment variables as Worker secrets
+        if: inputs.copy_secrets
+        run: |
+          if [ "$(cat "$RUNNER_TEMP/secrets.json")" != "{}" ]; then npx wrangler secret bulk "$RUNNER_TEMP/secrets.json"; fi
+          rm -f "$RUNNER_TEMP/secrets.json"
+
+      - name: Turn the import off again
+        if: always()
+        run: npx wrangler secret delete MIGRATE_KEY < /dev/null

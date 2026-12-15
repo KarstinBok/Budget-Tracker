@@ -1,4 +1,5 @@
-// ⚙️ Settings (/settings/): who's using this phone, light or dark mode, and the app map.
+// ⚙️ Settings (/settings/): who's using this phone, light or dark mode, feedback and the app
+// map. The 🧩 feature log is in feature-log.js.
 
 import { $, esc, myName, setMyName, personOf, toast, fetchJson, postJson, timeAgo } from "/common.js";
 
@@ -23,7 +24,7 @@ renderWho();
 // ---------------------------------------------------------------- 💬 feedback
 
 const KIND = { problem: "🐞 Problem", idea: "💡 Idea", other: "💬 Other" };
-const AREA = { home: "🏠 Home", expenses: "💸 Expenses", fitness: "🥗 Food & fitness", toilet: "🚽 Toilet log", insurance: "🛡️ Insurance", japan: "🗾 Japan trip", settings: "⚙️ Settings", other: "Other" };
+const AREA = { home: "🏠 Home", expenses: "💸 Expenses", fitness: "🍔 Food & fitness", toilet: "🚽 Toilet log", insurance: "🛡️ Insurance", japan: "🗾 Japan trip", settings: "⚙️ Settings", other: "Other" };
 const STATUS = { open: "Open", planned: "Planned", done: "✅ Done", wontdo: "Won't do" };
 let feedback = [];
 

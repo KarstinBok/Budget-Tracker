@@ -3,9 +3,12 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Shared, live-updating expense tracker for our Japan trip (Netlify Functions + Netlify Blobs).",
+  "description": "Karstin and Lilin's shared apps (Cloudflare Workers + R2).",
   "scripts": {
-    "dev": "netlify dev"
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "features:check": "node scripts/features.mjs check",
+    "features:md": "node scripts/features.mjs md"
   },
   "devDependencies": {
     "@netlify/blobs": "^11.1.13",

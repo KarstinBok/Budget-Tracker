@@ -32,6 +32,18 @@ export function json(data, status = 200) {
   });
 }
 
+// The JSON of a doc just saved by updateDoc, so the response needn't make it again
+// (big docs take a few ms of CPU each time, and Workers Free allows 10 ms a request).
+const savedText = new WeakMap();
+
+function docResponse(doc) {
+  const text = savedText.get(doc);
+  if (!text) return json({ changed: true, doc });
+  return new Response(`{"changed":true,"doc":${text}}`, {
+    headers: { "content-type": "application/json", "cache-control": "no-store" },
+  });
+}
+
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export const liveStore = () => getStore({ name: "japan-trip", consistency: "strong" });
@@ -44,8 +56,9 @@ export function passcodeError(req) {
 
 // key: blob key; defaultDoc(): a fresh doc; normalize(doc): upgrade old docs in place;
 // applyOp(doc, body, by): mutate doc and return a log line (or null). A doc with a
-// `log` array gets each log line added to it. Every saved change is also backed up.
-export function createDocHandler({ key, defaultDoc, normalize = (doc) => doc, applyOp, busyMessage }) {
+// `log` array gets each log line added to it. Every saved change is also backed up, except
+// quietOps: frequent background saves (e.g. a workout in progress), with no backup or 🔔.
+export function createDocHandler({ key, defaultDoc, normalize = (doc) => doc, applyOp, busyMessage, quietOps = [] }) {
   return async (req) => {
     const denied = passcodeError(req);
     if (denied) return denied;
@@ -71,9 +84,10 @@ export function createDocHandler({ key, defaultDoc, normalize = (doc) => doc, ap
       }
       const by = str(body.by, 30) || "Someone";
       try {
-        const doc = await updateDoc({ key, defaultDoc, normalize, by, mutate: (d) => applyOp(d, body, by) });
-        if (doc) await notifyChange(key, body, by, doc); // 🔔 for anything added
-        return doc ? json({ changed: true, doc }) : json({ error: busyMessage ?? "Busy, please try again." }, 409);
+        const quiet = quietOps.includes(body.op);
+        const doc = await updateDoc({ key, defaultDoc, normalize, by, backup: !quiet, mutate: (d) => applyOp(d, body, by) });
+        if (doc && !quiet) await notifyChange(key, body, by, doc); // 🔔 for anything added
+        return doc ? docResponse(doc) : json({ error: busyMessage ?? "Busy, please try again." }, 409);
       } catch (err) {
         if (err.status) return json({ error: err.message }, err.status);
         throw err;
@@ -89,7 +103,7 @@ export function createDocHandler({ key, defaultDoc, normalize = (doc) => doc, ap
 // between, and backs up every saved change. Returns the saved doc, or null if it stayed
 // busy. Errors thrown by mutate (e.g. fail()) are passed on. Also used by functions that
 // change a doc on the server, such as the Fireflies import.
-export async function updateDoc({ key, defaultDoc, normalize = (doc) => doc, mutate, by = "Someone" }) {
+export async function updateDoc({ key, defaultDoc, normalize = (doc) => doc, mutate, by = "Someone", backup = true }) {
   const store = liveStore();
   for (let attempt = 0; attempt < 10; attempt++) {
     const current = await store.getWithMetadata(key, { type: "json" });
@@ -103,10 +117,11 @@ export async function updateDoc({ key, defaultDoc, normalize = (doc) => doc, mut
       doc.log.length = Math.min(doc.log.length, MAX_LOG);
     }
 
-    const text = JSON.stringify(doc); // once, for the save and the backup
+    const text = JSON.stringify(doc); // once, for the save, the backup and the response
     const result = await store.setJSON(key, text, current ? { onlyIfMatch: current.etag } : { onlyIfNew: true });
     if (result.modified) {
-      await saveBackup(key, doc, text);
+      if (backup) await saveBackup(key, doc, text);
+      savedText.set(doc, text);
       return doc;
     }
     // Someone else wrote in between; back off briefly and re-apply on the newer copy.

@@ -14,27 +14,35 @@ import * as feedback from "./functions/feedback.mjs";
 import * as firefliesSync from "./functions/fireflies-sync.mjs";
 import * as firefliesWebhook from "./functions/fireflies-webhook.mjs";
 import * as fitness from "./functions/fitness.mjs";
+import * as insights from "./functions/insights.mjs";
 import * as insurance from "./functions/insurance.mjs";
 import * as journal from "./functions/journal.mjs";
 import * as mcp from "./functions/mcp.mjs";
 import * as notifications from "./functions/notifications.mjs";
 import * as rate from "./functions/rate.mjs";
+import * as restTimer from "./functions/rest-timer.mjs";
+import * as strava from "./functions/strava.mjs";
+import * as telegram from "./functions/telegram-webhook.mjs";
 import * as trip from "./functions/trip.mjs";
 import migrate from "./functions/migrate.mjs";
 import { snapshotAll } from "./lib/backups.mjs";
 import { firefliesConfigured, processPending } from "./lib/fireflies.mjs";
+import { refreshInsights } from "./lib/insights.mjs";
+
+export { RestTimer } from "./lib/rest-timer-alarm.mjs";
 
 const handlers = [backups, cardArt, categorize, daily, feedbackPhoto, feedback, firefliesSync, firefliesWebhook,
-  fitness, insurance, journal, mcp, notifications, rate, trip];
+  fitness, insights, insurance, journal, mcp, notifications, rate, restTimer, strava, telegram, trip];
 
-// "/mcp/:key" -> /^\/mcp\/(?<key>[^/]+)\/?$/
-const routes = handlers.map((mod) => ({
-  pattern: new RegExp(`^${mod.config.path.replace(/:(\w+)/g, "(?<$1>[^/]+)")}/?$`),
+// "/mcp/:key" -> /^\/mcp\/(?<key>[^/]+)\/?$/ (config.path can also be a list of paths)
+const routes = handlers.flatMap((mod) => [mod.config.path].flat().map((path) => ({
+  pattern: new RegExp(`^${path.replace(/:(\w+)/g, "(?<$1>[^/]+)")}/?$`),
   handle: mod.default,
-}));
+})));
 routes.push({ pattern: /^\/api\/migrate\/?$/, handle: migrate });
 
-const DAILY_CRON = "0 18 * * *"; // 2 am Singapore time
+const BACKUP_CRON = "0 18 * * *"; // 2 am Singapore time
+const INSIGHTS_CRON = "0 23 * * *"; // 7 am Singapore time
 
 export default {
   async fetch(req, env, ctx) {
@@ -57,9 +65,12 @@ export default {
   },
 
   async scheduled(event, env, ctx) {
-    if (event.cron === DAILY_CRON) {
+    if (event.cron === BACKUP_CRON) {
       const saved = await snapshotAll();
       console.log(`Daily backup saved ${saved} document(s)`);
+    } else if (event.cron === INSIGHTS_CRON) {
+      const snap = await refreshInsights();
+      console.log(`Insights for ${snap.day} built for ${Object.keys(snap.people).join(", ")}`);
     } else if (firefliesConfigured()) {
       await processPending({ timeLimit: 10 * 60_000 });
     }

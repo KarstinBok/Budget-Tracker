@@ -9,6 +9,10 @@
 // Cards: each belongs to one person and lists the categories it's meant for. An expense can
 // say which card paid. Using someone else's card on a personal expense means owing them the
 // whole amount; on a shared expense the card's owner is the one who paid.
+//
+// Budget check: each category belongs to one of five groups, each with a share of income
+// as its benchmark (BUCKETS). Investments are tracked on their own (doc.investments), each
+// counting toward debt / short-term / long-term.
 
 import { randomUUID } from "node:crypto";
 import { createDocHandler, fail, str } from "../lib/shared-doc.mjs";
@@ -18,21 +22,21 @@ const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const MAX_CENTS = 100_000_000; // S$1,000,000
 const MAX_ITEMS = 20000;
 
-function defaultDoc() {
+export function defaultDoc() {
   return {
     version: 0,
     schema: 1,
     updatedAt: Date.now(),
     people: ["Karstin", "Lilin"],
     categories: [
-      { id: "food", name: "Food & Drinks", emoji: "🍜" },
-      { id: "groceries", name: "Groceries", emoji: "🛒" },
-      { id: "transport", name: "Transport", emoji: "🚇" },
-      { id: "bills", name: "Bills & Home", emoji: "🧾" },
-      { id: "shopping", name: "Shopping", emoji: "🛍️" },
-      { id: "health", name: "Health", emoji: "💊" },
-      { id: "fun", name: "Fun", emoji: "🎬" },
-      { id: "other", name: "Other", emoji: "📦" },
+      { id: "food", name: "Food & Drinks", emoji: "🍜", bucket: "needs" },
+      { id: "groceries", name: "Groceries", emoji: "🛒", bucket: "needs" },
+      { id: "transport", name: "Transport", emoji: "🚇", bucket: "needs" },
+      { id: "bills", name: "Bills & Home", emoji: "🧾", bucket: "needs" },
+      { id: "shopping", name: "Shopping", emoji: "🛍️", bucket: "surplus" },
+      { id: "health", name: "Health", emoji: "💊", bucket: "needs" },
+      { id: "fun", name: "Fun", emoji: "🎬", bucket: "surplus" },
+      { id: "other", name: "Other", emoji: "📦", bucket: "surplus" },
     ],
     // { id, kind: "personal" | "shared", date, cat, a: cents, note, by, t,
     //   owner (personal), paidBy + shares (shared) }
@@ -45,9 +49,28 @@ function defaultDoc() {
     settlements: [],
     // Money coming in (friends paying you back, winnings, pay, …)
     incomes: [],
+    // Money put into investments, savings or paying off debt:
+    // { id, owner, date, a, bucket: "debt" | "short" | "long", type, where, note, by, t }
+    investments: [],
+    // Budget check: monthly take-home pay per person (cents), used when no salary is recorded that month.
+    budgetIncome: {},
+    // Fixed expenses and savings for the 💰 Income tab's surplus calculator
+    budget: [],
     log: [],
   };
 }
+
+// The five budget groups and their benchmark share of income.
+export const BUCKETS = { needs: 0.55, surplus: 0.05, debt: 0.1, short: 0.15, long: 0.15 };
+const BUCKET_NAMES = { needs: "Non-negotiables", surplus: "Surplus", debt: "Debt / investment", short: "Short-term savings", long: "Long-term savings" };
+// Where the built-in categories go; any other category starts as a non-negotiable.
+// Categories in a saving group (debt, short-term, long-term), like Syfe and Investment, are
+// money put aside, not spending: the app leaves them out of spending and shows them under 📈 Invest.
+const DEFAULT_BUCKET = { food: "needs", groceries: "needs", transport: "needs", bills: "needs", health: "needs", shopping: "surplus", fun: "surplus", other: "surplus", syfe: "long", investment: "long", investments: "long" };
+const bucketOf = (value, fallback = "needs") => (value in BUCKETS ? value : fallback);
+
+// Kinds of investment. Every investment counts toward the long-term goal.
+const INVEST_TYPES = ["stocks", "robo", "fixed", "savings", "cpf", "insurance", "crypto", "other"];
 
 const MAX_CARDS = 60;
 
@@ -63,13 +86,25 @@ const DEFAULT_GUIDE = [
   { what: "💎 Big-ticket items", picks: pick("UOB PRVI (TBC)") },
 ];
 
-function normalize(doc) {
+export function normalize(doc) {
   doc.cards ??= [];
   doc.cardGuide ??= structuredClone(DEFAULT_GUIDE);
   // Money coming in: { id, owner, date, a (cents), source, from, account (card id), note, by, t }
   doc.incomes ??= [];
+  // 💰 Income tab: fixed expenses and savings set aside each month, per person:
+  // { id, kind: "fixed" | "saving", owner, name, a (cents), from ("YYYY-MM"), to? ("YYYY-MM"),
+  //   once (only in the month `from`), by, t }
+  doc.budget ??= [];
   // Imports from other apps (e.g. Spendee): { id, source, by, t, count, total }, so one can be undone.
   doc.imports ??= [];
+  // Monthly history from the spreadsheet kept before the app (one row per person and month,
+  // cents): { owner, month, bank, income, ot, net, fixed, spent, saved, surplus }. bank may be null.
+  doc.history ??= [];
+  doc.balances ??= []; // { owner, month: "YYYY-MM", bank: cents }: bank balance at the end of a month
+  doc.investments ??= [];
+  for (const i of doc.investments) i.bucket = "long";
+  doc.budgetIncome ??= {};
+  for (const c of doc.categories) c.bucket = bucketOf(c.bucket, DEFAULT_BUCKET[c.id] ?? "needs");
   return doc;
 }
 
@@ -148,8 +183,62 @@ function readIncome(doc, body) {
     if (!doc.cards.some((c) => c.id === body.account)) fail("That account was removed, pick another");
     inc.account = body.account;
   }
+  if (body.payslip) inc.payslip = readPayslip(body.payslip);
   return inc;
 }
+
+// What a payslip says about the pay it explains (cents), kept with that income:
+// { kind: pay|bonus|overtime, period, gross, cpf (yours), cpfEr (employer's),
+//   earnings: [[name, cents]], deductions: [[name, cents]] }. Editing the income keeps it.
+const PAY_KINDS = ["pay", "bonus", "overtime"];
+function readPayslip(p) {
+  const amount = (v) => {
+    const c = Math.round(Number(v ?? 0));
+    if (!Number.isFinite(c) || c < 0 || c > MAX_CENTS) fail("Check the payslip amounts");
+    return c;
+  };
+  const lines = (list) => (Array.isArray(list) ? list : []).slice(0, 15)
+    .map((l) => [str(l?.[0], 50), amount(l?.[1])]).filter(([n]) => n);
+  return {
+    kind: PAY_KINDS.includes(p.kind) ? p.kind : "pay",
+    period: str(p.period, 40),
+    gross: amount(p.gross), cpf: amount(p.cpf), cpfEr: amount(p.cpfEr),
+    earnings: lines(p.earnings), deductions: lines(p.deductions),
+  };
+}
+function readInvestment(doc, body) {
+  const type = INVEST_TYPES.includes(body.type) ? body.type : "other";
+  return {
+    owner: person(doc, body.owner, "whose investment this is"),
+    date: date(body.date), a: cents(body.a),
+    bucket: "long",
+    type, where: str(body.where, 40), note: str(body.note, 80),
+  };
+}
+const describeInvestment = (i) => `${i.owner}'s ${money(i.a)} into ${i.where || "an investment"} (${BUCKET_NAMES[i.bucket].toLowerCase()})`;
+const YM_RE = /^\d{4}-\d{2}$/;
+const BUDGET_KINDS = { fixed: "fixed expense", insurance: "insurance", saving: "savings", investment: "investment plan" };
+const MAX_BUDGET = 300;
+
+function month(value) {
+  const m = str(value, 7);
+  if (!YM_RE.test(m)) fail("Pick a month");
+  return m;
+}
+
+// A fixed expense or savings line: every month from `from`, or only that month (`once`).
+function readBudget(doc, body) {
+  const name = str(body.name, 40);
+  if (!name) fail("Give it a name, e.g. Rent");
+  if (!BUDGET_KINDS[body.kind]) fail("Pick expense, insurance, savings or investment");
+  const b = { kind: body.kind, owner: person(doc, body.owner, "whose this is"), name, a: cents(body.a), from: month(body.from), once: !!body.once };
+  const note = str(body.note, 80); // e.g. "S$4,800 paid yearly in May"
+  if (note) b.note = note;
+  return b;
+}
+
+const describeBudget = (b) => `${b.owner}'s ${BUDGET_KINDS[b.kind]} ${b.name} (${money(b.a)}${b.once ? "" : " a month"})`;
+
 const describeIncome = (i) => `${i.owner}'s ${INCOME_NAMES[i.source]} of S$${(i.a / 100).toFixed(2)}${i.from ? ` from ${i.from}` : ""}`;
 
 function describe(doc, item, cat) {
@@ -169,7 +258,7 @@ function readCard(doc, body) {
   return { name, kind, emoji: str(body.emoji, 8) || (kind === "account" ? "🏦" : "💳"), owner: person(doc, body.owner, "whose card this is"), cats };
 }
 
-function applyOp(doc, body, by) {
+export function applyOp(doc, body, by) {
   switch (body.op) {
     case "updateCardGuide": {
       const rows = (Array.isArray(body.rows) ? body.rows : []).slice(0, 30).map((r) => ({
@@ -220,6 +309,95 @@ function applyOp(doc, body, by) {
       return `undid the ${entry.source} import (${before - doc.items.length} expenses removed)`;
     }
 
+    case "addBudget": {
+      if (doc.budget.length >= MAX_BUDGET) fail("Too many fixed expenses and savings");
+      const b = readBudget(doc, body);
+      doc.budget.push({ id: randomUUID(), ...b, by, t: Date.now() });
+      return `added ${describeBudget(b)}`;
+    }
+
+    case "updateBudget": {
+      const old = doc.budget.find((b) => b.id === body.id);
+      if (!old) fail("This was deleted by someone else", 409);
+      delete old.note;
+      Object.assign(old, readBudget(doc, body), { editedBy: by, editedAt: Date.now() });
+      if (old.once || (old.to && old.to < old.from)) delete old.to;
+      return `edited ${describeBudget(old)}`;
+    }
+
+    // A monthly line that ends: it still counts up to and including `to`, not after.
+    case "stopBudget": {
+      const old = doc.budget.find((b) => b.id === body.id);
+      if (!old) return null;
+      const to = month(body.to);
+      if (to < old.from) fail("It starts after that month, so delete it instead");
+      old.to = to;
+      return `stopped ${describeBudget(old)} after ${new Date(`${to}-01T00:00:00Z`).toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" })}`;
+    }
+
+    // Many fixed lines at once, e.g. from a spreadsheet: one log line for the lot.
+    case "addBudgets": {
+      const rows = Array.isArray(body.lines) ? body.lines.slice(0, 100) : [];
+      if (!rows.length) fail("Nothing to add");
+      if (doc.budget.length + rows.length > MAX_BUDGET) fail("Too many fixed expenses and savings");
+      const lines = rows.map((r) => readBudget(doc, r));
+      const t = Date.now();
+      for (const b of lines) doc.budget.push({ id: randomUUID(), ...b, by, t });
+      const owners = [...new Set(lines.map((b) => b.owner))].join(" and ");
+      return `added ${lines.length} fixed expenses, insurance, savings and investment plans for ${owners} (${money(lines.reduce((s, b) => s + b.a, 0))} a month)`;
+    }
+
+    // Monthly history rows (from a spreadsheet), added or replaced by person and month.
+    case "importHistory": {
+      const owner = person(doc, body.owner, "whose history this is");
+      const rows = Array.isArray(body.rows) ? body.rows.slice(0, 600) : [];
+      if (!rows.length) fail("Nothing to import");
+      const amt = (v, nullable) => {
+        if (v === null || v === undefined || v === "") { if (nullable) return null; fail("Missing an amount"); }
+        const c = Math.round(Number(v));
+        if (!Number.isFinite(c) || Math.abs(c) > MAX_CENTS * 10) fail("An amount is out of range");
+        return c;
+      };
+      let added = 0, replaced = 0;
+      for (const r of rows) {
+        const row = { owner, month: month(r.month), bank: amt(r.bank, true), income: amt(r.income), ot: amt(r.ot ?? 0), net: amt(r.net),
+          fixed: amt(r.fixed), spent: amt(r.spent), saved: amt(r.saved), surplus: amt(r.surplus) };
+        // Savings and investment plan premiums that the spreadsheet counted inside fixed.
+        const plans = amt(r.plans ?? 0);
+        if (plans > 0 && plans <= row.fixed) row.plans = plans;
+        const n = doc.history.findIndex((h) => h.owner === owner && h.month === row.month);
+        if (n >= 0) { doc.history[n] = row; replaced++; } else { doc.history.push(row); added++; }
+      }
+      doc.history.sort((a, b) => a.month.localeCompare(b.month) || a.owner.localeCompare(b.owner));
+      return `imported ${owner}'s monthly history (${added} months added${replaced ? `, ${replaced} updated` : ""})`;
+    }
+
+    // Bank balance at the end of a month (from a statement); bank null or blank clears it.
+    case "setBank": {
+      const owner = person(doc, body.owner, "whose bank balance this is");
+      const m = month(body.month);
+      doc.balances = doc.balances.filter((b) => !(b.owner === owner && b.month === m));
+      if (body.bank === null || body.bank === undefined || body.bank === "") return `cleared ${owner}'s bank balance for ${m}`;
+      const bank = Math.round(Number(body.bank));
+      if (!Number.isFinite(bank) || Math.abs(bank) > MAX_CENTS * 10) fail("Enter a bank balance");
+      doc.balances.push({ owner, month: m, bank });
+      doc.balances.sort((a, b) => a.month.localeCompare(b.month) || a.owner.localeCompare(b.owner));
+      return `set ${owner}'s bank balance for ${m} to ${money(bank)}`;
+    }
+
+    case "deleteHistory": {
+      const before = doc.history.length;
+      doc.history = doc.history.filter((h) => !(h.owner === body.owner && h.month === body.month));
+      return before === doc.history.length ? null : `removed ${body.owner}'s history for ${body.month}`;
+    }
+
+    case "deleteBudget": {
+      const old = doc.budget.find((b) => b.id === body.id);
+      if (!old) return null;
+      doc.budget = doc.budget.filter((b) => b !== old);
+      return `removed ${describeBudget(old)}`;
+    }
+
     case "addIncome": {
       if (doc.incomes.length >= MAX_ITEMS) fail("Too many entries");
       const inc = readIncome(doc, body);
@@ -243,6 +421,38 @@ function applyOp(doc, body, by) {
       return `removed ${describeIncome(old)}`;
     }
 
+    case "addInvestment": {
+      if (doc.investments.length >= MAX_ITEMS) fail("Too many entries");
+      const inv = readInvestment(doc, body);
+      doc.investments.push({ id: randomUUID(), ...inv, by, t: Date.now() });
+      return `added ${describeInvestment(inv)}`;
+    }
+
+    case "updateInvestment": {
+      const old = doc.investments.find((i) => i.id === body.id);
+      if (!old) fail("This investment was deleted by someone else", 409);
+      Object.assign(old, readInvestment(doc, body), { editedBy: by, editedAt: Date.now() });
+      return `edited ${describeInvestment(old)}`;
+    }
+
+    case "deleteInvestment": {
+      const old = doc.investments.find((i) => i.id === body.id);
+      if (!old) return null;
+      doc.investments = doc.investments.filter((i) => i !== old);
+      return `removed ${describeInvestment(old)}`;
+    }
+
+    case "setBudgetIncome": {
+      // Monthly take-home pay per person, in cents (0 or blank: not set).
+      const income = {};
+      for (const p of doc.people) {
+        const c = Math.round(Number(body.income?.[p]));
+        if (Number.isFinite(c) && c > 0 && c <= MAX_CENTS) income[p] = c;
+      }
+      doc.budgetIncome = income;
+      return `updated the monthly incomes for the budget check`;
+    }
+
     case "addItem": {
       if (doc.items.length >= MAX_ITEMS) fail("Too many expenses");
       const { item, cat } = readItem(doc, body);
@@ -253,7 +463,7 @@ function applyOp(doc, body, by) {
     case "updateItem": {
       const old = doc.items.find((i) => i.id === body.id);
       if (!old) fail("This expense was deleted by someone else", 409);
-      const { item, cat } = readItem(doc, { ...body, kind: old.kind });
+      const { item, cat } = readItem(doc, { ...body, kind: body.kind ?? old.kind });
       for (const k of ["owner", "paidBy", "shares", "card"]) delete old[k];
       Object.assign(old, item, { editedBy: by, editedAt: Date.now() });
       return `edited ${describe(doc, old, cat)}`;
@@ -297,6 +507,8 @@ function applyOp(doc, body, by) {
       for (const s of doc.settlements) Object.assign(s, { from: rename(s.from), to: rename(s.to) });
       for (const g of doc.cardGuide ?? []) g.picks = Object.fromEntries(Object.entries(g.picks ?? {}).map(([p, v]) => [rename(p), v]));
       for (const c of doc.cards) c.owner = rename(c.owner);
+      for (const x of [...doc.incomes, ...doc.budget, ...doc.investments, ...doc.history, ...doc.balances]) x.owner = rename(x.owner);
+      doc.budgetIncome = Object.fromEntries(Object.entries(doc.budgetIncome).map(([p, v]) => [rename(p), v]));
       doc.people = people;
       return `updated the people to ${people.join(" and ")}`;
     }
@@ -308,7 +520,7 @@ function applyOp(doc, body, by) {
       const base = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "cat";
       let id = base;
       for (let n = 2; doc.categories.some((c) => c.id === id); n++) id = `${base}-${n}`;
-      doc.categories.push({ id, name, emoji: str(body.emoji, 8) || "💸" });
+      doc.categories.push({ id, name, emoji: str(body.emoji, 8) || "💸", bucket: bucketOf(body.bucket) });
       return `added the category ${name}`;
     }
 
@@ -317,6 +529,11 @@ function applyOp(doc, body, by) {
       if (!cat) fail("That category was removed");
       cat.name = str(body.name, 40) || cat.name;
       cat.emoji = str(body.emoji, 8) || cat.emoji;
+      const bucket = bucketOf(body.bucket, cat.bucket);
+      if (bucket !== cat.bucket) {
+        cat.bucket = bucket;
+        return `moved ${cat.emoji} ${cat.name} to ${BUCKET_NAMES[bucket]}`;
+      }
       return `renamed a category to ${cat.emoji} ${cat.name}`;
     }
 

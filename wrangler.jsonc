@@ -19,10 +19,14 @@
   "r2_buckets": [{ "binding": "DATA", "bucket_name": "japan-trip-budget-data" }],
 
   "triggers": {
-    // Daily backup at 2 am Singapore time (server/worker.mjs), and the Fireflies import
-    // list every 10 minutes.
-    "crons": ["0 18 * * *", "*/10 * * * *"]
+    // Daily backup at 2 am and insights at 7 am Singapore time (server/worker.mjs), and the
+    // Fireflies import list every 10 minutes.
+    "crons": ["0 18 * * *", "0 23 * * *", "*/10 * * * *"]
   },
+
+  // The workout rest timer's alarms (server/lib/rest-timer-alarm.mjs).
+  "durable_objects": { "bindings": [{ "name": "REST_TIMER", "class_name": "RestTimer" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["RestTimer"] }],
 
   "vars": {
     // The app's address, for links in notifications and the Claude connector. Set to the

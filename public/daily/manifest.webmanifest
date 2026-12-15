@@ -2,7 +2,7 @@
   "name": "Life Kalicc",
   "short_name": "Life Kalicc",
   "description": "Karstin and Lilin's everyday expenses, food diary and fitness.",
-  "start_url": "/",
+  "start_url": "/overview/",
   "scope": "/",
   "display": "standalone",
   "background_color": "#faf7f2",

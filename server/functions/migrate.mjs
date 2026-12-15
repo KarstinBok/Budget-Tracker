@@ -4,12 +4,13 @@
 //
 //   PUT /api/migrate?store=<store>&key=<key>   header x-migrate-key, body: the value as is
 //   GET /api/migrate?store=<store>             header x-migrate-key -> { keys: [...] }
+//   GET /api/migrate?store=<store>&key=<key>   -> { version } of that JSON document, or null
 
 import { getStore } from "../lib/store.mjs";
 import { sameSecret } from "../lib/fireflies.mjs";
 import { json } from "../lib/shared-doc.mjs";
 
-export const STORES = ["japan-trip", "japan-trip-backups", "notify", "feedback-photos", "card-art"];
+export const STORES = ["japan-trip", "japan-trip-backups", "notify", "feedback-photos", "card-art", "strava", "telegram"];
 
 export default async (req) => {
   const secret = process.env.MIGRATE_KEY;
@@ -19,6 +20,10 @@ export default async (req) => {
   const name = url.searchParams.get("store");
   if (!STORES.includes(name)) return json({ error: `store must be one of ${STORES.join(", ")}` }, 400);
 
+  if (req.method === "GET" && url.searchParams.has("key")) {
+    const doc = await getStore(name).get(url.searchParams.get("key"), { type: "json" }).catch(() => null);
+    return json({ version: doc?.version ?? null });
+  }
   if (req.method === "GET") {
     const { blobs } = await getStore(name).list();
     return json({ keys: blobs.map((b) => b.key) });

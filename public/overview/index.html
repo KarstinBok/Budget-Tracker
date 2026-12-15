@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, interactive-widget=resizes-content" />
+  <title>Overview · Life Kalicc</title>
+  <meta name="application-name" content="Life Kalicc" />
+  <meta name="apple-mobile-web-app-title" content="Life Kalicc" />
+  <meta name="description" content="Our apps: everyday expenses, food & fitness, and the Japan trip." />
+  <link rel="icon" type="image/png" href="/icons/favicon-64.png?v=4" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <meta name="theme-color" content="#bc002d" />
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=4" />
+  <link rel="stylesheet" href="/style.css" />
+  <link rel="stylesheet" href="/tour/tour.css" />
+  <script src="/theme.js"></script>
+</head>
+<body class="home home-page">
+  <header class="topbar">
+    <div class="brand">
+      <a class="btn ghost" href="/home/" title="Home" aria-label="Home">🏠</a>
+      <div>
+        <h1>Overview</h1>
+        <p class="tagline">Track · Plan · Stay Consistent</p>
+      </div>
+    </div>
+    <div class="top-actions">
+      <a id="newTab" class="btn ghost new-btn" href="/new/" title="What's new" aria-label="What's new">✨</a>
+      <button id="whoBtn" class="chip" type="button" title="Who's using this phone">👤 <span id="whoName">You</span></button>
+    </div>
+  </header>
+
+  <main>
+    <section aria-labelledby="todayTitle">
+      <h2 class="home-h sr-only" id="todayTitle">Today</h2>
+      <div class="glance" id="glance">
+        <a class="glance-card tint-food" href="/fitness/" id="gFood"><h3>🍔 Calories</h3><div class="g-body"><p class="muted small">Loading…</p></div></a>
+        <a class="glance-card tint-spend" href="/daily/" id="gSpend"><h3>💸 Spending</h3><div class="g-body"><p class="muted small">Loading…</p></div><p class="g-note g-ins" id="gInsLine" hidden></p></a>
+      </div>
+    </section>
+
+
+    <section class="panel home-cal habits" aria-labelledby="habitsTitle">
+      <div class="hab-top">
+        <button type="button" class="icon-btn round-btn hab-back" id="calBack" aria-label="Back to all habits" hidden>‹</button>
+        <span class="hab-icon" id="habIcon" aria-hidden="true">📅</span>
+        <div class="hab-name"><h2 id="habitsTitle">Habits</h2><p id="habSub">Calories met &amp; pooped, every day</p></div>
+        <div class="seg pill-seg" id="calWho" role="radiogroup" aria-label="Whose habits"></div>
+      </div>
+      <div class="hab-bar">
+        <div class="cal-head">
+          <button type="button" class="icon-btn round-btn" id="calPrev" aria-label="Earlier">‹</button>
+          <h3 id="calTitle">Calendar</h3>
+          <button type="button" class="icon-btn round-btn" id="calNext" aria-label="Later">›</button>
+        </div>
+        <div class="seg pill-seg" id="calMode" role="radiogroup" aria-label="Week or month">
+          <label><input type="radio" name="calMode" value="week" /><span>Week</span></label>
+          <label><input type="radio" name="calMode" value="month" checked /><span>Month</span></label>
+        </div>
+      </div>
+      <div class="cal-grid" id="calGrid"><p class="muted small">Loading…</p></div>
+      <p class="hab-key" id="habKey"></p>
+      <div class="hab-progress">
+        <div class="hp-head"><b id="progTitle">Monthly progress</b><span id="progRange"></span></div>
+        <ul class="hp-list" id="progList"></ul>
+        <div class="hp-stats" id="catStats" hidden></div>
+      </div>
+    </section>
+
+  </main>
+
+  <dialog id="calDayDlg" class="cal-day-dlg" aria-label="Day details">
+    <div class="hc-day" id="calDay"></div>
+    <div class="dlg-actions"><button class="btn ghost" type="button" id="calDayClose">Close</button></div>
+  </dialog>
+
+  <nav class="bottom-nav app-nav" aria-label="Our apps">
+    <a href="/home/"><span aria-hidden="true">🏠</span>Home</a>
+    <a href="/daily/"><span aria-hidden="true">💸</span>Expenses</a>
+    <a href="/fitness/"><span aria-hidden="true">🍔</span>Food</a>
+    <a href="/toilet/"><span aria-hidden="true">🚽</span>Toilet</a>
+    <span class="nav-fab-slot"><button type="button" class="nav-fab" id="addFab" aria-label="Quick add" aria-controls="addMenu"><i aria-hidden="true">＋</i></button></span>
+    <a href="/insurance/"><span aria-hidden="true">🛡️</span>Insurance</a>
+    <a href="/japan/"><span aria-hidden="true">🗾</span>Japan</a>
+    <a href="/settings/"><span aria-hidden="true">⚙️</span>Settings</a>
+  </nav>
+
+  <!-- Quick add: the ＋ in the bottom bar fans out these pills; each opens its app straight into the dialog -->
+  <div class="add-menu" id="addMenu" hidden>
+    <div class="add-scrim" data-close></div>
+    <nav class="add-pills" aria-label="Quick add">
+      <a class="add-pill" href="/toilet/?add=1&amp;from=overview"><span>💩</span>Poop</a>
+      <a class="add-pill" href="/daily/?add=payment&amp;from=overview"><span>🔁</span>Record a payment</a>
+      <a class="add-pill" href="/daily/?add=income&amp;from=overview"><span>💰</span>Income</a>
+      <a class="add-pill" href="/fitness/?add=exercise&amp;from=overview"><span>🏃</span>Exercise</a>
+      <a class="add-pill" href="/fitness/?add=weight&amp;from=overview"><span>⚖️</span>Weight</a>
+      <a class="add-pill" href="https://claude.ai/new" target="_blank" rel="noopener"><span>📷</span>Food photo <small>in Claude</small></a>
+      <a class="add-pill" href="/fitness/?add=food&amp;from=overview"><span>🍔</span>Food</a>
+      <a class="add-pill" href="/daily/?add=personal&amp;from=overview"><span>💸</span>Expense</a>
+    </nav>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <dialog id="nameDlg">
+    <form method="dialog" id="nameForm">
+      <h2>Who's this?</h2>
+      <p class="muted">Pick who uses this phone, so what you add goes under your name.</p>
+      <input id="nameInput" maxlength="30" placeholder="Your name" required autocomplete="nickname" />
+      <div class="dlg-actions"><button class="btn" value="ok">Continue</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="codeDlg">
+    <form method="dialog" id="codeForm">
+      <h2>Passcode</h2>
+      <p class="muted">This tracker is protected. Enter the passcode.</p>
+      <input id="codeInput" type="password" required autocomplete="current-password" />
+      <div class="dlg-actions"><button class="btn" value="ok">Unlock</button></div>
+    </form>
+  </dialog>
+  <script src="/overview/overview.js" type="module"></script>
+  <script src="/notify.js" type="module"></script>
+  <script src="/tour/tour.js" defer></script>
+  <script src="/tour/tours.js" defer></script>
+</body>
+</html>

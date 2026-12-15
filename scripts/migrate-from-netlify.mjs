@@ -1,21 +1,24 @@
 // Copies everything from the Netlify site to the Cloudflare Worker: every Netlify Blobs
-// store (the shared documents, backups, notification keys and subscriptions, photos) and,
+// store (the shared documents, backups, the 🔔 list and push keys, photos…) and,
 // with --secrets, the Netlify environment variables as Worker secrets.
 // Run by .github/workflows/migrate.yml, or by hand:
 //
 //   NETLIFY_AUTH_TOKEN=… NETLIFY_SITE_ID=… TARGET_URL=https://….workers.dev MIGRATE_KEY=… \
 //     node scripts/migrate-from-netlify.mjs [--secrets secrets.json]
 //
-// Safe to run again: every item is copied over whatever the Worker has. Checks the counts
-// at the end and exits with an error if anything is missing.
+// Safe to run again: items are copied over what the Worker has, except a shared document
+// (trip, expenses, diary…) that has already been changed on Cloudflare since: that one is
+// kept and reported. Checks the counts at the end and exits with an error if anything is
+// missing.
 
 import { writeFileSync } from "node:fs";
 import { getStore } from "@netlify/blobs";
 
-const STORES = ["japan-trip", "japan-trip-backups", "notify", "feedback-photos", "card-art"];
+const STORES = ["japan-trip", "japan-trip-backups", "notify", "feedback-photos", "card-art", "strava", "telegram"];
 // Environment variables copied as Worker secrets (the ones the app reads).
 const SECRETS = ["ANTHROPIC_API_KEY", "CLAUDE_MODEL", "FIREFLIES_API_KEY", "FIREFLIES_WEBHOOK_SECRET",
-  "FITNESS_MCP_KEY", "FDC_API_KEY", "TRIP_PASSCODE"];
+  "FITNESS_MCP_KEY", "FDC_API_KEY", "TRIP_PASSCODE", "GEMINI_API_KEY", "GEMINI_MODEL", "STRAVA_CLIENT_ID",
+  "STRAVA_CLIENT_SECRET", "TELEGRAM_BOT_TOKEN", "TELEGRAM_WEBHOOK_SECRET", "TELEGRAM_USERS"];
 
 const { NETLIFY_AUTH_TOKEN: token, NETLIFY_SITE_ID: siteID, MIGRATE_KEY: migrateKey } = process.env;
 const target = String(process.env.TARGET_URL ?? "").replace(/\/+$/, "");
@@ -43,18 +46,30 @@ async function targetKeys(store) {
   return new Set((await res.json()).keys);
 }
 
+// Not copied: phones' push sign-ups and pending rest-timer alerts belong to the old address
+// (each phone turns notifications on again at the new one).
+const SKIP = (store, key) => store === "notify" && (key === "subs" || key.startsWith("rest/"));
+
 async function copyStore(name) {
   const source = getStore({ name, siteID, token });
-  const { blobs } = await source.list();
+  const blobs = (await source.list()).blobs.filter((b) => !SKIP(name, b.key));
   let done = 0;
   const queue = [...blobs];
   await Promise.all(Array.from({ length: 6 }, async () => {
     for (let b; (b = queue.shift()); ) {
       const value = await source.get(b.key, { type: "text" });
       if (value === null) continue;
-      let isJson = true;
-      try { JSON.parse(value); } catch { isJson = false; }
-      await put(name, b.key, value, isJson);
+      let parsed;
+      try { parsed = JSON.parse(value); } catch { parsed = undefined; }
+      if (name === "japan-trip" && Number.isFinite(parsed?.version)) {
+        const there = await fetch(`${target}/api/migrate?store=${name}&key=${encodeURIComponent(b.key)}`, { headers: { "x-migrate-key": migrateKey } }).then((r) => r.json());
+        if (there.version > parsed.version) {
+          console.log(`  ${name}/${b.key}: kept Cloudflare's copy (version ${there.version}, newer than Netlify's ${parsed.version})`);
+          done++;
+          continue;
+        }
+      }
+      await put(name, b.key, value, parsed !== undefined);
       if (++done % 100 === 0) console.log(`  ${name}: ${done}/${blobs.length}`);
     }
   }));
