@@ -6,6 +6,10 @@
 name: Copy data from Netlify
 
 on:
+  # Only so GitHub lists this workflow once the file changes; the job runs only by hand.
+  push:
+    branches: [main]
+    paths: [".github/workflows/migrate.yml"]
   workflow_dispatch:
     inputs:
       worker_url:
@@ -21,6 +25,7 @@ concurrency: cloudflare-deploy
 
 jobs:
   copy:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
