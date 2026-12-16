@@ -1,5 +1,5 @@
 # Life Kalicc — Feature Log
-Version 1.0.0 · Last updated 2026-12-15 · 219 features
+Version 1.0.0 · Last updated 2026-12-16 · 219 features
 
 <!-- Generated from public/data/features.js by `npm run features:md`. Don't edit by hand. -->
 
@@ -81,8 +81,8 @@ Version 1.0.0 · Last updated 2026-12-15 · 219 features
   Files: `public/insights.js`, `public/home/index.html` · Added: 2026-12-10
 - **🏋️ Gym workouts** (`live`, user, fullstack) — A gym log per person: name a workout and add exercises with sets of kg × reps (bodyweight allowed); last time's sets with Same again, best sets, repeat or edit past workouts, a note for machine settings and resistance unloaded, how it felt (Easy/Medium/Hard) and notes shown next time.
   Files: `public/fitness/fitness.js`, `public/fitness/index.html`, `server/functions/fitness.mjs` · Added: 2026-12-04
-- **💧 Water** (`live`, user, fullstack) — Log drinks against a daily water goal (2,000 ml unless set in Goals) with a bar for the day; save your own one-tap amounts as buttons (up to 12 each) and delete drinks. _Note: Custom buttons since 2026-12-07._
-  Files: `public/fitness/fitness.js`, `server/functions/fitness.mjs` · Added: 2026-12-03
+- **💧 Water** (`live`, user, fullstack) — Log drinks against a daily water goal (2,000 ml unless set in Goals) with a bar for the day; save your own one-tap amounts as buttons (up to 12 each) and delete drinks. 🥤 Add a drink (also a Quick add pill) logs coffee, tea, juice… to the food diary with its calories and counts its ml toward water; recent drinks are one tap, and a drink's water can be changed when editing it. _Note: Custom buttons since 2026-12-07. Drinks count as water since 2026-12-16._
+  Files: `public/fitness/fitness.js`, `public/fitness/index.html`, `server/functions/fitness.mjs` · Added: 2026-12-03
 - **📈 Investment tracker** (`live`, user, fullstack) — Money put into investments, savings and paying off debt, by kind (stocks & ETFs, robo-advisor, fixed deposit/T-bills/SSB, CPF/SRS, crypto, …), where and whose; it all counts toward the 🌱 long-term goal.
   Files: `public/daily/daily.js`, `public/daily/index.html`, `server/functions/daily.mjs` · Added: 2026-12-08
 - **📋 Ready-made workout plans** (`live`, user, frontend) — Start a plan (starting with Glutes & Legs) to fill in its exercises, sets and target reps as the workout in progress.
@@ -337,7 +337,7 @@ Version 1.0.0 · Last updated 2026-12-15 · 219 features
   Files: `server/functions/mcp.mjs` · Added: 2026-11-07
 - **Tool: log_expense** (`live`, user, backend) — Adds a personal (owner) or shared (paid_by or card, optional split) SGD expense. Inputs: kind, amount, category, date?, note?, owner?, paid_by?, split?, card?
   Files: `server/functions/mcp.mjs`
-- **Tool: log_food** (`live`, user, backend) — Logs foods to a meal with kcal, macros, optional fibre/sugar/sodium, grams, source and per-ingredient breakdown. Inputs: person, date?, meal, foods[].
+- **Tool: log_food** (`live`, user, backend) — Logs foods to a meal with kcal, macros, optional fibre/sugar/sodium, grams, source and per-ingredient breakdown; a drink's drink_ml also counts toward the day's water. Inputs: person, date?, meal, foods[].
   Files: `server/functions/mcp.mjs` · Added: 2026-11-07
 - **Tool: log_poop** (`live`, user, backend) — Logs a toilet visit with its Bristol type. Inputs: person, type, date?, time?, note?
   Files: `server/functions/mcp.mjs`
@@ -513,6 +513,7 @@ Version 1.0.0 · Last updated 2026-12-15 · 219 features
   Files: `server/functions/trip.mjs`
 
 ## Changelog
+- 2026-12-16 — 🥤 Drink is its own Quick add: drinks go in the food diary with their calories and count toward water too (also when Claude logs them).
 - 2026-12-15 — The app and the Android app now use the Cloudflare address, japan-trip-budget.lohlilin.workers.dev.
 - 2026-12-15 — Moved hosting from Netlify to Cloudflare Workers (free plan): R2 storage, cron jobs, a Durable Object for the rest timer, Web Push with Web Crypto, deploys from GitHub Actions and a one-off copy of all the data. The Netlify site is frozen.
 - 2026-12-15 — Workouts: average and max heart rate for any workout (strength and circuits too); calories are worked out from heart rate, age, sex and weight (Keytel) when not typed in, in the app and the Claude connector.

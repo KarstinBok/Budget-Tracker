@@ -60,7 +60,8 @@ export function defaultDoc() {
     stravaIgnored: [],
     // Toilet log: { id, person, date, time ("HH:MM"), type (Bristol stool scale 1-7), note, by, t }
     toilet: [],
-    // Water drunk: { id, person, date, ml, by, t }
+    // Water drunk: { id, person, date, ml, by, t }; from a drink in the food diary also
+    // { name, foodId } (removed with that food)
     water: [],
     // Saved foods and recipes, shared by everyone, to add to a diary in one tap:
     // { id, name, amount, kcal, p, c, f, …same as a food…, recipe?, by, t }
@@ -136,6 +137,9 @@ function readFood(body) {
   if (note) food.note = note;
   const grams = num(body.grams, { max: 10000, label: "weight", optional: true });
   if (grams) food.grams = grams;
+  // A drink: the ml that count toward the day's water too (logged as a linked water entry).
+  const waterMl = num(body.waterMl, { max: 5000, label: "drink amount", optional: true });
+  if (waterMl) food.waterMl = waterMl;
   const ref = link(body.ref);
   if (ref) Object.assign(food, { ref, refName: str(body.refName, 60) });
   if (Array.isArray(body.ingredients) && body.ingredients.length) {
@@ -237,18 +241,31 @@ export function applyOp(doc, body, by) {
       if (!list.length) fail("Pick at least one food");
       if (doc.foods.length + list.length > MAX_FOODS) fail("The food diary is full");
       const t = Date.now();
-      for (const f of list) doc.foods.push({ id: randomUUID(), person: who, date: d, meal: m, ...f, by, t });
+      let ml = 0;
+      for (const f of list) {
+        const id = randomUUID();
+        doc.foods.push({ id, person: who, date: d, meal: m, ...f, by, t });
+        if (f.waterMl) {
+          doc.water.push({ id: randomUUID(), person: who, date: d, ml: f.waterMl, name: f.name, foodId: id, by, t });
+          ml += f.waterMl;
+        }
+      }
       const kcal = list.reduce((s, f) => s + f.kcal, 0);
       const what = list.length === 1 ? list[0].name : `${list.length} foods`;
-      return `logged ${what} (${kcal} kcal) to ${who}'s ${MEAL_NAMES[m]} on ${prettyDate(d)}`;
+      return `logged ${what} (${kcal} kcal${ml ? `, ${ml} ml toward water` : ""}) to ${who}'s ${MEAL_NAMES[m]} on ${prettyDate(d)}`;
     }
 
     case "updateFood": {
       const old = doc.foods.find((f) => f.id === body.id);
       if (!old) fail("This food was deleted by someone else", 409);
-      const next = readFood({ grams: old.grams, ref: old.ref, refName: old.refName, ingredients: old.ingredients, ...body, source: old.source });
-      for (const k of ["fiber", "sugar", "sodium", "note", "grams", "ref", "refName", "ingredients"]) delete old[k];
+      const next = readFood({ grams: old.grams, ref: old.ref, refName: old.refName, ingredients: old.ingredients, waterMl: old.waterMl, ...body, source: old.source });
+      for (const k of ["fiber", "sugar", "sodium", "note", "grams", "ref", "refName", "ingredients", "waterMl"]) delete old[k];
       Object.assign(old, next, { meal: body.meal ? meal(body.meal) : old.meal, editedBy: by, editedAt: Date.now() });
+      // Keep a drink's water entry in step with it.
+      const w = doc.water.find((x) => x.foodId === old.id);
+      if (w && old.waterMl) Object.assign(w, { ml: old.waterMl, name: old.name });
+      else if (w) doc.water = doc.water.filter((x) => x !== w);
+      else if (old.waterMl) doc.water.push({ id: randomUUID(), person: old.person, date: old.date, ml: old.waterMl, name: old.name, foodId: old.id, by, t: Date.now() });
       return `edited ${old.name} (${old.kcal} kcal) in ${old.person}'s ${MEAL_NAMES[old.meal]}`;
     }
 
@@ -256,6 +273,7 @@ export function applyOp(doc, body, by) {
       const f = doc.foods.find((x) => x.id === body.id);
       if (!f) return null;
       doc.foods = doc.foods.filter((x) => x !== f);
+      doc.water = doc.water.filter((x) => x.foodId !== f.id);
       return `removed ${f.name} from ${f.person}'s ${MEAL_NAMES[f.meal]} on ${prettyDate(f.date)}`;
     }
 
@@ -404,6 +422,9 @@ export function applyOp(doc, body, by) {
       const x = doc.water.find((e) => e.id === body.id);
       if (!x) return null;
       doc.water = doc.water.filter((e) => e !== x);
+      // A drink's water: the drink stays in the food diary but no longer counts as water.
+      const drink = x.foodId && doc.foods.find((f) => f.id === x.foodId);
+      if (drink) delete drink.waterMl;
       return `removed ${x.ml} ml of water from ${x.person}'s ${prettyDate(x.date)}`;
     }
 

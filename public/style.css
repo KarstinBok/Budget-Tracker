@@ -691,6 +691,9 @@ dialog textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; 
 .food-list .item-amt { font-variant-numeric: tabular-nums; }
 .meal-macros { margin: 4px 0 0; text-align: right; }
 .meal-add { margin-top: 8px; width: 100%; justify-content: center; border-style: dashed; }
+.meal-add small { font-weight: 400; margin-left: 6px; }
+.drink-new { margin: 14px 0 6px; font-size: 1rem; }
+.drink-ml { display: block; margin-top: 8px; }
 .water-meter { height: 10px; border-radius: 5px; }
 .water-meter span { background: var(--series-1); }
 .water-meter.done span { background: var(--good); }

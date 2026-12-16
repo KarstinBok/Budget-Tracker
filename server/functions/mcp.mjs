@@ -33,7 +33,7 @@ Use get_food_diary to answer questions about the day, goals and what's left. Use
 The same connector also logs the rest of their day:
 - Weight: log_weight. Exercise: log_exercise (estimate calories burned if not given); delete_exercise to fix a mistake.
 - Gym workouts (the app's 🏋️ Workouts tab): log_workout with each exercise and its sets (reps, and kg unless bodyweight). A screenshot from a workout app works too: read every exercise and set from it. Give minutes when known so the calories count in the diary. For any workout (strength and circuits too) send the watch's average and max heart rate (hr_avg, hr_max) when known: without kcal, the calories are then worked out from heart rate, age, sex and weight. Use the same exercise names as before (get_workouts lists them) so history and best sets line up. Each exercise can have a note for its machine settings (seat height, pin, pad position); get_workouts shows the latest settings for each exercise. A treadmill (or bike, rower) is an exercise with cardio (minutes, km, kmh, incline, hr_avg, hr_max, kcal) instead of sets; if kcal isn't given, estimate it (ACSM: walking VO2 = 0.1·v + 1.8·v·grade + 3.5, running 0.2·v + 0.9·v·grade + 3.5 ml/kg/min with v in m/min; kcal = VO2·kg/1000·5·minutes) and give the workout's minutes and kcal too. A machine's resistance when unloaded goes in base_kg (kg per set stays what was added). Each exercise can also have how it felt (feel: easy = go up next time, medium = stay, hard = go down) and a comment for other notes (e.g. "watch posture"); when asked what to lift today, use the last sets, feel and notes from get_workouts. get_workouts shows recent workouts, an exercise's history and best set (e.g. "what did I squat last time?"). To fix a workout, log_workout with its id; delete_workout to remove it.
-- Water: log_water in ml (a glass is 250 ml, a bottle 500 ml unless they say otherwise); delete_water to fix a mistake. get_food_diary shows the day's water against the goal.
+- Water: log_water in ml (a glass is 250 ml, a bottle 500 ml unless they say otherwise). Other drinks (coffee, tea, juice, milk, soft drinks; not alcohol) go in log_food with drink_ml, which logs the drink and counts it toward water too, so don't also log_water for them; delete_water to fix a mistake. get_food_diary shows the day's water against the goal.
 - Toilet log (${SITE}/toilet/): log_poop with the Bristol stool type 1-7 (1 hard lumps, 2 lumpy sausage, 3 cracked sausage, 4 smooth soft sausage, 5 soft blobs, 6 mushy, 7 watery). If they don't say the type, ask, or use 4 for "normal". The time defaults to now. get_toilet_log and delete_poop to read and fix.
 - Everyday expenses in SGD (${SITE}/daily/): call get_expenses first for the categories and cards, then log_expense. Personal expenses belong to one person; shared ones are split (equally unless told otherwise) and record who paid. Pick the category that fits; set the card only when they say which card or account paid. A receipt photo works too: read the total, shop and date from it. delete_expense to fix a mistake.
 If it isn't clear whose entry it is, ask.`;
@@ -80,6 +80,7 @@ const TOOLS = [
               name: { type: "string", description: "Short name, with brand or restaurant if known." },
               amount: { type: "string", description: "Portion in everyday words, e.g. \"1 plate\"." },
               grams: num("Weight of the portion in grams (ml for drinks)."),
+              drink_ml: num("For a drink (tea, coffee, juice, milk, soft drink, soup…, not alcohol): the ml to count toward the day's water too. Leave out for food."),
               kcal: num("Calories for the portion."),
               protein_g: num("Protein, g."),
               carbs_g: num("Carbohydrates, g."),
@@ -417,7 +418,7 @@ export function diary(doc, p, d) {
       protein_g: r1(goal.protein_g - eaten.protein_g), carbs_g: r1(goal.carbs_g - eaten.carbs_g), fat_g: r1(goal.fat_g - eaten.fat_g),
     },
     meals: Object.fromEntries(MEALS.map((m) => [m, foods.filter((f) => f.meal === m).map((f) => ({
-      id: f.id, name: f.name, amount: f.amount, grams: f.grams, kcal: f.kcal, protein_g: f.p, carbs_g: f.c, fat_g: f.f,
+      id: f.id, name: f.name, amount: f.amount, grams: f.grams, kcal: f.kcal, protein_g: f.p, carbs_g: f.c, fat_g: f.f, ...(f.waterMl ? { drink_ml: f.waterMl } : {}),
     }))])),
     exercise: ex.map((x) => ({ id: x.id, name: x.name, minutes: x.minutes, kcal: x.kcal })),
     water: water(doc, p, d),
@@ -435,7 +436,7 @@ function water(doc, p, d) {
   const list = (doc.water ?? []).filter((x) => x.person === p && x.date === d);
   const drunk = list.reduce((s, x) => s + x.ml, 0);
   const goal = doc.profiles[p]?.waterMl || 2000;
-  return { drunk_ml: drunk, goal_ml: goal, left_ml: Math.max(0, goal - drunk), entries: list.map((x) => ({ id: x.id, ml: x.ml })) };
+  return { drunk_ml: drunk, goal_ml: goal, left_ml: Math.max(0, goal - drunk), entries: list.map((x) => ({ id: x.id, ml: x.ml, ...(x.name ? { drink: x.name, food_id: x.foodId } : {}) })) };
 }
 
 // Gym workouts, newest first, and each exercise's history.
@@ -591,6 +592,7 @@ const foodFromTool = (f) => ({
   p: f.protein_g ?? 0, c: f.carbs_g ?? 0, f: f.fat_g ?? 0,
   fiber: f.fiber_g, sugar: f.sugar_g, sodium: f.sodium_mg,
   ref: f.source_url, refName: f.source, source: "claude",
+  ...(Number(f.drink_ml) > 0 ? { waterMl: Math.round(Number(f.drink_ml)) } : {}),
   ingredients: (f.ingredients ?? []).map((g) => ({
     name: g.name, grams: g.grams, kcal: g.kcal, p: g.protein_g ?? 0, c: g.carbs_g ?? 0, f: g.fat_g ?? 0, url: g.source_url, source: g.source,
   })),

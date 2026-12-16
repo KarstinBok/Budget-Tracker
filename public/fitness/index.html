@@ -80,6 +80,7 @@
       <div class="meter water-meter" id="waterMeter"><span></span></div>
       <p class="muted small" id="waterNote"></p>
       <div class="water-adds" id="waterAdds"></div>
+      <button type="button" class="btn ghost meal-add" id="addDrink">🥤 Add a drink <small class="muted">counts as water too</small></button>
       <ul class="items-list food-list water-list" id="waterList"></ul>
     </section>
 
@@ -205,6 +206,7 @@
         <div class="cat-choices" id="mealChoices" role="radiogroup" aria-label="Meal"></div>
       </fieldset>
       <p class="claude-tip">📷 Send a photo or description of your food to Claude in the Claude app. It'll work out the calories and log them here.</p>
+      <p class="muted small food-drink-tip">🥤 A drink? <button type="button" class="linkish" id="foodToDrink">Add it as a drink</button> so it counts as water too.</p>
       <div class="seg src-tabs" role="tablist" aria-label="How to add">
         <label><input type="radio" name="src" value="recent" checked /><span>🕒 Recent</span></label>
         <label><input type="radio" name="src" value="recipes" /><span>📖 Recipes</span></label>
@@ -268,6 +270,7 @@
         <label>Carbs g <input name="c" inputmode="decimal" /></label>
         <label>Fat g <input name="f" inputmode="decimal" /></label>
       </div>
+      <label class="drink-ml">💧 Counts toward water (ml) <input name="waterMl" inputmode="numeric" placeholder="for drinks, e.g. 250" /></label>
       <div class="muted small" id="editMeta"></div>
       <div class="dlg-actions">
         <button class="btn ghost danger" type="button" id="editDelete">🗑 Delete</button>
@@ -356,6 +359,35 @@
     <p class="muted small" id="woHistSub"></p>
     <ul class="wo-list" id="woHistList"></ul>
     <div class="dlg-actions"><button class="btn" type="button" id="woHistClose">Close</button></div>
+  </dialog>
+
+  <dialog id="drinkDlg" class="wide-dlg">
+    <form id="drinkForm">
+      <h2 id="drinkTitle">🥤 Add a drink</h2>
+      <fieldset class="cat-pick">
+        <legend>Meal</legend>
+        <div class="cat-choices" id="drinkMeals" role="radiogroup" aria-label="Meal"></div>
+      </fieldset>
+      <p class="muted small">A drink goes in the food diary with its calories and counts toward 💧 water too.</p>
+      <ul class="items-list food-list recent-list" id="drinkList"></ul>
+      <h3 class="drink-new">New drink</h3>
+      <div class="row">
+        <label>Drink <input name="name" maxlength="80" placeholder="e.g. Kopi C, Teh peng, Coke Zero" /></label>
+        <label>Amount (ml) <input name="ml" inputmode="numeric" placeholder="e.g. 250" /></label>
+      </div>
+      <div class="row four">
+        <label>kcal <input name="kcal" inputmode="decimal" placeholder="0" /></label>
+        <label>Protein g <input name="p" inputmode="decimal" /></label>
+        <label>Carbs g <input name="c" inputmode="decimal" /></label>
+        <label>Fat g <input name="f" inputmode="decimal" /></label>
+      </div>
+      <label class="check"><input type="checkbox" name="water" checked /> Count toward water</label>
+      <p class="muted small">Untick it for alcohol. Plain water? Leave the name blank or use the water buttons.</p>
+      <div class="dlg-actions">
+        <button class="btn ghost" type="button" id="drinkCancel">Cancel</button>
+        <button class="btn" type="submit">Add drink</button>
+      </div>
+    </form>
   </dialog>
 
   <dialog id="waterDlg">

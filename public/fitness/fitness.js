@@ -47,10 +47,10 @@ const sync = createSync({
   },
 });
 
-// From the home page: /fitness/?add=food|weight|exercise opens that dialog for today.
+// From the home page: /fitness/?add=food|drink|weight|exercise opens that dialog for today.
 function quickAction() {
   const action = launchAction();
-  const dialogs = { food: ["#foodDlg", () => openFood()], weight: ["#weightDlg", () => $("#addWeight").click()], exercise: ["#exDlg", () => $("#addExercise").click()] };
+  const dialogs = { food: ["#foodDlg", () => openFood()], drink: ["#drinkDlg", () => openDrink()], weight: ["#weightDlg", () => $("#addWeight").click()], exercise: ["#exDlg", () => $("#addExercise").click()] };
   if (!dialogs[action]) return;
   if (screen !== "diary") { history.replaceState(null, "", `${location.pathname}#diary`); screen = "diary"; }
   day = localToday();
@@ -197,9 +197,9 @@ function renderWater() {
   $("#waterMeter").classList.toggle("done", drunk >= goal);
   $("#waterNote").textContent = drunk >= goal ? `🎉 ${who} reached the water goal` : `${fmt(goal - drunk)} ml to go · about ${Math.ceil((goal - drunk) / 250)} more glass${Math.ceil((goal - drunk) / 250) === 1 ? "" : "es"}`;
   $("#waterList").innerHTML = list.map((x) => `<li>
-    <div class="item-main"><span class="item-note"><b>${fmt(x.ml)} ml</b></span>
+    <div class="item-main"><span class="item-note">${x.name ? `🥤 ${esc(x.name)} · ` : ""}<b>${fmt(x.ml)} ml</b></span>
       <span class="item-meta">${new Date(x.t).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })} · added by ${esc(x.by)}</span></div>
-    <button type="button" class="icon-btn" data-del-water="${esc(x.id)}" title="Delete" aria-label="Delete ${fmt(x.ml)} ml of water">🗑</button>
+    <button type="button" class="icon-btn" data-del-water="${esc(x.id)}" title="Delete" aria-label="Delete ${fmt(x.ml)} ml of water"${x.name ? ` title="Stop counting ${esc(x.name)} as water (it stays in the food diary)"` : ""}>🗑</button>
   </li>`).join("");
 }
 
@@ -208,7 +208,7 @@ function foodRow(f) {
   return `<li class="food-row" data-edit-food="${esc(f.id)}" tabindex="0" role="button" aria-label="Edit ${esc(f.name)}">
     <div class="item-main">
       <span class="item-note">${tag}<b>${esc(f.name)}</b></span>
-      <span class="item-meta">${[f.amount, f.grams ? `${fmt(f.grams)} g` : ""].filter(Boolean).map(esc).join(" · ")}${f.amount || f.grams ? " · " : ""}P ${g(f.p)} · C ${g(f.c)} · F ${g(f.f)}</span>
+      <span class="item-meta">${f.waterMl ? `💧 ${fmt(f.waterMl)} ml · ` : ""}${[f.amount, f.grams && !f.waterMl ? `${fmt(f.grams)} g` : ""].filter(Boolean).map(esc).join(" · ")}${f.amount || (f.grams && !f.waterMl) ? " · " : ""}P ${g(f.p)} · C ${g(f.c)} · F ${g(f.f)}</span>
     </div>
     <div class="item-amt">${fmt(f.kcal)}</div>
   </li>`;
@@ -642,7 +642,7 @@ function reviewItems(items, source) {
   return items.map((i) => ({
     on: true, x: 1, source, name: i.name, amount: i.amount ?? "",
     kcal: Number(i.kcal) || 0, p: Number(i.p) || 0, c: Number(i.c) || 0, f: Number(i.f) || 0,
-    fiber: i.fiber, sugar: i.sugar, sodium: i.sodium, grams: Number(i.grams) || 0,
+    fiber: i.fiber, sugar: i.sugar, sodium: i.sodium, grams: Number(i.grams) || 0, waterMl: Number(i.waterMl) || 0,
     ingredients: i.ingredients ?? [],
     ref: i.refName ?? "",
     url: i.ref ?? "",
@@ -671,7 +671,7 @@ function addToReview(items, source) {
     review.push({
       on: true, x: 1, source, name: i.name, amount: i.amount ?? "",
       kcal: Number(i.kcal) || 0, p: Number(i.p) || 0, c: Number(i.c) || 0, f: Number(i.f) || 0,
-      fiber: i.fiber, sugar: i.sugar, sodium: i.sodium, grams: Number(i.grams) || 0,
+      fiber: i.fiber, sugar: i.sugar, sodium: i.sodium, grams: Number(i.grams) || 0, waterMl: Number(i.waterMl) || 0,
       ingredients: i.ingredients ?? [],
       ref: i.refName ?? "",
       url: i.ref ?? "",
@@ -743,7 +743,7 @@ async function toggleFavourite(f) {
   const fav = favouriteFor(f);
   if (fav) await sync.runOp({ op: "removeFavourite", id: fav.id }, `Removed ${f.name} from favourites`);
   else {
-    const keep = ["name", "amount", "kcal", "p", "c", "f", "fiber", "sugar", "sodium", "grams", "ref", "refName", "ingredients", "note"];
+    const keep = ["name", "amount", "kcal", "p", "c", "f", "fiber", "sugar", "sodium", "grams", "waterMl", "ref", "refName", "ingredients", "note"];
     await sync.runOp({ op: "addFavourite", person: who, food: Object.fromEntries(keep.filter((k) => f[k] !== undefined).map((k) => [k, f[k]])) }, `⭐ ${f.name} added to favourites`);
   }
   renderFoodLists();
@@ -786,6 +786,7 @@ const foodPayload = (r) => ({
     kcal: r0(r.kcal * r.x), p: r1(r.p * r.x), c: r1(r.c * r.x), f: r1(r.f * r.x),
     ...(r.fiber ? { fiber: r1(r.fiber * r.x) } : {}), ...(r.sugar ? { sugar: r1(r.sugar * r.x) } : {}), ...(r.sodium ? { sodium: r0(r.sodium * r.x) } : {}),
     ...(r.grams ? { grams: r0(r.grams * r.x) } : {}),
+    ...(r.waterMl ? { waterMl: r0(r.waterMl * r.x) } : {}),
     ...(r.url ? { ref: r.url, refName: r.ref } : {}),
     ...(r.ingredients?.length ? { ingredients: r.ingredients.map((i) => ({
       name: i.name, grams: r0(i.grams * r.x), kcal: r0(i.kcal * r.x), p: r1(i.p * r.x), c: r1(i.c * r.x), f: r1(i.f * r.x),
@@ -813,7 +814,7 @@ const editForm = $("#editForm");
 function openEdit(f) {
   editing = f;
   mealChips("#editMeals", "editMeal", f.meal);
-  for (const k of ["name", "amount", "kcal", "p", "c", "f"]) editForm.elements[k].value = f[k] ?? "";
+  for (const k of ["name", "amount", "kcal", "p", "c", "f", "waterMl"]) editForm.elements[k].value = f[k] ?? "";
   const extra = [f.fiber ? `fibre ${g(f.fiber)}` : "", f.sugar ? `sugar ${g(f.sugar)}` : "", f.sodium ? `sodium ${fmt(f.sodium)} mg` : ""].filter(Boolean).join(" · ");
   $("#editMeta").innerHTML = `${f.grams ? `About ${fmt(f.grams)} g. ` : ""}${esc(extra)}${extra ? ". " : ""}${f.ref ? `Source: <a href="${esc(f.ref)}" target="_blank" rel="noopener">${esc(f.refName || "link")} ↗</a>. ` : ""}Added by ${esc(f.by)} ${timeAgo(f.t)}${f.editedBy ? `, edited by ${esc(f.editedBy)}` : ""}.`
     + (f.ingredients?.length ? ingredientList(f.ingredients) : "");
@@ -824,7 +825,7 @@ editForm.addEventListener("submit", async (e) => {
   const v = (k) => editForm.elements[k].value;
   if (await sync.runOp({ op: "updateFood", id: editing.id, meal: editForm.querySelector('input[name="editMeal"]:checked')?.value,
     name: v("name"), amount: v("amount"), kcal: num(v("kcal")), p: num(v("p")) || 0, c: num(v("c")) || 0, f: num(v("f")) || 0,
-    fiber: editing.fiber, sugar: editing.sugar, sodium: editing.sodium }, "Saved")) $("#editDlg").close();
+    fiber: editing.fiber, sugar: editing.sugar, sodium: editing.sodium, waterMl: num(v("waterMl")) > 0 ? num(v("waterMl")) : "" }, "Saved")) $("#editDlg").close();
 });
 $("#editDelete").addEventListener("click", async () => {
   if (await sync.runOp({ op: "deleteFood", id: editing.id }, `Removed ${editing.name}`)) $("#editDlg").close();
@@ -834,7 +835,7 @@ $("#editKeep").addEventListener("click", async () => {
   const f = editing;
   const same = (doc.library ?? []).find((x) => norm(x.name) === norm(f.name) && norm(x.amount) === norm(f.amount));
   if (same) return toast(`${f.name} is already in saved foods`);
-  const keep = ["name", "amount", "kcal", "p", "c", "f", "fiber", "sugar", "sodium", "grams", "ref", "refName", "ingredients", "note"];
+  const keep = ["name", "amount", "kcal", "p", "c", "f", "fiber", "sugar", "sodium", "grams", "waterMl", "ref", "refName", "ingredients", "note"];
   await sync.runOp({ op: "saveLibraryFood", ...Object.fromEntries(keep.filter((k) => f[k] !== undefined).map((k) => [k, f[k]])) }, `⭐ Saved ${f.name}`);
 });
 
@@ -949,6 +950,91 @@ $("#waterForm").addEventListener("submit", async (e) => {
   if (await addWater(ml)) $("#waterDlg").close();
 });
 $("#waterCancel").addEventListener("click", () => $("#waterDlg").close());
+
+// ---------------------------------------------------------------- drinks
+
+// A drink is a food with waterMl: it goes in the food diary and its ml count toward water too.
+const drinkForm = $("#drinkForm");
+const drinkMeal = () => drinkForm.querySelector('input[name="drinkMeal"]:checked')?.value;
+const drinkKey = (f) => `${norm(f.name)}|${f.waterMl}`;
+
+function openDrink() {
+  if (!doc) return;
+  drinkForm.reset();
+  mealChips("#drinkMeals", "drinkMeal", day === localToday() ? mealForNow() : "snacks");
+  $("#drinkTitle").textContent = `🥤 Add a drink · ${who} · ${dayLabel(day)}`;
+  $("#drinkCancel").textContent = "Cancel";
+  renderDrinks();
+  $("#drinkDlg").showModal();
+}
+
+// Drinks either of you had before (favourites first, then most-logged in the last 60 days), one tap to log again.
+function renderDrinks() {
+  const since = shiftDay(localToday(), -60);
+  const uses = new Map();
+  for (const f of doc.foods) if (f.waterMl && f.date >= since) uses.set(drinkKey(f), (uses.get(drinkKey(f)) ?? 0) + 1);
+  const seen = new Set();
+  const list = [];
+  for (const f of [...favouritesOf().filter((x) => x.waterMl), ...[...doc.foods].filter((x) => x.waterMl).sort((a, b) => b.t - a.t)]) {
+    if (seen.has(drinkKey(f))) continue;
+    seen.add(drinkKey(f));
+    list.push(f);
+  }
+  const fav = (f) => (favouriteFor(f) ? 1 : 0);
+  list.sort((a, b) => fav(b) - fav(a) || (uses.get(drinkKey(b)) ?? 0) - (uses.get(drinkKey(a)) ?? 0) || b.t - a.t);
+  $("#drinkList").innerHTML = list.slice(0, 20).map((f) => `<li data-drink="${esc(f.id)}" role="button" tabindex="0">
+    <div class="item-main"><span class="item-note">${favouriteFor(f) ? "★ " : ""}<b>${esc(f.name)}</b></span>
+      <span class="item-meta">💧 ${fmt(f.waterMl)} ml${f.amount ? ` · ${esc(f.amount)}` : ""} · P ${g(f.p)} · C ${g(f.c)} · F ${g(f.f)}</span></div>
+    <div class="item-amt">${fmt(f.kcal)}</div>
+    <span class="recent-add" aria-hidden="true">＋</span></li>`).join("")
+    || `<li class="muted small">Drinks you add show up here, ready to add again in one tap.</li>`;
+}
+
+async function logDrink(food, row) {
+  const meal = drinkMeal();
+  row?.classList.add("adding");
+  const ok = await sync.runOp({ op: "addFoods", person: who, date: day, meal, foods: [food] },
+    `🥤 Logged ${food.name} · ${fmt(food.kcal)} kcal${food.waterMl ? ` · 💧 ${fmt(food.waterMl)} ml` : ""}`);
+  row?.classList.remove("adding");
+  if (ok) { row?.classList.add("added"); $("#drinkCancel").textContent = "Done"; }
+  return ok;
+}
+
+$("#drinkList").addEventListener("click", (e) => {
+  const li = e.target.closest("[data-drink]");
+  if (!li || li.classList.contains("adding")) return;
+  const id = li.dataset.drink;
+  const f = doc.foods.find((x) => x.id === id) ?? favouritesOf().find((x) => x.id === id);
+  if (f) logDrink(foodPayload(reviewItems([f], "recent")[0]), li);
+});
+
+drinkForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const v = (k) => drinkForm.elements[k].value.trim();
+  const name = v("name");
+  const ml = num(v("ml"));
+  const kcal = v("kcal") === "" ? 0 : num(v("kcal"));
+  const water = drinkForm.elements.water.checked;
+  if (!(ml > 0 && ml <= 5000)) return toast("Enter how many ml");
+  if (!(kcal >= 0)) return toast("Check the calories");
+  const macros = { p: num(v("p")) || 0, c: num(v("c")) || 0, f: num(v("f")) || 0 };
+  // Plain water: just the water log.
+  if ((!name || /^(plain )?water$/i.test(name)) && !kcal && !macros.p && !macros.c && !macros.f) {
+    if (await addWater(ml)) $("#drinkDlg").close();
+    return;
+  }
+  if (!name) return toast("Name the drink");
+  const food = { name, amount: water ? "" : `${fmt(ml)} ml`, kcal: r0(kcal), ...macros, source: "manual", ...(water ? { grams: r0(ml), waterMl: r0(ml) } : {}) };
+  if (await logDrink(food)) $("#drinkDlg").close();
+});
+$("#drinkCancel").addEventListener("click", () => $("#drinkDlg").close());
+$("#addDrink").addEventListener("click", openDrink);
+$("#foodToDrink").addEventListener("click", () => {
+  const meal = mealNow();
+  $("#foodDlg").close();
+  openDrink();
+  if (meal) drinkForm.querySelector(`input[name="drinkMeal"][value="${meal}"]`).checked = true;
+});
 
 $("#addWeight").addEventListener("click", () => {
   const f = $("#weightForm").elements;

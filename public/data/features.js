@@ -27,7 +27,7 @@ export const CATEGORIES = [
 export default {
   "app": "Life Kalicc",
   "version": "1.0.0",
-  "lastUpdated": "2026-12-15",
+  "lastUpdated": "2026-12-16",
   "stack": {
     "framework": "Static HTML + vanilla JavaScript ES modules (no front-end build)",
     "language": "JavaScript (ES modules); Java for the Android wrapper",
@@ -345,16 +345,17 @@ export default {
       "id": "fitness-water",
       "name": "💧 Water",
       "category": "Frontend — UI & Interactions",
-      "description": "Log drinks against a daily water goal (2,000 ml unless set in Goals) with a bar for the day; save your own one-tap amounts as buttons (up to 12 each) and delete drinks.",
+      "description": "Log drinks against a daily water goal (2,000 ml unless set in Goals) with a bar for the day; save your own one-tap amounts as buttons (up to 12 each) and delete drinks. 🥤 Add a drink (also a Quick add pill) logs coffee, tea, juice… to the food diary with its calories and counts its ml toward water; recent drinks are one tap, and a drink's water can be changed when editing it.",
       "audience": "user",
       "status": "live",
       "layer": "fullstack",
       "files": [
         "public/fitness/fitness.js",
+        "public/fitness/index.html",
         "server/functions/fitness.mjs"
       ],
       "addedOn": "2026-12-03",
-      "notes": "Custom buttons since 2026-12-07."
+      "notes": "Custom buttons since 2026-12-07. Drinks count as water since 2026-12-16."
     },
     {
       "id": "daily-invest",
@@ -2194,7 +2195,7 @@ export default {
       "id": "mcp-tool-log-food",
       "name": "Tool: log_food",
       "category": "Backend — MCP / Agent Tools",
-      "description": "Logs foods to a meal with kcal, macros, optional fibre/sugar/sodium, grams, source and per-ingredient breakdown. Inputs: person, date?, meal, foods[].",
+      "description": "Logs foods to a meal with kcal, macros, optional fibre/sugar/sodium, grams, source and per-ingredient breakdown; a drink's drink_ml also counts toward the day's water. Inputs: person, date?, meal, foods[].",
       "audience": "user",
       "status": "live",
       "layer": "backend",
@@ -3410,6 +3411,10 @@ export default {
     }
   ],
   "changelog": [
+    {
+      "date": "2026-12-16",
+      "summary": "🥤 Drink is its own Quick add: drinks go in the food diary with their calories and count toward water too (also when Claude logs them)."
+    },
     {
       "date": "2026-12-15",
       "summary": "The app and the Android app now use the Cloudflare address, japan-trip-budget.lohlilin.workers.dev."
