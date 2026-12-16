@@ -136,15 +136,16 @@ function surplusBetween(doc, p, from, to) {
 
 // The day's goals. For someone who makes up, the usual goal minus their surplus so far this
 // week (Monday to Sunday) spread evenly over the days left, never below the floor. Each week
-// starts fresh: going over never carries into the next week.
-//   base   the usual goal    cut  how much lower today's goal is
+// starts fresh: going over never carries into the next week. Eating under raises the goal the
+// same way (spread evenly over the days left).
+//   base   the usual goal    cut  how much lower today's goal is (negative = higher)
 export function dayTargets(doc, p, day) {
   const t = fitnessTargets(doc, p, day);
   if (!makesUp(doc, p)) return { ...t, base: t.kcal, cut: 0 };
   const start = weekStart(day);
   const before = surplusBetween(doc, p, start, day);
   const daysLeft = 7 - Math.round((Date.parse(day) - Date.parse(start)) / 86400000);
-  const kcal = before > 0 ? Math.max(kcalFloor(doc, p), r10(t.kcal - before / daysLeft)) : t.kcal;
+  const kcal = before ? Math.max(kcalFloor(doc, p), r10(t.kcal - before / daysLeft)) : t.kcal;
   return { ...t, ...macroGoals(doc.profiles[p] ?? {}, kcal), base: t.kcal, cut: t.kcal - kcal };
 }
 
@@ -183,6 +184,9 @@ export function weekNote(w, when = "today") {
     return w.makeUp
       ? `${head}${week} To make up for it, your goal drops to about ${n(w.perDay)} kcal ${span}${atFloor}.`
       : `${head}${week} To keep to ${n(w.base)} a day (${n(w.weekly)} kcal this week), aim for about ${n(w.perDay)} kcal ${span}${atFloor}.`;
+  }
+  if (w.makeUp && w.cut < 0) {
+    return `🎯 ${when === "today" ? "Today's" : `${when}'s`} goal is ${n(w.goal)} kcal, ${n(-w.cut)} above your usual ${n(w.base)}, to make up for eating under earlier this week.`;
   }
   if (w.makeUp && w.cut > 0) {
     return `🎯 ${when === "today" ? "Today's" : `${when}'s`} goal is ${n(w.goal)} kcal, ${n(w.cut)} below your usual ${n(w.base)}, to make up for going over earlier this week${w.goal === w.floor ? " (the lowest it goes)" : ""}.`;

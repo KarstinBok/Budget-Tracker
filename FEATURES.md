@@ -303,7 +303,7 @@ Version 1.0.0 · Last updated 2026-12-16 · 219 features
   Files: `server/lib/shared-doc.mjs` · Services: Cloudflare R2, Cloudflare Workers · Added: 2026-10-25
 - **Telegram bot webhook** (`live`, user, backend) — POST /api/telegram receives bot messages (checked against the webhook secret), logs meal photos and descriptions (carrying on after the answer while Gemini works) and handles ↩️ Undo; GET connects the webhook using the saved token.
   Files: `server/functions/telegram-webhook.mjs`, `server/functions/telegram-meal.mjs`, `server/lib/keep-going.mjs`, `server/lib/telegram.mjs` · Services: Telegram Bot API, Cloudflare Workers · Env: `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`, `TELEGRAM_USERS` · Added: 2026-11-28
-- **Weekly calorie budget and make-up** (`live`, user, fullstack) — Tracks each Monday–Sunday week against 7 × the daily goal; for people who chose it, lowers the next days' goal (down to the floor) to make up for going over, carrying into next week, with a plain-language reminder.
+- **Weekly calorie budget and make-up** (`live`, user, fullstack) — Tracks each Monday–Sunday week against 7 × the daily goal; for people who chose it, lowers the next days' goal (down to the floor) to make up for going over, and raises it after eating under, spread over the rest of the week (each Monday starts fresh), with a plain-language reminder.
   Files: `public/calc.js` · Added: 2026-11-08
 
 ## Backend — MCP / Agent Tools
@@ -513,6 +513,7 @@ Version 1.0.0 · Last updated 2026-12-16 · 219 features
   Files: `server/functions/trip.mjs`
 
 ## Changelog
+- 2026-12-16 — 🎯 Evening out the week now works both ways: eating under your calories raises your goal for the rest of the week, just as going over lowers it.
 - 2026-12-16 — 🥤 Drink is its own Quick add: drinks go in the food diary with their calories and count toward water too (also when Claude logs them).
 - 2026-12-15 — The app and the Android app now use the Cloudflare address, japan-trip-budget.lohlilin.workers.dev.
 - 2026-12-15 — Moved hosting from Netlify to Cloudflare Workers (free plan): R2 storage, cron jobs, a Durable Object for the rest timer, Web Push with Web Crypto, deploys from GitHub Actions and a one-off copy of all the data. The Netlify site is frozen.

@@ -1978,7 +1978,7 @@ export default {
       "id": "logic-week-balance",
       "name": "Weekly calorie budget and make-up",
       "category": "Backend — API & Server Logic",
-      "description": "Tracks each Monday–Sunday week against 7 × the daily goal; for people who chose it, lowers the next days' goal (down to the floor) to make up for going over, carrying into next week, with a plain-language reminder.",
+      "description": "Tracks each Monday–Sunday week against 7 × the daily goal; for people who chose it, lowers the next days' goal (down to the floor) to make up for going over, and raises it after eating under, spread over the rest of the week (each Monday starts fresh), with a plain-language reminder.",
       "audience": "user",
       "status": "live",
       "layer": "fullstack",
@@ -3411,6 +3411,10 @@ export default {
     }
   ],
   "changelog": [
+    {
+      "date": "2026-12-16",
+      "summary": "🎯 Evening out the week now works both ways: eating under your calories raises your goal for the rest of the week, just as going over lowers it."
+    },
     {
       "date": "2026-12-16",
       "summary": "🥤 Drink is its own Quick add: drinks go in the food diary with their calories and count toward water too (also when Claude logs them)."
