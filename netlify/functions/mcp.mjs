@@ -175,12 +175,13 @@ async function readDoc() {
   return stored ? normalize(stored) : defaultDoc();
 }
 
-// Same goals as the page (public/calc.js dayTargets(): lowered while making up for going over).
+// Same goals as the page (public/calc.js dayTargets(): lowered after going over, raised after eating under).
 function targets(doc, p, d) {
   const t = dayTargets(doc, p, d);
   return {
     kcal: t.kcal, protein_g: Math.round(t.p), carbs_g: Math.round(t.c), fat_g: Math.round(t.f), personalised: t.set,
-    ...(t.cut ? { usual_kcal: t.base, lowered_by_kcal: t.cut, why: "making up for going over earlier" } : {}),
+    ...(t.cut > 0 ? { usual_kcal: t.base, lowered_by_kcal: t.cut, why: "making up for going over earlier" } : {}),
+    ...(t.cut < 0 ? { usual_kcal: t.base, raised_by_kcal: -t.cut, why: "making up for eating under earlier this week" } : {}),
   };
 }
 
@@ -212,7 +213,7 @@ function diary(doc, p, d) {
     exercise: ex.map((x) => ({ id: x.id, name: x.name, minutes: x.minutes, kcal: x.kcal })),
     week: (() => {
       const w = weekBalance(doc, p, d);
-      return { from: w.start, to: w.end, budget_kcal: w.weekly, over_budget_kcal: Math.round(w.surplus), aim_kcal_per_day_for_rest_of_week: w.surplus > 0 ? w.perDay : null, reminder: weekNote(w, new Date(`${d}T00:00:00Z`).toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" })) };
+      return { from: w.start, to: w.end, budget_kcal: w.weekly, over_budget_kcal: Math.round(w.surplus), aim_kcal_per_day_for_rest_of_week: w.surplus > 0 || (w.makeUp && w.surplus < 0) ? w.perDay : null, reminder: weekNote(w, new Date(`${d}T00:00:00Z`).toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" })) };
     })(),
     weight_kg: latest?.kg ?? null,
     goal_weight_kg: doc.profiles[p]?.goalKg ?? null,

@@ -88,7 +88,8 @@ const r10 = (v) => Math.round(v / 10) * 10;
 // The lowest daily goal a make-up will go to.
 export const kcalFloor = (doc, p) => (doc.profiles?.[p]?.sex === "male" ? 1500 : 1200);
 
-// Whether a person's goal drops on the following days to make up for going over (Goals).
+// Whether a person's goal moves on the following days to even out the week (Goals): lower
+// after going over, higher after eating under.
 export const makesUp = (doc, p) => doc.profiles?.[p]?.makeUp === true;
 
 // Calories eaten on a day, minus exercise when the person adds it back.
@@ -115,9 +116,11 @@ function carryInto(doc, p, start) {
 }
 
 // The day's goals. For someone who makes up, the usual goal minus their surplus so far this
-// week (plus any carried over from last week) spread evenly over the days left, never below
-// the floor.
-//   base   the usual goal    cut  how much lower today's goal is    carry  from last week
+// week (plus any over carried from last week) spread evenly over the days left, never below
+// the floor. A deficit (eating under) raises the goal the same way. Only going over carries
+// into next week; eating under evens out within the week.
+//   base   the usual goal    cut  how much lower today's goal is (negative = higher)
+//   carry  over carried from last week
 export function dayTargets(doc, p, day) {
   const t = fitnessTargets(doc, p, day);
   if (!makesUp(doc, p)) return { ...t, base: t.kcal, cut: 0, carry: 0 };
@@ -125,7 +128,7 @@ export function dayTargets(doc, p, day) {
   const carry = carryInto(doc, p, start);
   const before = carry + surplusBetween(doc, p, start, day);
   const daysLeft = 7 - Math.round((Date.parse(day) - Date.parse(start)) / 86400000);
-  const kcal = before > 0 ? Math.max(kcalFloor(doc, p), r10(t.kcal - before / daysLeft)) : t.kcal;
+  const kcal = before ? Math.max(kcalFloor(doc, p), r10(t.kcal - before / daysLeft)) : t.kcal;
   return { ...t, ...macroGoals(doc.profiles[p] ?? {}, kcal), base: t.kcal, cut: t.kcal - kcal, carry };
 }
 
@@ -171,6 +174,9 @@ export function weekNote(w, when = "today") {
     return w.makeUp
       ? `${head}${week} To make up for it, your goal drops to about ${n(w.perDay)} kcal ${span}${atFloor}.`
       : `${head}${week} To keep to ${n(w.base)} a day (${n(w.weekly)} kcal this week), aim for about ${n(w.perDay)} kcal ${span}${atFloor}.`;
+  }
+  if (w.makeUp && w.cut < 0) {
+    return `🎯 ${when === "today" ? "Today's" : `${when}'s`} goal is ${n(w.goal)} kcal, ${n(-w.cut)} above your usual ${n(w.base)}, to make up for eating under earlier this week.`;
   }
   if (w.makeUp && w.cut > 0) {
     const why = w.carry > 0 && w.carry >= w.surplus ? "going over last week" : "going over earlier this week";
