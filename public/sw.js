@@ -30,7 +30,7 @@ self.addEventListener("push", (event) => {
     renotify: !!(data.tag && data.renotify), // buzz again when a notification replaces one
     ...(data.tag === "rest-timer" ? { vibrate: [400, 150, 400], requireInteraction: false } : {}),
     data: { url: data.url || "/" },
-    icon: "/icons/icon-192.png?v=4",
+    icon: "/icons/icon-192.png?v=5",
     badge: "/icons/icon-192.png",
   }));
 });
