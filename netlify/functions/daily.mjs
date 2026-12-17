@@ -18,7 +18,7 @@ const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const MAX_CENTS = 100_000_000; // S$1,000,000
 const MAX_ITEMS = 20000;
 
-function defaultDoc() {
+export function defaultDoc() {
   return {
     version: 0,
     schema: 1,
@@ -39,6 +39,9 @@ function defaultDoc() {
     items: [],
     // { id, name, emoji, owner, cats: [category ids it's meant for] }
     cards: [],
+    // Monthly costs posted as expenses on their day (see postDue): same fields as an
+    // expense, plus day (1-31) and postedMonth (YYYY-MM of the last one posted).
+    fixed: [],
     // Which card each person usually uses for what: [{ what, picks: { person: card } }]
     cardGuide: structuredClone(DEFAULT_GUIDE),
     // Money paid back: { id, date, from, to, a: cents, note, by, t }
@@ -63,8 +66,9 @@ const DEFAULT_GUIDE = [
   { what: "💎 Big-ticket items", picks: pick("UOB PRVI (TBC)") },
 ];
 
-function normalize(doc) {
+export function normalize(doc) {
   doc.cards ??= [];
+  doc.fixed ??= [];
   doc.cardGuide ??= structuredClone(DEFAULT_GUIDE);
   // Money coming in: { id, owner, date, a (cents), source, from, account (card id), note, by, t }
   doc.incomes ??= [];
@@ -159,6 +163,56 @@ function describe(doc, item, cat) {
     `${card ? ` with ${cardName(card)}` : ""}${item.note ? ` (${item.note})` : ""}`;
 }
 
+// ---------------------------------------------------------------- fixed (monthly) expenses
+// doc.fixed: costs that recur every month (rent, phone, subscriptions). postDue() posts each
+// one as an ordinary expense on its day, once a month: when it's set up (if its day has
+// already come) and from the scheduled function fixed-expenses.mjs. Posted expenses keep a
+// `fixed` reference to their template, and stay if the template is deleted.
+export const MAX_FIXED = 200;
+
+export const singaporeToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Singapore" }).format(new Date());
+
+// The date a fixed expense falls on in the month of `today` (YYYY-MM-DD); a day past the
+// month's end falls on its last day.
+function dueDate(day, today) {
+  const [y, m] = today.split("-").map(Number);
+  const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  return `${today.slice(0, 7)}-${String(Math.min(day, last)).padStart(2, "0")}`;
+}
+
+// Fixed expenses whose date has come by `today` and that aren't posted for this month yet.
+function dueFixed(doc, today) {
+  return (doc.fixed ?? []).filter((f) => f.postedMonth !== today.slice(0, 7) && dueDate(f.day, today) <= today);
+}
+
+export const dueCount = (doc, today) => dueFixed(doc, today).length;
+
+// Posts the due fixed expenses as ordinary expenses. Returns how many were posted.
+export function postDue(doc, today, by) {
+  const due = dueFixed(doc, today);
+  for (const f of due) {
+    const item = { id: randomUUID(), kind: f.kind, date: dueDate(f.day, today), cat: f.cat, a: f.a, note: f.note, fixed: f.id, by, t: Date.now() };
+    if (f.card) item.card = f.card;
+    if (f.kind === "personal") item.owner = f.owner;
+    else Object.assign(item, { paidBy: f.paidBy, shares: f.shares });
+    doc.items.push(item);
+    f.postedMonth = today.slice(0, 7);
+  }
+  return due.length;
+}
+
+const fixedDay = (value) => {
+  const d = Math.round(Number(value));
+  if (!Number.isFinite(d) || d < 1 || d > 31) fail("Pick the day of the month (1 to 31)");
+  return d;
+};
+
+const describeFixed = (doc, f, cat) => {
+  const whose = f.kind === "personal" ? `${f.owner}'s` : `shared (paid by ${f.paidBy})`;
+  const card = f.card && doc.cards.find((c) => c.id === f.card);
+  return `${money(f.a)} ${whose} ${cat.emoji} ${cat.name} on day ${f.day} of each month${card ? ` with ${cardName(card)}` : ""}${f.note ? ` (${f.note})` : ""}`;
+};
+
 // A card from the page: name, emoji, owner and the categories it's for.
 function readCard(doc, body) {
   const name = str(body.name, 40);
@@ -169,7 +223,7 @@ function readCard(doc, body) {
   return { name, kind, emoji: str(body.emoji, 8) || (kind === "account" ? "🏦" : "💳"), owner: person(doc, body.owner, "whose card this is"), cats };
 }
 
-function applyOp(doc, body, by) {
+export function applyOp(doc, body, by) {
   switch (body.op) {
     case "updateCardGuide": {
       const rows = (Array.isArray(body.rows) ? body.rows : []).slice(0, 30).map((r) => ({
@@ -267,6 +321,25 @@ function applyOp(doc, body, by) {
       return `deleted ${describe(doc, item, cat)}`;
     }
 
+    case "addFixed": {
+      if (doc.fixed.length >= MAX_FIXED) fail("Too many fixed expenses");
+      const today = singaporeToday();
+      const { item, cat } = readItem(doc, { ...body, date: today });
+      const { date: _date, ...template } = item;
+      const f = { id: randomUUID(), ...template, day: fixedDay(body.day), by, t: Date.now() };
+      doc.fixed.push(f);
+      postDue(doc, today, by); // this month's posting too, if its day has already come
+      return `set up a fixed ${describeFixed(doc, f, cat)}`;
+    }
+
+    case "deleteFixed": {
+      const f = doc.fixed.find((x) => x.id === body.id);
+      if (!f) return null;
+      doc.fixed = doc.fixed.filter((x) => x !== f);
+      const cat = doc.categories.find((c) => c.id === f.cat) ?? { emoji: "", name: "an expense" };
+      return `removed the fixed ${describeFixed(doc, f, cat)} (expenses already posted stay)`;
+    }
+
     case "addSettlement": {
       const from = person(doc, body.from, "who paid back");
       const to = person(doc, body.to, "who was paid back");
@@ -289,7 +362,7 @@ function applyOp(doc, body, by) {
       // Renaming keeps each person's expenses: names are mapped by position.
       const renames = new Map(doc.people.map((p, n) => [p, people[n]]).filter(([a, b]) => b && a !== b));
       const rename = (p) => renames.get(p) ?? p;
-      for (const i of doc.items) {
+      for (const i of [...doc.items, ...doc.fixed]) {
         if (i.owner) i.owner = rename(i.owner);
         if (i.paidBy) i.paidBy = rename(i.paidBy);
         if (i.shares) i.shares = Object.fromEntries(Object.entries(i.shares).map(([p, f]) => [rename(p), f]));
@@ -323,7 +396,7 @@ function applyOp(doc, body, by) {
     case "removeCategory": {
       const cat = doc.categories.find((c) => c.id === body.id);
       if (!cat) return null;
-      const used = doc.items.filter((i) => i.cat === cat.id).length;
+      const used = doc.items.filter((i) => i.cat === cat.id).length + doc.fixed.filter((f) => f.cat === cat.id).length;
       if (used) fail(`${cat.name} has ${used} expense${used === 1 ? "" : "s"}, so it can't be removed`);
       doc.categories = doc.categories.filter((c) => c !== cat);
       for (const card of doc.cards) card.cats = card.cats.filter((id) => id !== cat.id);
@@ -344,7 +417,7 @@ function applyOp(doc, body, by) {
       const card = doc.cards.find((c) => c.id === body.id);
       if (!card) fail("That card was removed");
       const next = readCard(doc, body);
-      if (next.owner !== card.owner && doc.items.some((i) => i.card === card.id)) {
+      if (next.owner !== card.owner && (doc.items.some((i) => i.card === card.id) || doc.fixed.some((f) => f.card === card.id))) {
         fail(`${cardName(card)} has expenses on it, so its owner can't change. Add a new card instead.`);
       }
       Object.assign(card, next);
@@ -359,7 +432,7 @@ function applyOp(doc, body, by) {
     case "removeCard": {
       const card = doc.cards.find((c) => c.id === body.id);
       if (!card) return null;
-      const used = doc.items.filter((i) => i.card === card.id).length;
+      const used = doc.items.filter((i) => i.card === card.id).length + doc.fixed.filter((f) => f.card === card.id).length;
       if (used) fail(`${cardName(card)} has ${used} expense${used === 1 ? "" : "s"}, so it can't be removed`);
       doc.cards = doc.cards.filter((c) => c !== card);
       return `removed the card ${cardName(card)}`;

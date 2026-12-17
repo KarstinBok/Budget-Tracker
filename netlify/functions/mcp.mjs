@@ -12,6 +12,7 @@ import { json, str, updateDoc, liveStore } from "../lib/shared-doc.mjs";
 import { lookupFood, lookupUsda } from "../lib/food-lookup.mjs";
 import { notifyChange } from "../lib/notify.mjs";
 import { FITNESS_KEY, MEALS, applyOp, defaultDoc, normalize } from "./fitness.mjs";
+import { DAILY_KEY, applyOp as applyDailyOp, defaultDoc as defaultDailyDoc, normalize as normalizeDaily } from "./daily.mjs";
 import { dayTargets, weekBalance, weekNote } from "../../public/calc.js";
 
 const SERVER = { name: "our-food-diary", version: "1.0.0" };
@@ -24,7 +25,9 @@ When someone sends a photo or description of food to log:
 1. Identify each dish and break it into ingredients. Estimate each ingredient's weight in grams from the photo's scale cues (a dinner plate is ~26 cm, a hawker plate ~23 cm, a rice bowl ~250 ml, a dessert spoon ~15 cm), counting pieces where you can, and include cooking oil and sauces.
 2. Look up nutrition per 100 g and scale it to each weight: lookup_usda for whole foods and cooked staples; lookup_open_food_facts for packaged products (by barcode if visible); web search for restaurant and chain items (the brand's published nutrition facts) and local dishes (e.g. Singapore HPB). A dish's totals are the sum of its ingredients.
 3. Show the person the breakdown (ingredients, grams, kcal, protein, carbs, fat, sources) and the totals, then log it with log_food to the right person, meal and date. If whose diary or which meal isn't clear, ask or infer from the time of day (Singapore time). Mention calories left for the day from the result.
-Use get_food_diary to answer questions about the day, goals and what's left. Use delete_food to fix a mistake. When they ask to add a food or recipe to the database (without saying they ate it), use save_food.`;
+Use get_food_diary to answer questions about the day, goals and what's left. Use delete_food to fix a mistake. When they ask to add a food or recipe to the database (without saying they ate it), use save_food.
+
+Fixed expenses (Everyday expenses, https://japan-trip-budget.netlify.app/daily/): costs that recur every month, such as rent, phone plan, subscriptions or insurance. When someone asks to add one, use add_fixed_expense with its name, monthly amount in S$, day of the month it's paid, category, whose it is (or that it's shared) and the card. Ask for anything missing (especially the day). list_fixed_expenses shows them; delete_fixed_expense stops one (expenses already posted stay).`;
 
 // ---------------------------------------------------------------- tools
 
@@ -134,6 +137,40 @@ const TOOLS = [
         ingredients: { type: "array", items: { type: "object", required: ["name", "grams", "kcal"], properties: { name: { type: "string" }, grams: num("g"), kcal: num("kcal"), protein_g: num("g"), carbs_g: num("g"), fat_g: num("g"), source: { type: "string" }, source_url: { type: "string" } } } },
       },
     },
+  },
+  {
+    name: "add_fixed_expense",
+    title: "Add a fixed expense",
+    description: "Set up a monthly fixed expense in Everyday expenses (rent, phone plan, subscriptions, insurance). It's posted as an ordinary expense on its day each month, and right away for this month if that day has already passed. Personal: give owner. Shared: split equally unless shares are given. Categories are the tracker's own, e.g. Bills & Home, Transport, Fun, Other.",
+    inputSchema: {
+      type: "object",
+      required: ["note", "category", "amount", "day"],
+      properties: {
+        note: { type: "string", description: "What it is, e.g. \"Netflix\" or \"SINGTEL SIM ONLY PLUS\"." },
+        kind: { type: "string", enum: ["personal", "shared"], description: "personal (default) or shared." },
+        owner: { type: "string", description: "Personal only: whose it is, Karstin or Lilin." },
+        paid_by: { type: "string", description: "Shared only: who pays it. Not needed when a card is given, as its owner pays." },
+        shares: { type: "object", description: "Shared only: what each person owes, e.g. {\"Karstin\": 0.5, \"Lilin\": 0.5}. Split equally if left out.", additionalProperties: { type: "number" } },
+        category: { type: "string", description: "Category name, e.g. Bills & Home." },
+        amount: num("Amount in S$ each month."),
+        day: { type: "integer", minimum: 1, maximum: 31, description: "Day of the month it's paid (in a shorter month, its last day)." },
+        card: { type: "string", description: "Card or account it's paid from, by name, e.g. \"UOB PPV\"." },
+      },
+    },
+  },
+  {
+    name: "list_fixed_expenses",
+    title: "List fixed expenses",
+    description: "Every fixed (monthly) expense with its id, amount, day, whose it is and whether it's posted for this month, plus the monthly total.",
+    annotations: { readOnlyHint: true },
+    inputSchema: { type: "object", properties: {} },
+  },
+  {
+    name: "delete_fixed_expense",
+    title: "Delete a fixed expense",
+    description: "Stop a fixed expense from recurring, by its id (from list_fixed_expenses). Expenses already posted from it stay.",
+    annotations: { destructiveHint: true },
+    inputSchema: { type: "object", properties: { id: { type: "string" } }, required: ["id"] },
   },
   {
     name: "lookup_usda",
@@ -249,8 +286,95 @@ async function lookup(source, run) {
   }
 }
 
+// ---------------------------------------------------------------- everyday expenses (fixed expenses)
+
+async function readDailyDoc() {
+  const stored = await liveStore().get(DAILY_KEY, { type: "json" });
+  return stored ? normalizeDaily(stored) : defaultDailyDoc();
+}
+
+// Applies one Everyday expenses change as the page would, signed "Claude".
+async function dailyChange(body) {
+  const doc = await updateDoc({ key: DAILY_KEY, defaultDoc: defaultDailyDoc, normalize: normalizeDaily, by: "Claude", mutate: (d) => applyDailyOp(d, body, "Claude") })
+    .catch((err) => {
+      throw err.status ? new ToolError(err.message) : err;
+    });
+  if (!doc) throw new ToolError("Everyday expenses is busy, try again.");
+  await notifyChange(DAILY_KEY, body, "Claude", doc);
+  return doc;
+}
+
+// A category or card by name (case ignored; a part of the name works if it's the only match).
+function findByName(list, name, label, nameOf) {
+  const n = str(name, 60).toLowerCase();
+  const exact = list.filter((x) => nameOf(x).toLowerCase() === n || x.id === String(name ?? ""));
+  const partial = n ? list.filter((x) => nameOf(x).toLowerCase().includes(n)) : [];
+  const hits = exact.length ? exact : partial;
+  if (hits.length === 1) return hits[0];
+  if (hits.length > 1) throw new ToolError(`More than one ${label} matches "${name}": ${hits.map(nameOf).join(", ")}. Say which one.`);
+  throw new ToolError(`No ${label} called "${name ?? ""}". Use one of: ${list.map(nameOf).join(", ")}`);
+}
+
+const cardLabel = (c) => `${c.owner}'s ${c.name}`;
+
+function fixedFromTool(doc, args) {
+  const shared = args.kind === "shared";
+  const body = {
+    kind: shared ? "shared" : "personal",
+    cat: findByName(doc.categories, args.category, "category", (c) => c.name).id,
+    a: Math.round(Number(args.amount) * 100),
+    note: str(args.note, 80),
+    day: args.day,
+  };
+  if (args.card) body.card = findByName(doc.cards, args.card, "card", cardLabel).id;
+  if (shared) {
+    body.paidBy = args.paid_by ? personOf(doc, args.paid_by) : undefined;
+    body.shares = args.shares;
+  } else {
+    body.owner = personOf(doc, args.owner);
+  }
+  return body;
+}
+
+const monthlyTotal = (doc) => Math.round(doc.fixed.reduce((s, f) => s + f.a, 0)) / 100;
+
+function fixedView(doc, f) {
+  return {
+    id: f.id,
+    note: f.note,
+    kind: f.kind,
+    owner: f.owner ?? null,
+    paid_by: f.paidBy ?? null,
+    shares: f.shares ?? null,
+    category: doc.categories.find((c) => c.id === f.cat)?.name ?? f.cat,
+    amount: f.a / 100,
+    day: f.day,
+    card: f.card ? doc.cards.find((c) => c.id === f.card)?.name ?? null : null,
+    posted_this_month: f.postedMonth === today().slice(0, 7),
+  };
+}
+
 async function callTool(name, args = {}) {
   switch (name) {
+    case "add_fixed_expense": {
+      const pre = await readDailyDoc();
+      const body = fixedFromTool(pre, args);
+      const before = new Set(pre.fixed.map((f) => f.id));
+      const doc = await dailyChange({ op: "addFixed", ...body });
+      const f = doc.fixed.find((x) => !before.has(x.id));
+      return { added: f ? fixedView(doc, f) : null, monthly_total_sgd: monthlyTotal(doc) };
+    }
+    case "list_fixed_expenses": {
+      const doc = await readDailyDoc();
+      return { fixed: doc.fixed.map((f) => fixedView(doc, f)), monthly_total_sgd: monthlyTotal(doc) };
+    }
+    case "delete_fixed_expense": {
+      const pre = await readDailyDoc();
+      const f = pre.fixed.find((x) => x.id === args.id);
+      if (!f) throw new ToolError("No fixed expense with that id");
+      await dailyChange({ op: "deleteFixed", id: f.id });
+      return { deleted: f.note, id: f.id };
+    }
     case "get_food_diary": {
       const doc = await readDoc();
       return diary(doc, personOf(doc, args.person), dayOf(args.date));

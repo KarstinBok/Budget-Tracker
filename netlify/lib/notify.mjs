@@ -67,6 +67,13 @@ const describers = {
       const a = actorOf(doc, by, entry.owner);
       return { a, text: `${a.label} imported ${entry.count} expenses (${money(entry.total)}) from ${entry.source}`, url: "/daily/#personal" };
     }
+    if (body.op === "addFixed") {
+      const f = doc.fixed.at(-1);
+      const cat = doc.categories.find((c) => c.id === f.cat);
+      const a = actorOf(doc, by, f.kind === "personal" ? f.owner : f.paidBy);
+      const whose = f.kind === "personal" && a.person !== f.owner ? ` for ${f.owner}` : "";
+      return { a, text: `${a.label} set up a fixed ${money(f.a)} ${cat?.name.toLowerCase() ?? "expense"} on day ${f.day} each month${whose}`, url: "/daily/#personal" };
+    }
     if (body.op === "addSettlement") {
       const s = doc.settlements.at(-1);
       const a = actorOf(doc, by, s.from);
