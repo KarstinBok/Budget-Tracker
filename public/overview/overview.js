@@ -113,8 +113,9 @@ const TICK = `<img class="cal-icon" src="/icons/cal-tick.png" alt="✓" />`;
 const SOME = `<img class="cal-icon" src="/icons/cal-tick-red.png" alt="○" />`;
 const CROSS = `<img class="cal-icon" src="/icons/cal-x-red.png" alt="✕" />`;
 
-// A week or month for one of us. A day gets ✓ when both habits were kept (calories within the
-// goal and a poop logged), ○ when one was, and stays grey otherwise. Below it, how many days
+// A week or month for one of us. A day gets ✓ when every habit was kept (calories within the
+// goal, a poop logged and, for anyone who logs water, the water goal reached), ○ when some were,
+// and stays grey otherwise. Below it, how many days
 // each habit was kept in the period so far. Tap a day for what was eaten, logged and spent.
 
 const shift = (iso, n) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
@@ -123,21 +124,25 @@ const mondayOf = (iso) => shift(iso, -((new Date(`${iso}T00:00:00Z`).getUTCDay()
 const fmtD = (iso, o) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-US", { ...o, timeZone: "UTC" });
 let calWho = null, calMonth = localToday().slice(0, 7), calWeek = mondayOf(localToday()), calPick = null;
 let calMode = store.get("home.calMode") === "week" ? "week" : "month";
-// Which habit the calendar shows: "all" (✓ both kept, ○ one), or one habit on its own, picked
-// by tapping it in the progress list (‹ goes back)
-// (✓ met, ✕ not met, grey not logged) with its own totals underneath.
-let calCat = "all";
+// Which habit the calendar shows, picked with the tabs above it (or by tapping a habit in the
+// progress list): "all" (✓ all kept, ○ some), or one habit on its own (✓ met, ✕ not met,
+// grey not logged) with its own totals underneath. Remembered on this phone.
 const CATS = {
-  all: { icon: "📅", name: "Habits", sub: "Calories met & pooped, every day" },
-  cals: { icon: "🍔", name: "Calories", sub: "Within your calorie goal", href: "/fitness/#progress", open: "Open the food diary" },
-  poop: { icon: "💩", name: "Poop", sub: "A poop logged that day", href: "/toilet/", open: "Open the toilet log" },
+  all: { icon: "📅", tab: "All", name: "Habits", sub: "Calories, water & poop, every day" },
+  cals: { icon: "🍔", tab: "Calories", name: "Calories", sub: "Within your calorie goal", href: "/fitness/#progress", open: "Open the food diary" },
+  water: { icon: "💧", tab: "Water", name: "Water", sub: "Reached your water goal", href: "/fitness/#diary", open: "Open the food diary" },
+  poop: { icon: "💩", tab: "Toilet", name: "Toilet", sub: "A poop logged that day", href: "/toilet/", open: "Open the toilet log" },
 };
+let calCat = CATS[store.get("home.calCat")] ? store.get("home.calCat") : "all";
 // One day for the chosen habit: "met", "miss" (not met) or "none" (nothing logged yet).
 function catStatus(r, d, today) {
   if (calCat === "cals") return r.eaten === 0 ? "none" : r.cals ? "met" : "miss";
+  if (calCat === "water") return r.watered ? "met" : d === today ? "none" : "miss";
   if (calCat === "poop") return r.pooped ? "met" : d === today ? "none" : "miss";
   return r.status;
 }
+// Water counts toward "all habits" only for someone who logs it.
+const logsWater = (p) => (fitDoc.water ?? []).some((w) => w.person === p);
 
 function dayInfo(p, d) {
   const eaten = sum(fitDoc.foods.filter((f) => f.person === p && f.date === d), "kcal");
@@ -146,9 +151,14 @@ function dayInfo(p, d) {
   const poops = (fitDoc.toilet ?? []).filter((x) => x.person === p && x.date === d);
   const spent = dailyDoc ? sum(spendingItems(dailyDoc).filter((i) => i.date === d && i.kind === "personal" && i.owner === p), "a")
     + spendingItems(dailyDoc).filter((i) => i.date === d && i.kind === "shared").reduce((a, i) => a + i.a * (i.shares?.[p] ?? 0), 0) : 0;
+  const ml = sum((fitDoc.water ?? []).filter((w) => w.person === p && w.date === d), "ml");
+  const waterGoal = fitDoc.profiles?.[p]?.waterMl || 2000;
   const cals = eaten > 0 && eaten <= goal; // calories met (today: so far)
   const pooped = poops.length > 0;
-  return { eaten, goal, over: eaten - goal, poops, spent, cals, pooped, status: cals && pooped ? "all" : cals || pooped ? "some" : "none" };
+  const watered = ml >= waterGoal;
+  const habits = logsWater(p) ? [cals, pooped, watered] : [cals, pooped];
+  const kept = habits.filter(Boolean).length;
+  return { eaten, goal, over: eaten - goal, poops, spent, ml, waterGoal, cals, pooped, watered, status: kept === habits.length ? "all" : kept ? "some" : "none" };
 }
 
 function calRange() {
@@ -171,24 +181,24 @@ function renderCal() {
   $("#habitsTitle").closest(".habits").dataset.mode = calMode;
 
   const cat = CATS[calCat];
-  $("#calBack").hidden = calCat === "all";
+  $("#calCat").innerHTML = Object.entries(CATS).map(([k, c]) => `<label><input type="radio" name="calCat" value="${k}" ${k === calCat ? "checked" : ""} /><span>${k === "all" ? "" : `${c.icon} `}${c.tab}</span></label>`).join("");
   $("#habIcon").textContent = cat.icon;
   $("#habitsTitle").textContent = cat.name;
   $("#habSub").textContent = cat.sub;
   $("#habKey").innerHTML = calCat === "all"
     ? `<span><i class="hk all ic">${TICK}</i> All habits met</span><span><i class="hk some ic">${SOME}</i> Some met</span><span><i class="hk miss ic">${CROSS}</i> Not met</span>`
     : `<span><i class="hk all ic">${TICK}</i> Met</span><span><i class="hk miss ic">${CROSS}</i> Not met</span><span><i class="hk none"></i> Not logged</span>`;
-  const counts = { days: 0, cals: 0, pooped: 0, all: 0, met: 0, miss: 0, none: 0 };
+  const counts = { days: 0, cals: 0, watered: 0, pooped: 0, all: 0, met: 0, miss: 0, none: 0 };
   const lead = (new Date(`${from}T00:00:00Z`).getUTCDay() + 6) % 7;
   const cells = Array.from({ length: lead }, () => `<span class="cal-day blank"></span>`);
   for (let d = from; d <= to; d = shift(d, 1)) {
     const future = d > today;
     const r = future ? null : dayInfo(calWho, d);
-    if (r) { counts.days++; if (r.cals) counts.cals++; if (r.pooped) counts.pooped++; if (r.status === "all") counts.all++; }
+    if (r) { counts.days++; if (r.cals) counts.cals++; if (r.watered) counts.watered++; if (r.pooped) counts.pooped++; if (r.status === "all") counts.all++; }
     const status = r ? catStatus(r, d, today) : "future";
     if (r && calCat !== "all") counts[status]++;
     const mark = status === "all" || status === "met" ? TICK : status === "some" ? SOME : status === "miss" || (status === "none" && calCat === "all" && d !== today) ? CROSS : "";
-    const label = `${fmtD(d, { month: "short", day: "numeric" })}${r ? `: ${r.cals ? "calories met" : "calories not met"}, ${r.pooped ? "pooped" : "no poop logged"}` : ""}`;
+    const label = `${fmtD(d, { month: "short", day: "numeric" })}${r ? `: ${r.cals ? "calories met" : "calories not met"}, ${r.watered ? "water goal reached" : "water goal not reached"}, ${r.pooped ? "pooped" : "no poop logged"}` : ""}`;
     cells.push(`<button type="button" class="cal-day st-${status}${d === today ? " today" : ""}${d === calPick ? " picked" : ""}" data-day="${d}" ${future ? "disabled" : ""} aria-label="${label}">
       <b>${Number(d.slice(8))}</b><span class="cal-tick" aria-hidden="true">${mark}</span></button>`);
   }
@@ -206,7 +216,7 @@ function renderCal() {
   };
   $("#progList").hidden = calCat !== "all";
   $("#catStats").hidden = calCat === "all";
-  $("#progList").innerHTML = prog("🍔", "Calories", "cals", "cals") + prog("💩", "Poop", "pooped", "poop") + prog("✅", "All habits", "all", "");
+  $("#progList").innerHTML = prog("🍔", "Calories", "cals", "cals") + prog("💧", "Water", "watered", "water") + prog("💩", "Toilet", "pooped", "poop") + prog("✅", "All habits", "all", "");
   if (calCat !== "all") {
     const rate = n ? Math.round((counts.met / n) * 100) : 0;
     const stat = (cls, mark, v, label) => `<div class="hs"><b>${mark ? `<i class="hk ${cls}">${mark}</i>` : ""}${v}</b><span>${label}</span></div>`;
@@ -222,14 +232,16 @@ function renderCalDay() {
   const label = fmtD(calPick, { weekday: "long", day: "numeric", month: "short" });
   $("#calDay").innerHTML = `<h3>${label} · ${r.status === "all" ? "✓ all habits met" : r.status === "some" ? "○ some met" : "not met"}</h3>
     <div class="g-row"><span class="g-who">🍔 Calories</span><b class="${r.over > 0 ? "over" : ""}">${r.eaten ? `${fmt(r.eaten)} / ${fmt(r.goal)}` : "nothing logged"}</b>${r.eaten ? `<small>${r.over > 0 ? `${fmt(r.over)} over` : `${fmt(-r.over)} under`}</small>` : ""}</div>
+    <div class="g-row"><span class="g-who">💧 Water</span><b>${r.ml ? `${fmt(r.ml)} / ${fmt(r.waterGoal)} ml` : "nothing logged"}</b>${r.ml ? `<small>${r.watered ? "goal reached" : `${fmt(r.waterGoal - r.ml)} ml short`}</small>` : ""}</div>
     <div class="g-row"><span class="g-who">💩 Poop</span><b>${r.poops.length || "none"}</b>${r.poops.length ? `<small>${r.poops.map((x) => `${x.time || "?"} · type ${x.type}`).join(", ")}</small>` : ""}</div>
     ${dailyDoc ? `<div class="g-row"><span class="g-who">💸 Spent</span><b>${money(r.spent)}</b><small>own expenses plus share of shared</small></div>` : ""}
     <a class="btn ghost small-btn" href="/fitness/#diary">Open the food diary</a>`;
 }
 
 $("#calWho").addEventListener("change", (e) => { calWho = e.target.value; renderCal(); });
-$("#calBack").addEventListener("click", () => { calCat = "all"; renderCal(); });
-$("#progList").addEventListener("click", (e) => { const b = e.target.closest("[data-cat]"); if (b) { calCat = b.dataset.cat; renderCal(); } });
+const pickCat = (k) => { calCat = k; store.set("home.calCat", k); renderCal(); };
+$("#calCat").addEventListener("change", (e) => pickCat(e.target.value));
+$("#progList").addEventListener("click", (e) => { const b = e.target.closest("[data-cat]"); if (b) pickCat(b.dataset.cat); });
 $("#calMode").addEventListener("change", (e) => {
   calMode = e.target.value; store.set("home.calMode", calMode);
   // Keep looking at roughly the same time: the week of the month's last day shown, or the week's month.

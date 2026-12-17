@@ -27,7 +27,7 @@ export const CATEGORIES = [
 export default {
   "app": "Life Kalicc",
   "version": "1.0.0",
-  "lastUpdated": "2026-12-16",
+  "lastUpdated": "2026-12-17",
   "stack": {
     "framework": "Static HTML + vanilla JavaScript ES modules (no front-end build)",
     "language": "JavaScript (ES modules); Java for the Android wrapper",
@@ -715,7 +715,7 @@ export default {
       "id": "ui-home-calendar",
       "name": "Habits calendar",
       "category": "Frontend — UI & Interactions",
-      "description": "📅 On the Overview, a week or month calendar for Karstin or Lilin: ✓ when both habits were kept (calories within goal and a poop logged), ○ for one. Monthly/weekly progress per habit, tap a habit to see it alone, and tap a day for what was eaten, logged and spent.",
+      "description": "📅 On the Overview, a week or month calendar for Karstin or Lilin: ✓ when every habit was kept (calories within goal, a poop logged and, for anyone who logs water, the water goal reached), ○ for some. Tabs (All · 🍔 Calories · 💧 Water · 💩 Toilet) show one habit's ticks on its own with its totals; monthly/weekly progress per habit, and tap a day for what was eaten, drunk, logged and spent.",
       "audience": "user",
       "status": "live",
       "layer": "frontend",
@@ -725,7 +725,7 @@ export default {
         "public/icons/cal-tick.png"
       ],
       "addedOn": "2026-11-16",
-      "notes": "Became the Habits calendar on 2026-11-25."
+      "notes": "Became the Habits calendar on 2026-11-25. Habit tabs and water since 2026-12-17."
     },
     {
       "id": "ui-home-hub-panels",
@@ -3411,6 +3411,10 @@ export default {
     }
   ],
   "changelog": [
+    {
+      "date": "2026-12-17",
+      "summary": "📅 Habits calendar tabs: switch between All, 🍔 Calories, 💧 Water and 💩 Toilet to see just that habit's ticks. Water is now a habit too."
+    },
     {
       "date": "2026-12-16",
       "summary": "🎯 Evening out the week now works both ways: eating under your calories raises your goal for the rest of the week, just as going over lowers it."
