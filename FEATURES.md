@@ -1,5 +1,5 @@
 # Life Kalicc — Feature Log
-Version 1.0.0 · Last updated 2026-12-16 · 219 features
+Version 1.0.0 · Last updated 2026-12-17 · 219 features
 
 <!-- Generated from public/data/features.js by `npm run features:md`. Don't edit by hand. -->
 
@@ -133,7 +133,7 @@ Version 1.0.0 · Last updated 2026-12-16 · 219 features
   Files: `public/theme.js`, `public/settings/index.html` · Added: 2026-11-09
 - **Goals** (`live`, user, fullstack) — 🎯 Sex, birth year, height, goal weight, weekly goal (±1 kg), activity level or a custom calorie goal, macro split, and switches for adding exercise back, making up for going over, and over-calorie alerts.
   Files: `public/fitness/fitness.js`, `public/fitness/index.html`, `server/functions/fitness.mjs` · Added: 2026-11-07
-- **Habits calendar** (`live`, user, frontend) — 📅 On the Overview, a week or month calendar for Karstin or Lilin: ✓ when both habits were kept (calories within goal and a poop logged), ○ for one. Monthly/weekly progress per habit, tap a habit to see it alone, and tap a day for what was eaten, logged and spent. _Note: Became the Habits calendar on 2026-11-25._
+- **Habits calendar** (`live`, user, frontend) — 📅 On the Overview, a week or month calendar for Karstin or Lilin: ✓ when every habit was kept (calories within goal, a poop logged and, for anyone who logs water, the water goal reached), ○ for some. Tabs (All · 🍔 Calories · 💧 Water · 💩 Toilet) show one habit's ticks on its own with its totals; monthly/weekly progress per habit, and tap a day for what was eaten, drunk, logged and spent. _Note: Became the Habits calendar on 2026-11-25. Habit tabs and water since 2026-12-17._
   Files: `public/overview/overview.js`, `public/overview/index.html`, `public/icons/cal-tick.png` · Added: 2026-11-16
 - **Home: upcoming, needs attention, progress and quick access** (`live`, user, frontend) — 📅 Upcoming (insurance payments due in 90 days), ⚠️ Needs attention (insurance due within 14 days or overdue, and who owes whom), 📈 Our progress and ⭐ Quick access shortcuts.
   Files: `public/hub.js`, `public/home/index.html` · Added: 2026-12-09
@@ -513,6 +513,7 @@ Version 1.0.0 · Last updated 2026-12-16 · 219 features
   Files: `server/functions/trip.mjs`
 
 ## Changelog
+- 2026-12-17 — 📅 Habits calendar tabs: switch between All, 🍔 Calories, 💧 Water and 💩 Toilet to see just that habit's ticks. Water is now a habit too.
 - 2026-12-16 — 🎯 Evening out the week now works both ways: eating under your calories raises your goal for the rest of the week, just as going over lowers it.
 - 2026-12-16 — 🥤 Drink is its own Quick add: drinks go in the food diary with their calories and count toward water too (also when Claude logs them).
 - 2026-12-15 — The app and the Android app now use the Cloudflare address, japan-trip-budget.lohlilin.workers.dev.
