@@ -1,5 +1,5 @@
 # Life Kalicc — Feature Log
-Version 1.0.0 · Last updated 2026-12-17 · 219 features
+Version 1.0.0 · Last updated 2026-12-18 · 220 features
 
 <!-- Generated from public/data/features.js by `npm run features:md`. Don't edit by hand. -->
 
@@ -19,7 +19,7 @@ Version 1.0.0 · Last updated 2026-12-17 · 219 features
 | Category | Count | Live | Partial/Planned |
 |---|---|---|---|
 | Frontend — Pages & Navigation | 15 | 15 | 0 |
-| Frontend — UI & Interactions | 78 | 78 | 0 |
+| Frontend — UI & Interactions | 79 | 79 | 0 |
 | Frontend — State & Client Storage | 6 | 6 | 0 |
 | Authentication & Authorisation | 3 | 3 | 0 |
 | Backend — API & Server Logic | 27 | 27 | 0 |
@@ -36,7 +36,7 @@ Version 1.0.0 · Last updated 2026-12-17 · 219 features
 | Infrastructure & Deployment | 10 | 9 | 1 |
 | Developer Tooling & Testing | 3 | 3 | 0 |
 | Planned / Partial | 4 | 0 | 4 |
-| **Total** | **219** | **214** | **5** |
+| **Total** | **220** | **215** | **5** |
 
 ## Frontend — Pages & Navigation
 - **✨ What's new** (`live`, user, frontend) — /new/: the latest features, newest first, each with a screenshot or a ▶ walkthrough, filter chips per app and Mark all as read. The ✨ button on Home and Overview shows a dot until they've been seen.
@@ -133,7 +133,7 @@ Version 1.0.0 · Last updated 2026-12-17 · 219 features
   Files: `public/theme.js`, `public/settings/index.html` · Added: 2026-11-09
 - **Goals** (`live`, user, fullstack) — 🎯 Sex, birth year, height, goal weight, weekly goal (±1 kg), activity level or a custom calorie goal, macro split, and switches for adding exercise back, making up for going over, and over-calorie alerts.
   Files: `public/fitness/fitness.js`, `public/fitness/index.html`, `server/functions/fitness.mjs` · Added: 2026-11-07
-- **Habits calendar** (`live`, user, frontend) — 📅 On the Overview, a week or month calendar for Karstin or Lilin: ✓ when every habit was kept (calories within goal, a poop logged and, for anyone who logs water, the water goal reached), ○ for some. Tabs (All · 🍔 Calories · 💧 Water · 💩 Toilet) show one habit's ticks on its own with its totals; monthly/weekly progress per habit, and tap a day for what was eaten, drunk, logged and spent. _Note: Became the Habits calendar on 2026-11-25. Habit tabs and water since 2026-12-17._
+- **Habits calendar** (`live`, user, frontend) — 📅 On the Overview, a week or month calendar for Karstin or Lilin: ✓ when every habit was kept (calories within goal, a poop logged and, for anyone who logs water, the water goal reached), ○ for some. Tabs (All · 🍔 Calories · 💧 Water · 💩 Toilet · 🏋️ Workouts) show one habit's ticks on its own with its totals (Workouts shows the kinds of exercise done each day instead of a tick, with workout and rest days); monthly/weekly progress per habit, and tap a day for what was eaten, drunk, logged and spent. _Note: Became the Habits calendar on 2026-11-25. Habit tabs and water since 2026-12-17; Workouts tab since 2026-12-18._
   Files: `public/overview/overview.js`, `public/overview/index.html`, `public/icons/cal-tick.png` · Added: 2026-11-16
 - **Home: upcoming, needs attention, progress and quick access** (`live`, user, frontend) — 📅 Upcoming (insurance payments due in 90 days), ⚠️ Needs attention (insurance due within 14 days or overdue, and who owes whom), 📈 Our progress and ⭐ Quick access shortcuts.
   Files: `public/hub.js`, `public/home/index.html` · Added: 2026-12-09
@@ -223,6 +223,8 @@ Version 1.0.0 · Last updated 2026-12-17 · 219 features
   Files: `public/daily/daily.js`, `server/functions/daily.mjs` · Added: 2026-11-07
 - **Who's using this phone** (`live`, user, frontend) — Settings picker that sets which person this device saves things under.
   Files: `public/settings/settings.js`, `public/settings/index.html` · Added: 2026-11-10
+- **Workout calendar** (`live`, user, frontend) — 📅 On the Workouts screen, a month calendar where each day shows the kinds of exercise done instead of a tick (💪 upper body, 🍑 legs & glutes, 🔥 abs, 🏃 run, 🚶 walk / treadmill, 🚴, 🚣, 🏊, 🧘, 🏸), worked out from each exercise's name and cardio speed; diary exercise that isn't a workout (e.g. from Strava) counts too. Tap a day for its workouts.
+  Files: `public/fitness/fitness.js`, `public/calc.js` · Added: 2026-12-18
 - **Workout heart rate calories** (`live`, user, fullstack) — Any workout (strength and circuits too) records the watch's average and max heart rate; calories are then worked out from heart rate, age, sex and weight (Keytel formula) instead of a flat MET estimate, in the app and through the Claude connector.
   Files: `public/calc.js`, `public/fitness/fitness.js`, `public/fitness/index.html`, `server/functions/fitness.mjs`, `server/functions/mcp.mjs` · Added: 2026-12-15
 - **Workout in progress synced** (`live`, user, fullstack) — The workout in progress is kept on the phone and synced through the server (newest wins), so it carries on on another device; these saves skip backups and 🔔.
@@ -513,6 +515,7 @@ Version 1.0.0 · Last updated 2026-12-17 · 219 features
   Files: `server/functions/trip.mjs`
 
 ## Changelog
+- 2026-12-18 — 📅 Workout calendar: the Workouts screen and a new 🏋️ Workouts tab on the Habits calendar show the kinds of exercise done each day (💪 upper body, 🍑 legs, 🔥 abs, 🏃 run, 🚶 walk) instead of a tick.
 - 2026-12-17 — 📅 Habits calendar tabs: switch between All, 🍔 Calories, 💧 Water and 💩 Toilet to see just that habit's ticks. Water is now a habit too.
 - 2026-12-16 — 🎯 Evening out the week now works both ways: eating under your calories raises your goal for the rest of the week, just as going over lowers it.
 - 2026-12-16 — 🥤 Drink is its own Quick add: drinks go in the food diary with their calories and count toward water too (also when Claude logs them).

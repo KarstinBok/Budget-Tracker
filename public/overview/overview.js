@@ -4,7 +4,7 @@
 
 import { $, esc, store, localToday, toast, fetchJson, setupIdentity, checkIdentity, setupAddMenu } from "/common.js";
 import { FEATURES } from "/new/features.js";
-import { dayTargets, exerciseAddsBack, settleUp, spendingItems } from "/calc.js";
+import { dayTargets, exerciseAddsBack, settleUp, spendingItems, typeEmojis, WORKOUT_TYPES, workoutDay } from "/calc.js";
 
 // The ＋ in the bottom bar fans out the quick-add pills.
 setupAddMenu(document.getElementById("addFab"), document.getElementById("addMenu"));
@@ -132,6 +132,7 @@ const CATS = {
   cals: { icon: "🍔", tab: "Calories", name: "Calories", sub: "Within your calorie goal", href: "/fitness/#progress", open: "Open the food diary" },
   water: { icon: "💧", tab: "Water", name: "Water", sub: "Reached your water goal", href: "/fitness/#diary", open: "Open the food diary" },
   poop: { icon: "💩", tab: "Toilet", name: "Toilet", sub: "A poop logged that day", href: "/toilet/", open: "Open the toilet log" },
+  gym: { icon: "🏋️", tab: "Workouts", name: "Workouts", sub: "The kinds of exercise done each day", href: "/fitness/#workouts", open: "Open workouts" },
 };
 let calCat = CATS[store.get("home.calCat")] ? store.get("home.calCat") : "all";
 // One day for the chosen habit: "met", "miss" (not met) or "none" (nothing logged yet).
@@ -139,6 +140,7 @@ function catStatus(r, d, today) {
   if (calCat === "cals") return r.eaten === 0 ? "none" : r.cals ? "met" : "miss";
   if (calCat === "water") return r.watered ? "met" : d === today ? "none" : "miss";
   if (calCat === "poop") return r.pooped ? "met" : d === today ? "none" : "miss";
+  if (calCat === "gym") return r.gym.types.length ? "met" : "none"; // a rest day isn't a miss
   return r.status;
 }
 // Water counts toward "all habits" only for someone who logs it.
@@ -158,7 +160,8 @@ function dayInfo(p, d) {
   const watered = ml >= waterGoal;
   const habits = logsWater(p) ? [cals, pooped, watered] : [cals, pooped];
   const kept = habits.filter(Boolean).length;
-  return { eaten, goal, over: eaten - goal, poops, spent, ml, waterGoal, cals, pooped, watered, status: kept === habits.length ? "all" : kept ? "some" : "none" };
+  const gym = workoutDay(fitDoc, p, d); // not one of the daily habits: rest days are fine
+  return { gym, worked: gym.types.length > 0, eaten, goal, over: eaten - goal, poops, spent, ml, waterGoal, cals, pooped, watered, status: kept === habits.length ? "all" : kept ? "some" : "none" };
 }
 
 function calRange() {
@@ -185,22 +188,29 @@ function renderCal() {
   $("#habIcon").textContent = cat.icon;
   $("#habitsTitle").textContent = cat.name;
   $("#habSub").textContent = cat.sub;
-  $("#habKey").innerHTML = calCat === "all"
+  const gymKeys = new Set();
+  if (calCat === "gym") for (let d = from; d <= to && d <= today; d = shift(d, 1)) workoutDay(fitDoc, calWho, d).types.forEach((k) => gymKeys.add(k));
+  const gymKey = Object.keys(WORKOUT_TYPES).filter((k) => gymKeys.has(k));
+  $("#habKey").innerHTML = calCat === "gym"
+    ? (gymKey.length ? gymKey : ["upper", "legs", "core", "run", "walk"]).map((k) => `<span>${WORKOUT_TYPES[k].emoji} ${WORKOUT_TYPES[k].name}</span>`).join("")
+    : calCat === "all"
     ? `<span><i class="hk all ic">${TICK}</i> All habits met</span><span><i class="hk some ic">${SOME}</i> Some met</span><span><i class="hk miss ic">${CROSS}</i> Not met</span>`
     : `<span><i class="hk all ic">${TICK}</i> Met</span><span><i class="hk miss ic">${CROSS}</i> Not met</span><span><i class="hk none"></i> Not logged</span>`;
-  const counts = { days: 0, cals: 0, watered: 0, pooped: 0, all: 0, met: 0, miss: 0, none: 0 };
+  const counts = { days: 0, cals: 0, watered: 0, pooped: 0, worked: 0, all: 0, met: 0, miss: 0, none: 0 };
   const lead = (new Date(`${from}T00:00:00Z`).getUTCDay() + 6) % 7;
   const cells = Array.from({ length: lead }, () => `<span class="cal-day blank"></span>`);
   for (let d = from; d <= to; d = shift(d, 1)) {
     const future = d > today;
     const r = future ? null : dayInfo(calWho, d);
-    if (r) { counts.days++; if (r.cals) counts.cals++; if (r.watered) counts.watered++; if (r.pooped) counts.pooped++; if (r.status === "all") counts.all++; }
+    if (r) { counts.days++; if (r.cals) counts.cals++; if (r.watered) counts.watered++; if (r.pooped) counts.pooped++; if (r.worked) counts.worked++; if (r.status === "all") counts.all++; }
     const status = r ? catStatus(r, d, today) : "future";
     if (r && calCat !== "all") counts[status]++;
-    const mark = status === "all" || status === "met" ? TICK : status === "some" ? SOME : status === "miss" || (status === "none" && calCat === "all" && d !== today) ? CROSS : "";
-    const label = `${fmtD(d, { month: "short", day: "numeric" })}${r ? `: ${r.cals ? "calories met" : "calories not met"}, ${r.watered ? "water goal reached" : "water goal not reached"}, ${r.pooped ? "pooped" : "no poop logged"}` : ""}`;
+    const mark = calCat === "gym" ? (status === "met" ? typeEmojis(r.gym.types) : "")
+      : status === "all" || status === "met" ? TICK : status === "some" ? SOME : status === "miss" || (status === "none" && calCat === "all" && d !== today) ? CROSS : "";
+    const label = calCat === "gym" ? `${fmtD(d, { month: "short", day: "numeric" })}${r ? `: ${r.gym.types.map((k) => WORKOUT_TYPES[k].name).join(", ") || "no exercise"}` : ""}`
+      : `${fmtD(d, { month: "short", day: "numeric" })}${r ? `: ${r.cals ? "calories met" : "calories not met"}, ${r.watered ? "water goal reached" : "water goal not reached"}, ${r.pooped ? "pooped" : "no poop logged"}` : ""}`;
     cells.push(`<button type="button" class="cal-day st-${status}${d === today ? " today" : ""}${d === calPick ? " picked" : ""}" data-day="${d}" ${future ? "disabled" : ""} aria-label="${label}">
-      <b>${Number(d.slice(8))}</b><span class="cal-tick" aria-hidden="true">${mark}</span></button>`);
+      <b>${Number(d.slice(8))}</b><span class="cal-tick${calCat === "gym" ? ` cal-emoji wo-types n${Math.min(r?.gym.types.length ?? 0, 3)}` : ""}" aria-hidden="true">${mark}</span></button>`);
   }
   $("#calGrid").innerHTML = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((w) => `<span class="cal-wd">${w}</span>`).join("") + cells.join("");
 
@@ -216,11 +226,14 @@ function renderCal() {
   };
   $("#progList").hidden = calCat !== "all";
   $("#catStats").hidden = calCat === "all";
-  $("#progList").innerHTML = prog("🍔", "Calories", "cals", "cals") + prog("💧", "Water", "watered", "water") + prog("💩", "Toilet", "pooped", "poop") + prog("✅", "All habits", "all", "");
+  $("#progList").innerHTML = prog("🍔", "Calories", "cals", "cals") + prog("💧", "Water", "watered", "water") + prog("💩", "Toilet", "pooped", "poop") + prog("🏋️", "Workouts", "worked", "gym") + prog("✅", "All habits", "all", "");
   if (calCat !== "all") {
     const rate = n ? Math.round((counts.met / n) * 100) : 0;
     const stat = (cls, mark, v, label) => `<div class="hs"><b>${mark ? `<i class="hk ${cls}">${mark}</i>` : ""}${v}</b><span>${label}</span></div>`;
-    $("#catStats").innerHTML = `<div class="hs-row">${stat("all ic", TICK, counts.met, "Met")}${stat("miss ic", CROSS, counts.miss, "Not met")}${stat("none", " ", counts.none, "Not logged")}${stat("", "", `${rate}%`, "Success rate")}</div>
+    $("#catStats").innerHTML = calCat === "gym"
+      ? `<div class="hs-row">${stat("", "", counts.met, "Workout days")}${stat("", "", counts.none, "Rest days")}${stat("", "", gymKey.length, `Kind${gymKey.length === 1 ? "" : "s"} of exercise`)}${stat("", "", `${rate}%`, "Days active")}</div>
+      <a class="hs-open" href="${cat.href}">${cat.open} ›</a>`
+      : `<div class="hs-row">${stat("all ic", TICK, counts.met, "Met")}${stat("miss ic", CROSS, counts.miss, "Not met")}${stat("none", " ", counts.none, "Not logged")}${stat("", "", `${rate}%`, "Success rate")}</div>
       <a class="hs-open" href="${cat.href}">${cat.open} ›</a>`;
   }
   renderCalDay();
@@ -233,6 +246,7 @@ function renderCalDay() {
   $("#calDay").innerHTML = `<h3>${label} · ${r.status === "all" ? "✓ all habits met" : r.status === "some" ? "○ some met" : "not met"}</h3>
     <div class="g-row"><span class="g-who">🍔 Calories</span><b class="${r.over > 0 ? "over" : ""}">${r.eaten ? `${fmt(r.eaten)} / ${fmt(r.goal)}` : "nothing logged"}</b>${r.eaten ? `<small>${r.over > 0 ? `${fmt(r.over)} over` : `${fmt(-r.over)} under`}</small>` : ""}</div>
     <div class="g-row"><span class="g-who">💧 Water</span><b>${r.ml ? `${fmt(r.ml)} / ${fmt(r.waterGoal)} ml` : "nothing logged"}</b>${r.ml ? `<small>${r.watered ? "goal reached" : `${fmt(r.waterGoal - r.ml)} ml short`}</small>` : ""}</div>
+    <div class="g-row"><span class="g-who">🏋️ Exercise</span><b>${r.worked ? typeEmojis(r.gym.types, 9) : "rest day"}</b>${r.worked ? `<small>${[...r.gym.workouts.map((w) => w.name || "Workout"), ...r.gym.extra.map((x) => x.name)].map(esc).join(", ")}</small>` : ""}</div>
     <div class="g-row"><span class="g-who">💩 Poop</span><b>${r.poops.length || "none"}</b>${r.poops.length ? `<small>${r.poops.map((x) => `${x.time || "?"} · type ${x.type}`).join(", ")}</small>` : ""}</div>
     ${dailyDoc ? `<div class="g-row"><span class="g-who">💸 Spent</span><b>${money(r.spent)}</b><small>own expenses plus share of shared</small></div>` : ""}
     <a class="btn ghost small-btn" href="/fitness/#diary">Open the food diary</a>`;

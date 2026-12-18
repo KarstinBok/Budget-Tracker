@@ -27,7 +27,7 @@ export const CATEGORIES = [
 export default {
   "app": "Life Kalicc",
   "version": "1.0.0",
-  "lastUpdated": "2026-12-17",
+  "lastUpdated": "2026-12-18",
   "stack": {
     "framework": "Static HTML + vanilla JavaScript ES modules (no front-end build)",
     "language": "JavaScript (ES modules); Java for the Android wrapper",
@@ -715,7 +715,7 @@ export default {
       "id": "ui-home-calendar",
       "name": "Habits calendar",
       "category": "Frontend — UI & Interactions",
-      "description": "📅 On the Overview, a week or month calendar for Karstin or Lilin: ✓ when every habit was kept (calories within goal, a poop logged and, for anyone who logs water, the water goal reached), ○ for some. Tabs (All · 🍔 Calories · 💧 Water · 💩 Toilet) show one habit's ticks on its own with its totals; monthly/weekly progress per habit, and tap a day for what was eaten, drunk, logged and spent.",
+      "description": "📅 On the Overview, a week or month calendar for Karstin or Lilin: ✓ when every habit was kept (calories within goal, a poop logged and, for anyone who logs water, the water goal reached), ○ for some. Tabs (All · 🍔 Calories · 💧 Water · 💩 Toilet · 🏋️ Workouts) show one habit's ticks on its own with its totals (Workouts shows the kinds of exercise done each day instead of a tick, with workout and rest days); monthly/weekly progress per habit, and tap a day for what was eaten, drunk, logged and spent.",
       "audience": "user",
       "status": "live",
       "layer": "frontend",
@@ -725,7 +725,7 @@ export default {
         "public/icons/cal-tick.png"
       ],
       "addedOn": "2026-11-16",
-      "notes": "Became the Habits calendar on 2026-11-25. Habit tabs and water since 2026-12-17."
+      "notes": "Became the Habits calendar on 2026-11-25. Habit tabs and water since 2026-12-17; Workouts tab since 2026-12-18."
     },
     {
       "id": "ui-home-hub-panels",
@@ -1353,6 +1353,20 @@ export default {
         "public/settings/index.html"
       ],
       "addedOn": "2026-11-10"
+    },
+    {
+      "id": "fitness-workout-calendar",
+      "name": "Workout calendar",
+      "category": "Frontend — UI & Interactions",
+      "description": "📅 On the Workouts screen, a month calendar where each day shows the kinds of exercise done instead of a tick (💪 upper body, 🍑 legs & glutes, 🔥 abs, 🏃 run, 🚶 walk / treadmill, 🚴, 🚣, 🏊, 🧘, 🏸), worked out from each exercise's name and cardio speed; diary exercise that isn't a workout (e.g. from Strava) counts too. Tap a day for its workouts.",
+      "audience": "user",
+      "status": "live",
+      "layer": "frontend",
+      "files": [
+        "public/fitness/fitness.js",
+        "public/calc.js"
+      ],
+      "addedOn": "2026-12-18"
     },
     {
       "id": "fitness-workout-heart-rate",
@@ -3411,6 +3425,10 @@ export default {
     }
   ],
   "changelog": [
+    {
+      "date": "2026-12-18",
+      "summary": "📅 Workout calendar: the Workouts screen and a new 🏋️ Workouts tab on the Habits calendar show the kinds of exercise done each day (💪 upper body, 🍑 legs, 🔥 abs, 🏃 run, 🚶 walk) instead of a tick."
+    },
     {
       "date": "2026-12-17",
       "summary": "📅 Habits calendar tabs: switch between All, 🍔 Calories, 💧 Water and 💩 Toilet to see just that habit's ticks. Water is now a habit too."

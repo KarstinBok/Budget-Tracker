@@ -1754,7 +1754,7 @@ dialog.shot-dlg p { margin: 8px 0 0; }
 .home-page .hab-tabs { display: flex; overflow-x: auto; scrollbar-width: none; }
 .home-page .hab-tabs::-webkit-scrollbar { display: none; }
 .home-page .hab-tabs label { flex: 1 0 auto; text-align: center; }
-.home-page .hab-tabs label span { padding: 4px 10px; }
+.home-page .hab-tabs label span { padding: 4px 7px; }
 .home-page .cal-day.st-met { background: var(--hp-green-soft); border-color: color-mix(in srgb, var(--hp-green) 25%, transparent); }
 .home-page .cal-day.st-met .cal-tick { color: var(--hp-green); }
 .home-page .cal-day.st-miss { background: color-mix(in srgb, #e05a5a 14%, var(--surface)); border-color: color-mix(in srgb, #e05a5a 30%, transparent); }
@@ -1927,3 +1927,14 @@ dialog .wo-cardio label { font-size: 0.82rem; }
 .history-table .neg { color: var(--accent); }
 .history-table .b-status { font-size: 0.75rem; }
 .history-table tbody th { white-space: nowrap; }
+
+/* 📅 Workout calendars: the kinds of exercise done that day instead of a tick. */
+.wo-cal .cal-emoji, .wo-types { font-size: 1.1rem; letter-spacing: 0; line-height: 1.15; }
+.wo-cal .cal-emoji.n2, .wo-types.n2 { font-size: 0.9rem; letter-spacing: -0.05em; }
+.wo-cal .cal-emoji.n3, .wo-types.n3 { font-size: 0.72rem; letter-spacing: -0.08em; }
+.wo-key { white-space: nowrap; }
+#woCalDay { margin-top: 10px; }
+.wo-cal-day-head { display: flex; align-items: center; justify-content: space-between; }
+.home-page .cal-tick.wo-types { font-size: 1rem; line-height: 1.1; font-weight: 400; }
+.home-page .cal-tick.wo-types.n2 { font-size: 0.82rem; }
+.home-page .cal-tick.wo-types.n3 { font-size: 0.66rem; }

@@ -11,7 +11,7 @@ import {
   $, esc, store, localToday, fmtDay, timeAgo, toast, myName, setupIdentity, createSync,
   launchAction, returnHomeAfter, checkIdentity, inAndroidApp, sendBeaconJson, postJson
 } from "/common.js";
-import { dayTargets, exerciseAddsBack, fitnessTargets, hrKcal, latestWeightOf, weekBalance, weekNote, weighInsOf } from "/calc.js";
+import { dayTargets, exerciseAddsBack, fitnessTargets, hrKcal, latestWeightOf, typeEmojis, weekBalance, weekNote, weighInsOf, WORKOUT_TYPES, workoutDay } from "/calc.js";
 
 const MEALS = [
   { id: "breakfast", name: "Breakfast", emoji: "🌅" },
@@ -1244,6 +1244,64 @@ function renderPlans() {
     </li>`).join("");
 }
 
+const woCard = (w) => `<li class="wo-card">
+      <div class="wo-card-head">
+        <div><b>${esc(w.name || "Workout")}</b><span class="item-meta">${w.circuit ? "🔁 Circuit · " : ""}${fmtDay(w.date)}${w.minutes ? ` · ${w.minutes} min · ${fmt(w.kcal)} kcal` : ""}${w.hrAvg ? ` · ♥ ${w.hrAvg}${w.hrMax ? `/${w.hrMax}` : ""} bpm` : ""} · by ${esc(w.by)}</span></div>
+        <button type="button" class="icon-btn" data-wo-repeat="${esc(w.id)}" title="Do this workout again" aria-label="Do ${esc(w.name || "this workout")} again">🔁</button>
+        <button type="button" class="icon-btn" data-wo-edit="${esc(w.id)}" title="Edit" aria-label="Edit workout">✏️</button>
+        <button type="button" class="icon-btn" data-wo-del="${esc(w.id)}" title="Delete" aria-label="Delete workout">🗑</button>
+      </div>
+      ${woCardBody(w)}
+    </li>`;
+
+// 📅 Workout calendar: each day of the month shows the kinds of exercise done (💪 upper body,
+// 🍑 legs & glutes, 🔥 abs, 🏃 run, 🚶 walk…). Tap a day for its workouts.
+let woCalMonth = localToday().slice(0, 7), woCalPick = null;
+function renderWoCal() {
+  const today = localToday();
+  const [y, m] = woCalMonth.split("-").map(Number);
+  const first = `${woCalMonth}-01`;
+  const days = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const lead = (new Date(`${first}T00:00:00Z`).getUTCDay() + 6) % 7; // Monday first
+  $("#woCalTitle").textContent = new Date(`${first}T00:00:00Z`).toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
+  $("#woCalNext").disabled = woCalMonth >= today.slice(0, 7);
+  const cells = Array.from({ length: lead }, () => `<span class="cal-day blank"></span>`);
+  const seen = new Set();
+  let active = 0;
+  for (let n = 1; n <= days; n++) {
+    const d = `${woCalMonth}-${String(n).padStart(2, "0")}`;
+    const r = d <= today ? workoutDay(doc, who, d) : null;
+    const types = r?.types ?? [];
+    types.forEach((k) => seen.add(k));
+    if (types.length) active++;
+    const names = types.map((k) => WORKOUT_TYPES[k].name).join(", ");
+    cells.push(`<button type="button" class="cal-day${types.length ? " ok" : ""}${d === today ? " today" : ""}${d === woCalPick ? " picked" : ""}" data-wo-day="${d}" ${d > today ? "disabled" : ""}
+      title="${names || "Rest day"}" aria-label="${fmtDay(d)}: ${names || "no exercise"}"><b>${n}</b><span class="cal-emoji wo-types n${Math.min(types.length, 3)}" aria-hidden="true">${typeEmojis(types)}</span></button>`);
+  }
+  $("#woCalGrid").innerHTML = ["M", "T", "W", "T", "F", "S", "S"].map((w) => `<span class="cal-wd">${w}</span>`).join("") + cells.join("");
+  $("#woCalSummary").textContent = active ? `${who}: exercised ${active} day${active === 1 ? "" : "s"} this month` : `${who}: no exercise logged this month yet`;
+  const keys = Object.keys(WORKOUT_TYPES).filter((k) => seen.has(k));
+  $("#woCalKey").innerHTML = (keys.length ? keys : ["upper", "legs", "core", "run", "walk"]).map((k) => `<span class="wo-key">${WORKOUT_TYPES[k].emoji} ${WORKOUT_TYPES[k].name}</span>`).join(" · ") + " · tap a day for its workouts";
+  // The picked day's workouts (and other exercise from the diary) under the calendar.
+  const box = $("#woCalDay");
+  box.hidden = !woCalPick;
+  if (!woCalPick) return;
+  const r = workoutDay(doc, who, woCalPick);
+  box.innerHTML = `<li class="wo-cal-day-head"><b>${fmtDay(woCalPick)}</b><button type="button" class="icon-btn" data-wo-cal-close aria-label="Close the day">✕</button></li>`
+    + r.workouts.map(woCard).join("")
+    + r.extra.map((x) => `<li class="wo-card"><div class="wo-card-head"><div><b>${esc(x.name)}</b><span class="item-meta">${[x.minutes ? `${x.minutes} min` : "", x.kcal ? `${fmt(x.kcal)} kcal` : "", x.note].filter(Boolean).map(esc).join(" · ")}</span></div></div></li>`).join("")
+    || `<li class="muted">Rest day: nothing logged.</li>`;
+}
+$("#woCalPrev").addEventListener("click", () => { woCalMonth = monthAdd(woCalMonth, -1); woCalPick = null; renderWoCal(); });
+$("#woCalNext").addEventListener("click", () => { woCalMonth = monthAdd(woCalMonth, 1); woCalPick = null; renderWoCal(); });
+$("#woCalGrid").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-wo-day]");
+  if (!b || b.disabled) return;
+  woCalPick = woCalPick === b.dataset.woDay ? null : b.dataset.woDay;
+  renderWoCal();
+});
+$("#woCalDay").addEventListener("click", (e) => { if (e.target.closest("[data-wo-cal-close]")) { woCalPick = null; renderWoCal(); } });
+
 function renderWorkouts() {
   renderPlans();
   const list = workoutsOf();
@@ -1254,15 +1312,8 @@ function renderWorkouts() {
   $("#woDraftNote").hidden = !draft;
   $("#woDraftNote").textContent = draft ? draftNote(draft) : "";
 
-  $("#woList").innerHTML = list.slice(0, woShown).map((w) => `<li class="wo-card">
-      <div class="wo-card-head">
-        <div><b>${esc(w.name || "Workout")}</b><span class="item-meta">${w.circuit ? "🔁 Circuit · " : ""}${fmtDay(w.date)}${w.minutes ? ` · ${w.minutes} min · ${fmt(w.kcal)} kcal` : ""}${w.hrAvg ? ` · ♥ ${w.hrAvg}${w.hrMax ? `/${w.hrMax}` : ""} bpm` : ""} · by ${esc(w.by)}</span></div>
-        <button type="button" class="icon-btn" data-wo-repeat="${esc(w.id)}" title="Do this workout again" aria-label="Do ${esc(w.name || "this workout")} again">🔁</button>
-        <button type="button" class="icon-btn" data-wo-edit="${esc(w.id)}" title="Edit" aria-label="Edit workout">✏️</button>
-        <button type="button" class="icon-btn" data-wo-del="${esc(w.id)}" title="Delete" aria-label="Delete workout">🗑</button>
-      </div>
-      ${woCardBody(w)}
-    </li>`).join("") || `<li class="muted">No workouts yet. Tap ＋ Log a workout at the gym and fill in each set as you go, or afterwards.</li>`;
+  renderWoCal();
+  $("#woList").innerHTML = list.slice(0, woShown).map(woCard).join("") || `<li class="muted">No workouts yet. Tap ＋ Log a workout at the gym and fill in each set as you go, or afterwards.</li>`;
   $("#woMore").hidden = list.length <= woShown;
 
   const exs = [...exerciseHistory().values()];

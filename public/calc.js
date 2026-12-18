@@ -196,3 +196,62 @@ export function weekNote(w, when = "today") {
   }
   return null;
 }
+
+// ---------------------------------------------------------------- 🏋️ workout types
+// What kind of exercise a workout was, for the calendars: each exercise is sorted by its name
+// (and cardio by its speed), falling back to the workout's name ("Upper Body", "Legs").
+// Listed in the order a day's icons are shown.
+export const WORKOUT_TYPES = {
+  upper: { emoji: "💪", name: "Upper body" },
+  legs: { emoji: "🍑", name: "Legs & glutes" },
+  core: { emoji: "🔥", name: "Abs & core" },
+  run: { emoji: "🏃", name: "Run" },
+  walk: { emoji: "🚶", name: "Walk / treadmill" },
+  bike: { emoji: "🚴", name: "Cycling" },
+  rowing: { emoji: "🚣", name: "Rowing" },
+  swim: { emoji: "🏊", name: "Swim" },
+  yoga: { emoji: "🧘", name: "Yoga & stretching" },
+  sport: { emoji: "🏸", name: "Sport" },
+  other: { emoji: "🏋️", name: "Other" },
+};
+const CARDIO_TYPES = [
+  ["swim", /swim/],
+  ["bike", /bike|cycl|spin/],
+  ["rowing", /rower|rowing|erg\b/],
+  ["run", /\brun|jog|sprint/],
+  ["walk", /walk|treadmill|hike|stair|elliptical|cross.?trainer/],
+];
+// Strength first, so "Bicycle Crunch" is abs and "Walking Lunge" is legs.
+const NAME_TYPES = [
+  ["core", /\babs?\b|crunch|plank|twist|sit.?up|heel touch|sciss|hollow|v.?up|dead.?bug|mountain climb|oblique|\bcore\b|hanging leg|ab wheel/],
+  ["legs", /\blegs?\b|squat|lunge|glute|\bhip|calf|calves|deadlift|\brdl\b|bridge|donkey|kickback|step.?up|wall sit|thrust|abduct|adduct|hamstring|quad|good morning/],
+  ["upper", /upper|bicep|tricep|curl|press|shoulder|chest|bench|\bfly|flye|pulldown|pull.?up|chin.?up|\brow\b|push.?up|\bdips?\b|\blats?\b|skull|raise|shrug|extension|delt|\barms?\b|\bback\b|push day|pull day/],
+  ...CARDIO_TYPES,
+  ["yoga", /yoga|pilates|stretch|mobility/],
+  ["sport", /badminton|tennis|squash|football|soccer|basketball|volleyball|pickleball|golf|climb|boulder/],
+];
+const typeOfName = (name, list = NAME_TYPES) => {
+  const n = String(name ?? "").toLowerCase();
+  return list.find(([, re]) => re.test(n))?.[0] ?? null;
+};
+// One exercise of a workout (or a diary exercise row): its type key.
+export function exerciseType(x, workoutName = "") {
+  if (x.cardio) {
+    const t = typeOfName(x.name, CARDIO_TYPES);
+    if (t === "walk" && Number(x.cardio.kmh) >= 8) return "run"; // treadmill at running speed
+    return t ?? "walk";
+  }
+  return typeOfName(x.name) ?? typeOfName(workoutName) ?? "other";
+}
+const typeOrder = (keys) => Object.keys(WORKOUT_TYPES).filter((k) => keys.has(k));
+export const workoutTypes = (w) => typeOrder(new Set((w.items?.length ? w.items : [{ name: w.name }]).map((x) => exerciseType(x, w.name))));
+// A person's day: their workouts, the diary's other exercise (e.g. a Strava run that isn't a
+// workout) and every type of exercise done.
+export function workoutDay(doc, p, d) {
+  const workouts = (doc.workouts ?? []).filter((w) => w.person === p && w.date === d);
+  const extra = (doc.exercises ?? []).filter((x) => x.person === p && x.date === d && !x.workoutId);
+  const keys = new Set([...workouts.flatMap(workoutTypes), ...extra.map((x) => exerciseType(x))]);
+  return { workouts, extra, types: typeOrder(keys) };
+}
+// The day's icons for a calendar cell, e.g. "💪🚶".
+export const typeEmojis = (types, max = 3) => types.slice(0, max).map((k) => WORKOUT_TYPES[k].emoji).join("");

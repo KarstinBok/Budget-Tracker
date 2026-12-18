@@ -102,6 +102,18 @@
     </section>
     <p class="muted small wo-draft-note" data-only="workouts" id="woDraftNote" hidden></p>
 
+    <section class="panel" data-only="workouts" aria-labelledby="woCalTitle">
+      <div class="cal-head">
+        <button type="button" class="icon-btn" id="woCalPrev" aria-label="Previous month">‹</button>
+        <h2 id="woCalTitle">Calendar</h2>
+        <button type="button" class="icon-btn" id="woCalNext" aria-label="Next month">›</button>
+      </div>
+      <p class="muted small" id="woCalSummary"></p>
+      <div class="cal-grid wo-cal" id="woCalGrid"></div>
+      <p class="muted small cal-key" id="woCalKey"></p>
+      <ul class="wo-list" id="woCalDay" hidden></ul>
+    </section>
+
     <section class="panel" data-only="workouts">
       <h2>Workout plans</h2>
       <p class="muted small">Tap ▶ Start and the plan's exercises, sets and reps are filled in. Tick each set as you go; close it any time and tap ▶ Carry on workout to pick up where you left off.</p>
