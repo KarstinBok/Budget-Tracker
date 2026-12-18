@@ -715,7 +715,7 @@ export default {
       "id": "ui-home-calendar",
       "name": "Habits calendar",
       "category": "Frontend — UI & Interactions",
-      "description": "📅 On the Overview, a week or month calendar for Karstin or Lilin: ✓ when every habit was kept (calories within goal, a poop logged and, for anyone who logs water, the water goal reached), ○ for some. Tabs (All · 🍔 Calories · 💧 Water · 💩 Toilet · 🏋️ Workouts) show one habit's ticks on its own with its totals (Workouts shows the kinds of exercise done each day instead of a tick, with workout and rest days); monthly/weekly progress per habit, and tap a day for what was eaten, drunk, logged and spent.",
+      "description": "📅 On the Overview, a week or month calendar for Karstin or Lilin: ✓ when every habit was kept (calories within goal, a poop logged and, for anyone who logs water, the water goal reached), ○ for some. Tabs (All · 🍔 · 💧 · 💩 · 🏋️, icons only, named for screen readers) show one habit's ticks on its own with its totals (Workouts shows the kinds of exercise done each day instead of a tick, with workout and rest days); monthly/weekly progress per habit, and tap a day for what was eaten, drunk, logged and spent.",
       "audience": "user",
       "status": "live",
       "layer": "frontend",
@@ -3426,6 +3426,10 @@ export default {
     }
   ],
   "changelog": [
+    {
+      "date": "2026-12-18",
+      "summary": "📅 Habits calendar tabs show just their icons (🍔 💧 💩 🏋️), no words."
+    },
     {
       "date": "2026-12-18",
       "summary": "📅 Workout calendar: the Workouts screen and a new 🏋️ Workouts tab on the Habits calendar show the kinds of exercise done each day as Lilin's drawn icons (upper body, legs, glutes, abs, run, treadmill and more) instead of a tick."

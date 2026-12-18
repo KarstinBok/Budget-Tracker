@@ -184,7 +184,7 @@ function renderCal() {
   $("#habitsTitle").closest(".habits").dataset.mode = calMode;
 
   const cat = CATS[calCat];
-  $("#calCat").innerHTML = Object.entries(CATS).map(([k, c]) => `<label><input type="radio" name="calCat" value="${k}" ${k === calCat ? "checked" : ""} /><span>${k === "all" ? "" : `${c.icon} `}${c.tab}</span></label>`).join("");
+  $("#calCat").innerHTML = Object.entries(CATS).map(([k, c]) => `<label title="${c.tab}"><input type="radio" name="calCat" value="${k}" ${k === calCat ? "checked" : ""} aria-label="${c.tab}" /><span${k === "all" ? "" : ' class="tab-ic"'}>${k === "all" ? c.tab : c.icon}</span></label>`).join("");
   $("#habIcon").textContent = cat.icon;
   $("#habitsTitle").textContent = cat.name;
   $("#habSub").textContent = cat.sub;
