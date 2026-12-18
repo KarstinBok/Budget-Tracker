@@ -1358,13 +1358,14 @@ export default {
       "id": "fitness-workout-calendar",
       "name": "Workout calendar",
       "category": "Frontend — UI & Interactions",
-      "description": "📅 On the Workouts screen, a month calendar where each day shows the kinds of exercise done instead of a tick (💪 upper body, 🍑 legs & glutes, 🔥 abs, 🏃 run, 🚶 walk / treadmill, 🚴, 🚣, 🏊, 🧘, 🏸), worked out from each exercise's name and cardio speed; diary exercise that isn't a workout (e.g. from Strava) counts too. Tap a day for its workouts.",
+      "description": "📅 On the Workouts screen, a month calendar where each day shows the kinds of exercise done instead of a tick, as drawn icons (public/icons/workout/: upper body, legs, glutes, abs & core, run, walk / treadmill, cycling, rowing, swim, yoga, racket sports, ball games, climbing), worked out from each exercise's name and cardio speed; diary exercise that isn't a workout (e.g. from Strava) counts too. Tap a day for its workouts.",
       "audience": "user",
       "status": "live",
       "layer": "frontend",
       "files": [
         "public/fitness/fitness.js",
-        "public/calc.js"
+        "public/calc.js",
+        "public/icons/workout/upper.png"
       ],
       "addedOn": "2026-12-18"
     },
@@ -3427,7 +3428,7 @@ export default {
   "changelog": [
     {
       "date": "2026-12-18",
-      "summary": "📅 Workout calendar: the Workouts screen and a new 🏋️ Workouts tab on the Habits calendar show the kinds of exercise done each day (💪 upper body, 🍑 legs, 🔥 abs, 🏃 run, 🚶 walk) instead of a tick."
+      "summary": "📅 Workout calendar: the Workouts screen and a new 🏋️ Workouts tab on the Habits calendar show the kinds of exercise done each day as Lilin's drawn icons (upper body, legs, glutes, abs, run, treadmill and more) instead of a tick."
     },
     {
       "date": "2026-12-17",

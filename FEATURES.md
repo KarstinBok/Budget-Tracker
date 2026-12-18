@@ -223,8 +223,8 @@ Version 1.0.0 · Last updated 2026-12-18 · 220 features
   Files: `public/daily/daily.js`, `server/functions/daily.mjs` · Added: 2026-11-07
 - **Who's using this phone** (`live`, user, frontend) — Settings picker that sets which person this device saves things under.
   Files: `public/settings/settings.js`, `public/settings/index.html` · Added: 2026-11-10
-- **Workout calendar** (`live`, user, frontend) — 📅 On the Workouts screen, a month calendar where each day shows the kinds of exercise done instead of a tick (💪 upper body, 🍑 legs & glutes, 🔥 abs, 🏃 run, 🚶 walk / treadmill, 🚴, 🚣, 🏊, 🧘, 🏸), worked out from each exercise's name and cardio speed; diary exercise that isn't a workout (e.g. from Strava) counts too. Tap a day for its workouts.
-  Files: `public/fitness/fitness.js`, `public/calc.js` · Added: 2026-12-18
+- **Workout calendar** (`live`, user, frontend) — 📅 On the Workouts screen, a month calendar where each day shows the kinds of exercise done instead of a tick, as drawn icons (public/icons/workout/: upper body, legs, glutes, abs & core, run, walk / treadmill, cycling, rowing, swim, yoga, racket sports, ball games, climbing), worked out from each exercise's name and cardio speed; diary exercise that isn't a workout (e.g. from Strava) counts too. Tap a day for its workouts.
+  Files: `public/fitness/fitness.js`, `public/calc.js`, `public/icons/workout/upper.png` · Added: 2026-12-18
 - **Workout heart rate calories** (`live`, user, fullstack) — Any workout (strength and circuits too) records the watch's average and max heart rate; calories are then worked out from heart rate, age, sex and weight (Keytel formula) instead of a flat MET estimate, in the app and through the Claude connector.
   Files: `public/calc.js`, `public/fitness/fitness.js`, `public/fitness/index.html`, `server/functions/fitness.mjs`, `server/functions/mcp.mjs` · Added: 2026-12-15
 - **Workout in progress synced** (`live`, user, fullstack) — The workout in progress is kept on the phone and synced through the server (newest wins), so it carries on on another device; these saves skip backups and 🔔.
@@ -515,7 +515,7 @@ Version 1.0.0 · Last updated 2026-12-18 · 220 features
   Files: `server/functions/trip.mjs`
 
 ## Changelog
-- 2026-12-18 — 📅 Workout calendar: the Workouts screen and a new 🏋️ Workouts tab on the Habits calendar show the kinds of exercise done each day (💪 upper body, 🍑 legs, 🔥 abs, 🏃 run, 🚶 walk) instead of a tick.
+- 2026-12-18 — 📅 Workout calendar: the Workouts screen and a new 🏋️ Workouts tab on the Habits calendar show the kinds of exercise done each day as Lilin's drawn icons (upper body, legs, glutes, abs, run, treadmill and more) instead of a tick.
 - 2026-12-17 — 📅 Habits calendar tabs: switch between All, 🍔 Calories, 💧 Water and 💩 Toilet to see just that habit's ticks. Water is now a habit too.
 - 2026-12-16 — 🎯 Evening out the week now works both ways: eating under your calories raises your goal for the rest of the week, just as going over lowers it.
 - 2026-12-16 — 🥤 Drink is its own Quick add: drinks go in the food diary with their calories and count toward water too (also when Claude logs them).

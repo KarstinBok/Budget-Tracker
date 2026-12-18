@@ -202,21 +202,24 @@ export function weekNote(w, when = "today") {
 // (and cardio by its speed), falling back to the workout's name ("Upper Body", "Legs").
 // Listed in the order a day's icons are shown.
 export const WORKOUT_TYPES = {
-  upper: { emoji: "💪", name: "Upper body" },
-  legs: { emoji: "🍑", name: "Legs & glutes" },
-  core: { emoji: "🔥", name: "Abs & core" },
-  run: { emoji: "🏃", name: "Run" },
-  walk: { emoji: "🚶", name: "Walk / treadmill" },
-  bike: { emoji: "🚴", name: "Cycling" },
-  rowing: { emoji: "🚣", name: "Rowing" },
-  swim: { emoji: "🏊", name: "Swim" },
-  yoga: { emoji: "🧘", name: "Yoga & stretching" },
-  sport: { emoji: "🏸", name: "Sport" },
+  upper: { emoji: "💪", name: "Upper body", icon: "upper" },
+  legs: { emoji: "🦵", name: "Legs", icon: "legs" },
+  glutes: { emoji: "🍑", name: "Glutes", icon: "glutes" },
+  core: { emoji: "🔥", name: "Abs & core", icon: "core" },
+  run: { emoji: "🏃", name: "Run", icon: "run" },
+  walk: { emoji: "🚶", name: "Walk / treadmill", icon: "walk" },
+  bike: { emoji: "🚴", name: "Cycling", icon: "bike" },
+  rowing: { emoji: "🚣", name: "Rowing", icon: "rowing" },
+  swim: { emoji: "🏊", name: "Swim", icon: "swim" },
+  yoga: { emoji: "🧘", name: "Yoga & stretching", icon: "yoga" },
+  racket: { emoji: "🏸", name: "Badminton & racket sports", icon: "racket" },
+  ball: { emoji: "🏀", name: "Ball games", icon: "ball" },
+  climb: { emoji: "🧗", name: "Climbing", icon: "climb" },
   other: { emoji: "🏋️", name: "Other" },
 };
 const CARDIO_TYPES = [
   ["swim", /swim/],
-  ["bike", /bike|cycl|spin/],
+  ["bike", /bike|cycl|spin|\bride\b/],
   ["rowing", /rower|rowing|erg\b/],
   ["run", /\brun|jog|sprint/],
   ["walk", /walk|treadmill|hike|stair|elliptical|cross.?trainer/],
@@ -224,11 +227,14 @@ const CARDIO_TYPES = [
 // Strength first, so "Bicycle Crunch" is abs and "Walking Lunge" is legs.
 const NAME_TYPES = [
   ["core", /\babs?\b|crunch|plank|twist|sit.?up|heel touch|sciss|hollow|v.?up|dead.?bug|mountain climb|oblique|\bcore\b|hanging leg|ab wheel/],
-  ["legs", /\blegs?\b|squat|lunge|glute|\bhip|calf|calves|deadlift|\brdl\b|bridge|donkey|kickback|step.?up|wall sit|thrust|abduct|adduct|hamstring|quad|good morning/],
+  ["glutes", /glute|hip thrust|hip abduct|bridge|donkey|kickback|thrust|abduct|fire hydrant|clam|side.?lying leg|frog pump/],
+  ["legs", /\blegs?\b|squat|lunge|calf|calves|deadlift|\brdl\b|step.?up|wall sit|adduct|hamstring|quad|good morning/],
   ["upper", /upper|bicep|tricep|curl|press|shoulder|chest|bench|\bfly|flye|pulldown|pull.?up|chin.?up|\brow\b|push.?up|\bdips?\b|\blats?\b|skull|raise|shrug|extension|delt|\barms?\b|\bback\b|push day|pull day/],
+  ["climb", /boulder|climbing|rock climb/],
   ...CARDIO_TYPES,
   ["yoga", /yoga|pilates|stretch|mobility/],
-  ["sport", /badminton|tennis|squash|football|soccer|basketball|volleyball|pickleball|golf|climb|boulder/],
+  ["racket", /badminton|tennis|squash|pickleball|padel|ping.?pong/],
+  ["ball", /football|soccer|basketball|volleyball|netball|frisbee|golf|futsal|rugby/],
 ];
 const typeOfName = (name, list = NAME_TYPES) => {
   const n = String(name ?? "").toLowerCase();
@@ -253,5 +259,10 @@ export function workoutDay(doc, p, d) {
   const keys = new Set([...workouts.flatMap(workoutTypes), ...extra.map((x) => exerciseType(x))]);
   return { workouts, extra, types: typeOrder(keys) };
 }
-// The day's icons for a calendar cell, e.g. "💪🚶".
-export const typeEmojis = (types, max = 3) => types.slice(0, max).map((k) => WORKOUT_TYPES[k].emoji).join("");
+// One type's picture (drawn icons in /icons/workout/, an emoji for the rest), as HTML.
+export const typeIcon = (k) => {
+  const t = WORKOUT_TYPES[k];
+  return t.icon ? `<img class="wo-ic" src="/icons/workout/${t.icon}.png" alt="${t.emoji}" title="${t.name}" />` : `<span class="wo-ic">${t.emoji}</span>`;
+};
+// The day's icons for a calendar cell.
+export const typeEmojis = (types, max = 3) => types.slice(0, max).map(typeIcon).join("");

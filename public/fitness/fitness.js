@@ -11,7 +11,7 @@ import {
   $, esc, store, localToday, fmtDay, timeAgo, toast, myName, setupIdentity, createSync,
   launchAction, returnHomeAfter, checkIdentity, inAndroidApp, sendBeaconJson, postJson
 } from "/common.js";
-import { dayTargets, exerciseAddsBack, fitnessTargets, hrKcal, latestWeightOf, typeEmojis, weekBalance, weekNote, weighInsOf, WORKOUT_TYPES, workoutDay } from "/calc.js";
+import { dayTargets, exerciseAddsBack, fitnessTargets, hrKcal, latestWeightOf, typeEmojis, typeIcon, weekBalance, weekNote, weighInsOf, WORKOUT_TYPES, workoutDay } from "/calc.js";
 
 const MEALS = [
   { id: "breakfast", name: "Breakfast", emoji: "🌅" },
@@ -1281,7 +1281,7 @@ function renderWoCal() {
   $("#woCalGrid").innerHTML = ["M", "T", "W", "T", "F", "S", "S"].map((w) => `<span class="cal-wd">${w}</span>`).join("") + cells.join("");
   $("#woCalSummary").textContent = active ? `${who}: exercised ${active} day${active === 1 ? "" : "s"} this month` : `${who}: no exercise logged this month yet`;
   const keys = Object.keys(WORKOUT_TYPES).filter((k) => seen.has(k));
-  $("#woCalKey").innerHTML = (keys.length ? keys : ["upper", "legs", "core", "run", "walk"]).map((k) => `<span class="wo-key">${WORKOUT_TYPES[k].emoji} ${WORKOUT_TYPES[k].name}</span>`).join(" · ") + " · tap a day for its workouts";
+  $("#woCalKey").innerHTML = (keys.length ? keys : ["upper", "legs", "glutes", "core", "run", "walk"]).map((k) => `<span class="wo-key">${typeIcon(k)} ${WORKOUT_TYPES[k].name}</span>`).join(" · ") + " · tap a day for its workouts";
   // The picked day's workouts (and other exercise from the diary) under the calendar.
   const box = $("#woCalDay");
   box.hidden = !woCalPick;

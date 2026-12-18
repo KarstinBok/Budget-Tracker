@@ -4,7 +4,7 @@
 
 import { $, esc, store, localToday, toast, fetchJson, setupIdentity, checkIdentity, setupAddMenu } from "/common.js";
 import { FEATURES } from "/new/features.js";
-import { dayTargets, exerciseAddsBack, settleUp, spendingItems, typeEmojis, WORKOUT_TYPES, workoutDay } from "/calc.js";
+import { dayTargets, exerciseAddsBack, settleUp, spendingItems, typeEmojis, typeIcon, WORKOUT_TYPES, workoutDay } from "/calc.js";
 
 // The ＋ in the bottom bar fans out the quick-add pills.
 setupAddMenu(document.getElementById("addFab"), document.getElementById("addMenu"));
@@ -192,7 +192,7 @@ function renderCal() {
   if (calCat === "gym") for (let d = from; d <= to && d <= today; d = shift(d, 1)) workoutDay(fitDoc, calWho, d).types.forEach((k) => gymKeys.add(k));
   const gymKey = Object.keys(WORKOUT_TYPES).filter((k) => gymKeys.has(k));
   $("#habKey").innerHTML = calCat === "gym"
-    ? (gymKey.length ? gymKey : ["upper", "legs", "core", "run", "walk"]).map((k) => `<span>${WORKOUT_TYPES[k].emoji} ${WORKOUT_TYPES[k].name}</span>`).join("")
+    ? (gymKey.length ? gymKey : ["upper", "legs", "glutes", "core", "run", "walk"]).map((k) => `<span>${typeIcon(k)} ${WORKOUT_TYPES[k].name}</span>`).join("")
     : calCat === "all"
     ? `<span><i class="hk all ic">${TICK}</i> All habits met</span><span><i class="hk some ic">${SOME}</i> Some met</span><span><i class="hk miss ic">${CROSS}</i> Not met</span>`
     : `<span><i class="hk all ic">${TICK}</i> Met</span><span><i class="hk miss ic">${CROSS}</i> Not met</span><span><i class="hk none"></i> Not logged</span>`;
