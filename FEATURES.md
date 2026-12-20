@@ -139,7 +139,7 @@ Version 1.0.0 · Last updated 2026-12-20 · 220 features
   Files: `public/hub.js`, `public/home/index.html` · Added: 2026-12-09
 - **Income** (`live`, user, fullstack) — 💰 Income entries (transfer, winnings, salary, gift, refund, other) with who it came from and which account it landed in. An Expense / Income switch sits at the top of the add form.
   Files: `public/daily/daily.js`, `public/daily/index.html`, `server/functions/daily.mjs` · Added: 2026-11-12
-- **Income by year and payslips** (`live`, user, fullstack) — 📅 The year's take-home and gross pay, your and your employer's CPF, bonuses and overtime with a row per month; pay can carry payslip details (earnings, deductions, CPF), shown when it's tapped. _Note: Payslip details are added by Claude through addIncome/updateIncome._
+- **Income by year and payslips** (`live`, user, fullstack) — 📅 The year's take-home and gross pay, split by payslip line into basic pay + allowance, road rewards, short-term bonus and outpatient GP, SP & flex benefit (anything else is listed by name as Other), your and your employer's CPF and overtime with a row per month; pay can carry payslip details (earnings, deductions, CPF), shown when it's tapped. _Note: Payslip details are added by Claude through addIncome/updateIncome._
   Files: `public/daily/daily.js`, `server/functions/daily.mjs` · Added: 2026-12-09
 - **Income, fixed expenses and surplus** (`live`, user, fullstack) — 💰 Income view: each person's income for the month and their fixed lines in four kinds — 🏠 expenses, 🛡️ insurance, 🐷 savings and 📈 investment plans (monthly or one-off, with an optional note such as when a yearly premium is paid) — with a surplus calculator: income − fixed − insurance − savings − plans − investments − everyday spending. Investment plans also count in 📈 Invest and the long-term goal.
   Files: `public/daily/daily.js`, `public/daily/index.html`, `server/functions/daily.mjs` · Added: 2026-11-15
@@ -515,6 +515,7 @@ Version 1.0.0 · Last updated 2026-12-20 · 220 features
   Files: `server/functions/trip.mjs`
 
 ## Changelog
+- 2026-12-20 — 📅 Income by year: gross pay split into basic pay + allowance, road rewards, short-term bonus, outpatient GP/SP & flex benefit, and other pay listed by name.
 - 2026-12-20 — 🏋️ Workout in progress: a finished exercise folds down to one line (tap to open it again); its card no longer repeats last time's sets, feel and notes.
 - 2026-12-20 — 📅 Workout calendars: each kind of exercise has its own colour.
 - 2026-12-18 — 📅 Habits calendar tabs show just their icons (🍔 💧 💩 🏋️), no words.
