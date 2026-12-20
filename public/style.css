@@ -1789,6 +1789,7 @@ dialog.shot-dlg p { margin: 8px 0 0; }
 .wo-ex-head { display: flex; gap: 6px; align-items: center; }
 .wo-ex-head input { flex: 1; min-width: 0; font-weight: 600; }
 .wo-last { margin: 0; font-size: 0.82rem; color: var(--muted); }
+.wo-last:empty { display: none; }
 .wo-sets { display: grid; gap: 6px; }
 .wo-set { display: grid; grid-template-columns: 2.2em minmax(0, 1fr) auto minmax(0, 1fr) auto 2.2em; gap: 6px; align-items: center; font-size: 0.88rem; }
 .wo-set > b { color: var(--muted); text-align: center; font-weight: 600; }
@@ -1831,7 +1832,6 @@ dialog label.wo-note { color: var(--text); }
 .wo-rest-why { flex-basis: 100%; margin: 0; }
 .wo-rest-why:empty { display: none; }
 .wo-rest-push .link-btn { padding: 0; }
-.wo-last-note { display: block; margin-top: 3px; color: var(--text); overflow-wrap: anywhere; }
 .wo-comment { color: var(--text); opacity: 0.85; }
 .wo-feels { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .wo-feels > span { flex-basis: 100%; }
