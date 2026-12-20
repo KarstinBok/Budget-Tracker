@@ -760,7 +760,7 @@ export default {
       "id": "daily-income-year",
       "name": "Income by year and payslips",
       "category": "Frontend — UI & Interactions",
-      "description": "📅 The year's take-home and gross pay, split by payslip line into basic pay + allowance, road rewards, short-term bonus and outpatient GP, SP & flex benefit (anything else is listed by name as Other), your and your employer's CPF and overtime with a row per month; pay can carry payslip details (earnings, deductions, CPF), shown when it's tapped.",
+      "description": "📅 The year's take-home and gross pay, your and your employer's CPF, bonuses and overtime with a row per month; pay can carry payslip details (earnings, deductions, CPF), shown when it's tapped.",
       "audience": "user",
       "status": "live",
       "layer": "fullstack",
@@ -3426,14 +3426,6 @@ export default {
     }
   ],
   "changelog": [
-    {
-      "date": "2026-12-20",
-      "summary": "💰 Income: payslip groups match the real line names (PRD Service Incentive Plan as short-term bonus; overtime, long service award and Bravo tax allowance as Other), and a fixed line can be S$0 to fill in later, e.g. income tax."
-    },
-    {
-      "date": "2026-12-20",
-      "summary": "📅 Income by year: gross pay split into basic pay + allowance, road rewards, short-term bonus, outpatient GP/SP & flex benefit, and other pay listed by name."
-    },
     {
       "date": "2026-12-20",
       "summary": "🏋️ Workout in progress: a finished exercise folds down to one line (tap to open it again); its card no longer repeats last time's sets, feel and notes."
