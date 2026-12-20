@@ -1447,8 +1447,18 @@ function renderIncomeTab() {
   renderHistory();
 }
 
-// 📅 Income by year: take-home, gross pay and CPF from the payslips, bonuses and overtime,
-// and a row per month (tap one to see it above).
+// 📅 Income by year: take-home, gross pay and CPF from the payslips, gross pay split by what
+// the payslip lines are (basic pay and allowances, road rewards, short-term bonus, outpatient
+// GP/SP and flexible benefit, anything else), and a row per month (tap one to see it above).
+const PAY_GROUPS = [
+  ["flex", "Outpatient GP, SP & flex benefit", /outpatient|\bgp\b|\bsp\b|specialist|flex/i],
+  ["road", "Road rewards", /road/i],
+  ["sti", "Short-term bonus", /short[\s-]*term|\bsti\b|incentive plan|bonus/i],
+  ["basic", "Basic pay + allowance", /basic|salary|wage|transport allowance|standby|on-call/i],
+];
+// Lines such as overtime, a long service award or a tax allowance (Bravo Rewards) fit none
+// of the groups: they show as Other and are listed by name.
+const payGroupOf = (name) => PAY_GROUPS.find(([, , re]) => re.test(name))?.[0] ?? "other";
 let incomeYear = null; // the year picked, or null for the month being shown
 function renderIncomeYear() {
   const all = (doc.incomes ?? []).filter((i) => filter === "all" || i.owner === filter);
@@ -1458,15 +1468,34 @@ function renderIncomeYear() {
   const total = (l, f = (i) => i.a) => l.reduce((s, i) => s + f(i), 0);
   const pay = list.filter((i) => i.payslip);
   const ofKind = (k) => list.filter((i) => i.payslip?.kind === k);
+  // The payslip lines of a list of incomes, by group: { basic, road, sti, flex, other }.
+  const groups = (l) => {
+    const g = { basic: 0, road: 0, sti: 0, flex: 0, other: 0 };
+    for (const i of l) for (const [n, c] of i.payslip?.earnings ?? []) g[payGroupOf(n)] += c;
+    return g;
+  };
+  // Lines that fit none of the groups, by name, with the months they were paid in.
+  const others = new Map();
+  for (const i of pay) for (const [n, c] of i.payslip.earnings ?? []) {
+    if (payGroupOf(n) !== "other") continue;
+    const o = others.get(n) ?? { a: 0, months: new Set() };
+    o.a += c; o.months.add(i.date.slice(0, 7));
+    others.set(n, o);
+  }
 
   $("#incomeYearH").textContent = `📅 Income in ${year}`;
-  $("#incomeYearSub").textContent = `${filter === "all" ? "Both of you" : filter}. Take-home is what was paid in; gross pay and CPF come from the payslips. Tap a month to see it, and an income for its payslip.`;
+  $("#incomeYearSub").textContent = `${filter === "all" ? "Both of you" : filter}. Take-home is what was paid in; gross pay, its parts and CPF come from the payslips. Tap a month to see it, and an income for its payslip.`;
   $("#incomeYears").innerHTML = years.map((y) => `<button type="button" class="flow-chip${y === year ? " on" : ""}" data-year="${y}" role="radio" aria-checked="${y === year}">${y}</button>`).join("");
 
   const months = new Set(list.map((i) => i.date.slice(0, 7))).size;
+  const yg = groups(pay);
   const pills = [["Take-home", total(list), "in"]];
-  if (pay.length) pills.push(["Gross pay", total(pay, (i) => i.payslip.gross)], ["Your CPF", total(pay, (i) => i.payslip.cpf)], ["Employer CPF", total(pay, (i) => i.payslip.cpfEr)]);
-  if (ofKind("bonus").length) pills.push(["Bonuses", total(ofKind("bonus"))]);
+  if (pay.length) {
+    pills.push(["Gross pay", total(pay, (i) => i.payslip.gross)]);
+    for (const k of ["basic", "road", "sti", "flex"]) if (yg[k]) pills.push([PAY_GROUPS.find((g) => g[0] === k)[1], yg[k]]);
+    if (yg.other) pills.push(["Other pay", yg.other]);
+    pills.push(["Your CPF", total(pay, (i) => i.payslip.cpf)], ["Employer CPF", total(pay, (i) => i.payslip.cpfEr)]);
+  }
   if (ofKind("overtime").length) pills.push(["Overtime", total(ofKind("overtime"))]);
   if (months) pills.push([`Avg / month (${months} mo)`, total(list) / months]);
   $("#incomeYearPills").innerHTML = pills.map(([k, v, cls]) => `<span class="flow-pill${cls ? ` ${cls}` : ""}"><span>${esc(k)}</span><b>${cls ? "+" : ""}${money(v)}</b></span>`).join("");
@@ -1477,17 +1506,23 @@ function renderIncomeYear() {
     if (!byMonth.has(m)) byMonth.set(m, []);
     byMonth.get(m).push(i);
   }
+  const showOther = !!yg.other;
   const cols = (l) => {
     const p = l.filter((i) => i.payslip);
-    const dash = (f) => (p.length ? money(total(p, f)) : "–");
-    const bonus = total(l.filter((i) => i.payslip?.kind === "bonus"));
-    return `<td>${money(total(l))}</td><td>${dash((i) => i.payslip.gross)}</td><td>${dash((i) => i.payslip.cpf)}</td><td>${bonus ? money(bonus) : "–"}</td>`;
+    const dash = (v) => (p.length && v ? money(v) : "–");
+    const g = groups(p);
+    return `<td>${money(total(l))}</td><td>${p.length ? money(total(p, (i) => i.payslip.gross)) : "–"}</td>`
+      + `<td>${dash(g.basic)}</td><td>${dash(g.road)}</td><td>${dash(g.sti)}</td><td>${dash(g.flex)}</td>${showOther ? `<td>${dash(g.other)}</td>` : ""}`
+      + `<td>${p.length ? money(total(p, (i) => i.payslip.cpf)) : "–"}</td>`;
   };
   $("#incomeYearTable").innerHTML = list.length ? `
-    <thead><tr><th scope="col">Month</th><th scope="col">Take-home</th><th scope="col">Gross</th><th scope="col">Your CPF</th><th scope="col">Bonus</th></tr></thead>
+    <thead><tr><th scope="col">Month</th><th scope="col">Take-home</th><th scope="col">Gross</th><th scope="col">Basic + allowance</th><th scope="col">Road rewards</th><th scope="col">Short-term bonus</th><th scope="col">GP, SP & flex</th>${showOther ? '<th scope="col">Other</th>' : ""}<th scope="col">Your CPF</th></tr></thead>
     <tbody>${[...byMonth].map(([m, l]) => `<tr data-month="${m}" class="${m === month ? "on" : ""}"><th scope="row">${monthName(m, { month: "short", year: "numeric" })}</th>${cols(l)}</tr>`).join("")}</tbody>
     <tfoot><tr><th scope="row">${year}</th>${cols(list)}</tr></tfoot>`
     : `<tbody><tr><td class="muted">No income in ${year} yet.</td></tr></tbody>`;
+  $("#incomeYearOther").innerHTML = others.size ? `Not in the four groups: ${[...others].sort((a, b) => b[1].a - a[1].a)
+    .map(([n, o]) => `<b>${esc(n)}</b> ${money(o.a)} (${[...o.months].sort().map((m) => monthName(m, { month: "short" })).join(", ")})`).join("; ")}.` : "";
+  $("#incomeYearOther").hidden = !others.size;
 }
 $("#incomeYears").addEventListener("click", (e) => {
   const b = e.target.closest("[data-year]");
@@ -1700,7 +1735,7 @@ budgetForm.addEventListener("submit", async (e) => {
   e.preventDefault();
   const f = budgetForm.elements;
   const a = parseCents(f.amount.value);
-  if (!(a > 0)) return toast("Enter an amount, e.g. 50");
+  if (!(a >= 0)) return toast("Enter an amount, e.g. 50 (0 to fill in later)");
   const body = { kind: budgetKind(), name: f.name.value, a, note: f.note.value, once: budgetOnce(), from: budgetFrom(),
     owner: budgetForm.querySelector('input[name="budgetOwner"]:checked')?.value ?? "" };
   const ok = editingBudget
@@ -1771,7 +1806,7 @@ incomeForm.addEventListener("submit", async (e) => {
   e.preventDefault();
   const f = incomeForm.elements;
   const a = parseCents(f.amount.value);
-  if (!(a > 0)) return toast("Enter an amount, e.g. 50");
+  if (!(a >= 0)) return toast("Enter an amount, e.g. 50 (0 to fill in later)");
   const pick = (n) => incomeForm.querySelector(`input[name="${n}"]:checked`)?.value ?? "";
   const body = { date: f.date.value, a, source: pick("incomeSource"), owner: pick("incomeOwner"), account: pick("incomeAccount"), from: f.from.value, note: f.note.value };
   const ok = editingIncome
