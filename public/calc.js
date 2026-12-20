@@ -262,7 +262,7 @@ export function workoutDay(doc, p, d) {
 // One type's picture (drawn icons in /icons/workout/, an emoji for the rest), as HTML.
 export const typeIcon = (k) => {
   const t = WORKOUT_TYPES[k];
-  return t.icon ? `<img class="wo-ic" src="/icons/workout/${t.icon}.png" alt="${t.emoji}" title="${t.name}" />` : `<span class="wo-ic">${t.emoji}</span>`;
+  return t.icon ? `<img class="wo-ic" src="/icons/workout/${t.icon}.png?v=2" alt="${t.emoji}" title="${t.name}" />` : `<span class="wo-ic">${t.emoji}</span>`;
 };
 // The day's icons for a calendar cell.
 export const typeEmojis = (types, max = 3) => types.slice(0, max).map(typeIcon).join("");
