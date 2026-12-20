@@ -1399,6 +1399,11 @@ function renderWoNav() {
     <button type="button" class="icon-btn" data-wo-go="1" aria-label="Next exercise" ${cur < wo.items.length - 1 ? "" : "disabled"}>›</button>`;
 }
 
+const feelButtons = (x) => `<div class="wo-feels" role="group" aria-label="How did ${esc(x.name || "it")} feel?">
+        <span class="muted small">How did it feel?</span>
+        ${Object.entries(FEELS).map(([k, f]) => `<button type="button" class="wo-feel-btn${x.feel === k ? " on" : ""}" data-wo-feel="${k}" aria-pressed="${x.feel === k}">${f.emoji} ${f.name}</button>`).join("")}
+      </div>`;
+
 function renderWoItems(focus) {
   const one = woView() === "one" && !wo.id;
   const cur = wo.cur ?? 0;
@@ -1417,9 +1422,18 @@ function renderWoItems(focus) {
     const hold = !x.cardio && isHold(x.name);
     const holding = wo.hold?.i === i ? wo.hold : null;
     const holdNext = x.sets.findIndex((s) => !s.done);
+    const next = one && allDone && i < wo.items.length - 1 ? `<div class="wo-ex-actions"><button type="button" class="btn" data-wo-go="1">Next: ${esc(wo.items[i + 1].name || "exercise")} ›</button></div>` : "";
+    // A finished exercise folds down to one line (and the feel buttons until one is picked); tap it to open again.
+    if (allDone && !wo.id && !x.open) return `<div class="wo-ex all-done wo-folded${one && i !== cur ? " wo-off" : ""}" data-i="${i}">
+      <button type="button" class="wo-ex-sum" data-wo-open aria-expanded="false" title="Show the sets">
+        <span class="wo-ex-tick" aria-hidden="true">✓</span>${FEELS[x.feel] ? `<span title="Felt ${FEELS[x.feel].name.toLowerCase()}">${FEELS[x.feel].emoji}</span>` : ""}<b>${esc(x.name)}</b><span class="muted">${esc(itemText(x))}</span><span class="wo-ex-chev" aria-hidden="true">▾</span>
+      </button>
+      ${x.feel ? "" : feelButtons(x)}${next}
+    </div>`;
     return `<div class="wo-ex${hold ? " wo-timed" : ""}${one && i !== cur ? " wo-off" : ""}${allDone ? " all-done" : ""}" data-i="${i}">
       <div class="wo-ex-head">
         <input data-k="name" value="${esc(x.name)}" list="woNames" maxlength="60" placeholder="Exercise, e.g. Squat" aria-label="Exercise ${i + 1}" />
+        ${allDone && !wo.id ? `<button type="button" class="icon-btn" data-wo-open aria-expanded="true" title="Fold away" aria-label="Fold away">▴</button>` : ""}
         <button type="button" class="icon-btn" data-wo-rm-ex="${i}" title="Remove exercise" aria-label="Remove exercise">✕</button>
       </div>
       <p class="wo-last" data-last="${i}">${lastHint(i)}</p>
@@ -1439,10 +1453,7 @@ function renderWoItems(focus) {
       }).join("")}</div>
       ${hold && !wo.id && (holding || holdNext >= 0) ? `<button type="button" class="btn wo-hold-btn${holding ? " on" : ""}" data-wo-hold aria-pressed="${!!holding}">${holdLabel(holding, holdNext)}</button>` : ""}
       <div class="wo-ex-actions"><button type="button" class="btn ghost" data-wo-add-set="${i}">＋ Set</button>${one && allDone && i < wo.items.length - 1 ? `<button type="button" class="btn" data-wo-go="1">Next: ${esc(wo.items[i + 1].name || "exercise")} ›</button>` : ""}</div>`}
-      <div class="wo-feels" role="group" aria-label="How did ${esc(x.name || "it")} feel?">
-        <span class="muted small">How did it feel?</span>
-        ${Object.entries(FEELS).map(([k, f]) => `<button type="button" class="wo-feel-btn${x.feel === k ? " on" : ""}" data-wo-feel="${k}" aria-pressed="${x.feel === k}">${f.emoji} ${f.name}</button>`).join("")}
-      </div>
+      ${feelButtons(x)}
       <label class="wo-note"><span aria-hidden="true">📝</span><input data-k="comment" value="${esc(x.comment ?? "")}" maxlength="300" placeholder="Notes, e.g. watch posture next time" aria-label="Notes on exercise ${i + 1}" /></label>
     </div>`;
   }).join("");
@@ -1582,6 +1593,10 @@ $("#woItems").addEventListener("click", (e) => {
       keepAwake(true);
     }
     renderWoItems();
+  } else if (b.dataset.woOpen !== undefined) {
+    x.open = !x.open;
+    saveDraft();
+    renderWoItems();
   } else if (b.dataset.woFeel !== undefined) {
     x.feel = x.feel === b.dataset.woFeel ? "" : b.dataset.woFeel; // tap again to clear
     renderWoItems();
@@ -1598,6 +1613,7 @@ $("#woItems").addEventListener("click", (e) => {
       if (!(num(set.reps) > 0)) return toast(isHold(x.name) ? "Enter the seconds, or tap ▶ to time the hold" : "Enter the reps first");
       if (!x.name.trim()) return toast("Name the exercise first");
       set.done = true;
+      x.open = false; // fold it again once the last set is done
       unlockSound();
       if (!wo.startedAt) startTimer();
       afterSetDone(i, j);
@@ -1608,6 +1624,7 @@ $("#woItems").addEventListener("click", (e) => {
     else {
       if (!x.name.trim()) return toast("Name the exercise first");
       x.done = true;
+      x.open = false;
       unlockSound();
       if (!wo.startedAt) startTimer();
       exerciseDone(i);

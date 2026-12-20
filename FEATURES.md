@@ -1,5 +1,5 @@
 # Life Kalicc — Feature Log
-Version 1.0.0 · Last updated 2026-12-18 · 220 features
+Version 1.0.0 · Last updated 2026-12-20 · 220 features
 
 <!-- Generated from public/data/features.js by `npm run features:md`. Don't edit by hand. -->
 
@@ -79,7 +79,7 @@ Version 1.0.0 · Last updated 2026-12-18 · 220 features
   Files: `public/tour/tour.js`, `public/tour/tours.js`, `public/tour/tour.css` · Added: 2026-11-25
 - **✨ Daily insights** (`live`, user, frontend) — At the top of Home, plain-language notes about yesterday for the phone's person (tab for the other): spending against the usual day and its biggest category, this month's pace, calories against goal with a streak, weight change, water and exercise.
   Files: `public/insights.js`, `public/home/index.html` · Added: 2026-12-10
-- **🏋️ Gym workouts** (`live`, user, fullstack) — A gym log per person: name a workout and add exercises with sets of kg × reps (bodyweight allowed); last time's sets with Same again, best sets, repeat or edit past workouts, a note for machine settings and resistance unloaded, how it felt (Easy/Medium/Hard) and notes shown next time.
+- **🏋️ Gym workouts** (`live`, user, fullstack) — A gym log per person: name a workout and add exercises with sets of kg × reps (bodyweight allowed); last time's sets in grey with Same as last time while a card is empty, best sets, repeat or edit past workouts, a note for machine settings and resistance unloaded, how it felt (Easy/Medium/Hard) and notes. A finished exercise folds down to one line (name, sets and how it felt; the feel buttons stay until one is picked) and opens again with a tap.
   Files: `public/fitness/fitness.js`, `public/fitness/index.html`, `server/functions/fitness.mjs` · Added: 2026-12-04
 - **💧 Water** (`live`, user, fullstack) — Log drinks against a daily water goal (2,000 ml unless set in Goals) with a bar for the day; save your own one-tap amounts as buttons (up to 12 each) and delete drinks. 🥤 Add a drink (also a Quick add pill) logs coffee, tea, juice… to the food diary with its calories and counts its ml toward water; recent drinks are one tap, and a drink's water can be changed when editing it. _Note: Custom buttons since 2026-12-07. Drinks count as water since 2026-12-16._
   Files: `public/fitness/fitness.js`, `public/fitness/index.html`, `server/functions/fitness.mjs` · Added: 2026-12-03
@@ -223,7 +223,7 @@ Version 1.0.0 · Last updated 2026-12-18 · 220 features
   Files: `public/daily/daily.js`, `server/functions/daily.mjs` · Added: 2026-11-07
 - **Who's using this phone** (`live`, user, frontend) — Settings picker that sets which person this device saves things under.
   Files: `public/settings/settings.js`, `public/settings/index.html` · Added: 2026-11-10
-- **Workout calendar** (`live`, user, frontend) — 📅 On the Workouts screen, a month calendar where each day shows the kinds of exercise done instead of a tick, as drawn icons (public/icons/workout/: upper body, legs, glutes, abs & core, run, walk / treadmill, cycling, rowing, swim, yoga, racket sports, ball games, climbing), worked out from each exercise's name and cardio speed; diary exercise that isn't a workout (e.g. from Strava) counts too. Tap a day for its workouts.
+- **Workout calendar** (`live`, user, frontend) — 📅 On the Workouts screen, a month calendar where each day shows the kinds of exercise done instead of a tick, as drawn icons (public/icons/workout/: upper body, legs, glutes, abs & core, run, walk / treadmill, cycling, rowing, swim, yoga, racket sports, ball games, climbing), worked out from each exercise's name and cardio speed, each kind in its own colour; diary exercise that isn't a workout (e.g. from Strava) counts too. Tap a day for its workouts.
   Files: `public/fitness/fitness.js`, `public/calc.js`, `public/icons/workout/upper.png` · Added: 2026-12-18
 - **Workout heart rate calories** (`live`, user, fullstack) — Any workout (strength and circuits too) records the watch's average and max heart rate; calories are then worked out from heart rate, age, sex and weight (Keytel formula) instead of a flat MET estimate, in the app and through the Claude connector.
   Files: `public/calc.js`, `public/fitness/fitness.js`, `public/fitness/index.html`, `server/functions/fitness.mjs`, `server/functions/mcp.mjs` · Added: 2026-12-15
@@ -515,6 +515,8 @@ Version 1.0.0 · Last updated 2026-12-18 · 220 features
   Files: `server/functions/trip.mjs`
 
 ## Changelog
+- 2026-12-20 — 🏋️ Workout in progress: a finished exercise folds down to one line (tap to open it again); its card no longer repeats last time's sets, feel and notes.
+- 2026-12-20 — 📅 Workout calendars: each kind of exercise has its own colour.
 - 2026-12-18 — 📅 Habits calendar tabs show just their icons (🍔 💧 💩 🏋️), no words.
 - 2026-12-18 — 📅 Workout calendar: the Workouts screen and a new 🏋️ Workouts tab on the Habits calendar show the kinds of exercise done each day as Lilin's drawn icons (upper body, legs, glutes, abs, run, treadmill and more) instead of a tick.
 - 2026-12-17 — 📅 Habits calendar tabs: switch between All, 🍔 Calories, 💧 Water and 💩 Toilet to see just that habit's ticks. Water is now a habit too.

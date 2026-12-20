@@ -27,7 +27,7 @@ export const CATEGORIES = [
 export default {
   "app": "Life Kalicc",
   "version": "1.0.0",
-  "lastUpdated": "2026-12-18",
+  "lastUpdated": "2026-12-20",
   "stack": {
     "framework": "Static HTML + vanilla JavaScript ES modules (no front-end build)",
     "language": "JavaScript (ES modules); Java for the Android wrapper",
@@ -330,7 +330,7 @@ export default {
       "id": "fitness-workouts",
       "name": "🏋️ Gym workouts",
       "category": "Frontend — UI & Interactions",
-      "description": "A gym log per person: name a workout and add exercises with sets of kg × reps (bodyweight allowed); last time's sets with Same again, best sets, repeat or edit past workouts, a note for machine settings and resistance unloaded, how it felt (Easy/Medium/Hard) and notes shown next time.",
+      "description": "A gym log per person: name a workout and add exercises with sets of kg × reps (bodyweight allowed); last time's sets in grey with Same as last time while a card is empty, best sets, repeat or edit past workouts, a note for machine settings and resistance unloaded, how it felt (Easy/Medium/Hard) and notes. A finished exercise folds down to one line (name, sets and how it felt; the feel buttons stay until one is picked) and opens again with a tap.",
       "audience": "user",
       "status": "live",
       "layer": "fullstack",
@@ -1358,7 +1358,7 @@ export default {
       "id": "fitness-workout-calendar",
       "name": "Workout calendar",
       "category": "Frontend — UI & Interactions",
-      "description": "📅 On the Workouts screen, a month calendar where each day shows the kinds of exercise done instead of a tick, as drawn icons (public/icons/workout/: upper body, legs, glutes, abs & core, run, walk / treadmill, cycling, rowing, swim, yoga, racket sports, ball games, climbing), worked out from each exercise's name and cardio speed; diary exercise that isn't a workout (e.g. from Strava) counts too. Tap a day for its workouts.",
+      "description": "📅 On the Workouts screen, a month calendar where each day shows the kinds of exercise done instead of a tick, as drawn icons (public/icons/workout/: upper body, legs, glutes, abs & core, run, walk / treadmill, cycling, rowing, swim, yoga, racket sports, ball games, climbing), worked out from each exercise's name and cardio speed, each kind in its own colour; diary exercise that isn't a workout (e.g. from Strava) counts too. Tap a day for its workouts.",
       "audience": "user",
       "status": "live",
       "layer": "frontend",
@@ -3426,6 +3426,14 @@ export default {
     }
   ],
   "changelog": [
+    {
+      "date": "2026-12-20",
+      "summary": "🏋️ Workout in progress: a finished exercise folds down to one line (tap to open it again); its card no longer repeats last time's sets, feel and notes."
+    },
+    {
+      "date": "2026-12-20",
+      "summary": "📅 Workout calendars: each kind of exercise has its own colour."
+    },
     {
       "date": "2026-12-18",
       "summary": "📅 Habits calendar tabs show just their icons (🍔 💧 💩 🏋️), no words."

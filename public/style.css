@@ -1815,6 +1815,11 @@ dialog.shot-dlg p { margin: 8px 0 0; }
 .wo-done { width: 2.4em; height: 2.4em; border-radius: 50%; border: 2px solid var(--border); background: var(--surface); color: var(--muted); font-weight: 700; cursor: pointer; }
 .wo-done.on { background: var(--good); border-color: var(--good); color: #fff; }
 .wo-ex.all-done { border-color: var(--good); }
+.wo-ex-sum { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; padding: 2px 0; border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.wo-ex-sum b { flex-shrink: 0; max-width: 55%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wo-ex-sum .muted { flex: 1; min-width: 0; font-size: 0.85rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wo-ex-tick { color: var(--good); font-weight: 700; }
+.wo-ex-chev { color: var(--muted); }
 #woDlg .dlg-actions { flex-wrap: wrap; }
 .wo-rest { flex-basis: 100%; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding-bottom: 8px; border-bottom: 1px solid var(--border); margin-bottom: 2px; }
 .wo-rest-bar { flex-basis: 100%; height: 6px; border-radius: 3px; background: var(--surface-2); overflow: hidden; }
