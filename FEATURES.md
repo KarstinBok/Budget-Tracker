@@ -515,6 +515,7 @@ Version 1.0.0 · Last updated 2026-12-20 · 220 features
   Files: `server/functions/trip.mjs`
 
 ## Changelog
+- 2026-12-20 — 💰 Income: payslip groups match the real line names (PRD Service Incentive Plan as short-term bonus; overtime, long service award and Bravo tax allowance as Other), and a fixed line can be S$0 to fill in later, e.g. income tax.
 - 2026-12-20 — 📅 Income by year: gross pay split into basic pay + allowance, road rewards, short-term bonus, outpatient GP/SP & flex benefit, and other pay listed by name.
 - 2026-12-20 — 🏋️ Workout in progress: a finished exercise folds down to one line (tap to open it again); its card no longer repeats last time's sets, feel and notes.
 - 2026-12-20 — 📅 Workout calendars: each kind of exercise has its own colour.

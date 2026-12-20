@@ -231,7 +231,8 @@ function readBudget(doc, body) {
   const name = str(body.name, 40);
   if (!name) fail("Give it a name, e.g. Rent");
   if (!BUDGET_KINDS[body.kind]) fail("Pick expense, insurance, savings or investment");
-  const b = { kind: body.kind, owner: person(doc, body.owner, "whose this is"), name, a: cents(body.a), from: month(body.from), once: !!body.once };
+  const b = { kind: body.kind, owner: person(doc, body.owner, "whose this is"), name, a: body.a === 0 || body.a === "0" ? 0 : cents(body.a), from: month(body.from), once: !!body.once };
+  // An amount of 0 is a line to fill in later, e.g. income tax.
   const note = str(body.note, 80); // e.g. "S$4,800 paid yearly in May"
   if (note) b.note = note;
   return b;

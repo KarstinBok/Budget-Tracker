@@ -1453,9 +1453,11 @@ function renderIncomeTab() {
 const PAY_GROUPS = [
   ["flex", "Outpatient GP, SP & flex benefit", /outpatient|\bgp\b|\bsp\b|specialist|flex/i],
   ["road", "Road rewards", /road/i],
-  ["sti", "Short-term bonus", /short[\s-]*term|\bsti\b|bonus/i],
-  ["basic", "Basic pay + allowance", /basic|allowance|salary|wage/i],
+  ["sti", "Short-term bonus", /short[\s-]*term|\bsti\b|incentive plan|bonus/i],
+  ["basic", "Basic pay + allowance", /basic|salary|wage|transport allowance|standby|on-call/i],
 ];
+// Lines such as overtime, a long service award or a tax allowance (Bravo Rewards) fit none
+// of the groups: they show as Other and are listed by name.
 const payGroupOf = (name) => PAY_GROUPS.find(([, , re]) => re.test(name))?.[0] ?? "other";
 let incomeYear = null; // the year picked, or null for the month being shown
 function renderIncomeYear() {
@@ -1733,7 +1735,7 @@ budgetForm.addEventListener("submit", async (e) => {
   e.preventDefault();
   const f = budgetForm.elements;
   const a = parseCents(f.amount.value);
-  if (!(a > 0)) return toast("Enter an amount, e.g. 50");
+  if (!(a >= 0)) return toast("Enter an amount, e.g. 50 (0 to fill in later)");
   const body = { kind: budgetKind(), name: f.name.value, a, note: f.note.value, once: budgetOnce(), from: budgetFrom(),
     owner: budgetForm.querySelector('input[name="budgetOwner"]:checked')?.value ?? "" };
   const ok = editingBudget
@@ -1804,7 +1806,7 @@ incomeForm.addEventListener("submit", async (e) => {
   e.preventDefault();
   const f = incomeForm.elements;
   const a = parseCents(f.amount.value);
-  if (!(a > 0)) return toast("Enter an amount, e.g. 50");
+  if (!(a >= 0)) return toast("Enter an amount, e.g. 50 (0 to fill in later)");
   const pick = (n) => incomeForm.querySelector(`input[name="${n}"]:checked`)?.value ?? "";
   const body = { date: f.date.value, a, source: pick("incomeSource"), owner: pick("incomeOwner"), account: pick("incomeAccount"), from: f.from.value, note: f.note.value };
   const ok = editingIncome

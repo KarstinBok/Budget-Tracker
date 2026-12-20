@@ -3428,6 +3428,10 @@ export default {
   "changelog": [
     {
       "date": "2026-12-20",
+      "summary": "💰 Income: payslip groups match the real line names (PRD Service Incentive Plan as short-term bonus; overtime, long service award and Bravo tax allowance as Other), and a fixed line can be S$0 to fill in later, e.g. income tax."
+    },
+    {
+      "date": "2026-12-20",
       "summary": "📅 Income by year: gross pay split into basic pay + allowance, road rewards, short-term bonus, outpatient GP/SP & flex benefit, and other pay listed by name."
     },
     {
