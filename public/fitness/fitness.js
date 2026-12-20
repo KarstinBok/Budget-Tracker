@@ -1382,16 +1382,14 @@ function openWorkout({ repeat = null, edit = null } = {}) {
   if (wo.startedAt) keepAwake(true);
 }
 
+// Last time's sets, feel and notes are shown elsewhere in the app, so the
+// exercise card only offers to copy them while its sets are still empty.
 function lastHint(i) {
   const x = wo.items[i];
   const last = x.name.trim() && lastTime(x.name);
   if (!last) return "";
   const empty = x.cardio ? CARDIO_KEYS.every((k) => x.cardio[k] === "") : x.sets.every((s) => s.reps === "" && s.kg === "");
-  const entry = exerciseHistory().get(exKey(x.name))?.entries.find((e) => e.workout.id === last.workout.id);
-  const f = FEELS[entry?.feel];
-  const notes = [f && `<b>${f.emoji} Felt ${f.name.toLowerCase()} → ${f.next}</b>`, entry?.comment && `📝 ${esc(entry.comment)}`, last.workout.note && `🗒 ${esc(last.workout.note)}`].filter(Boolean);
-  return `Last time (${fmtDay(last.workout.date)}): ${esc(itemText(last))}${empty ? ` <button type="button" class="link-btn" data-wo-same="${i}">Same again</button>` : ""}`
-    + notes.map((n) => `<span class="wo-last-note">${n}</span>`).join("");
+  return empty ? `<button type="button" class="link-btn" data-wo-same="${i}">Same as last time</button>` : "";
 }
 
 function renderWoNav() {
