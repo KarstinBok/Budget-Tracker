@@ -219,6 +219,8 @@ const describeInvestment = (i) => `${i.owner}'s ${money(i.a)} into ${i.where || 
 const YM_RE = /^\d{4}-\d{2}$/;
 const BUDGET_KINDS = { fixed: "fixed expense", insurance: "insurance", saving: "savings", investment: "investment plan" };
 const MAX_BUDGET = 300;
+// What an insurance line covers, to group the 🛡️ Insurance list.
+const INSURANCE_CATS = ["life", "ci", "hospital", "accident", "ltc", "other"];
 
 function month(value) {
   const m = str(value, 7);
@@ -235,6 +237,7 @@ function readBudget(doc, body) {
   // An amount of 0 is a line to fill in later, e.g. income tax.
   const note = str(body.note, 80); // e.g. "S$4,800 paid yearly in May"
   if (note) b.note = note;
+  if (b.kind === "insurance" && INSURANCE_CATS.includes(body.cat)) b.cat = body.cat;
   return b;
 }
 

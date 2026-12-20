@@ -141,7 +141,7 @@ Version 1.0.0 · Last updated 2026-12-20 · 220 features
   Files: `public/daily/daily.js`, `public/daily/index.html`, `server/functions/daily.mjs` · Added: 2026-11-12
 - **Income by year and payslips** (`live`, user, fullstack) — 📅 The year's take-home and gross pay, split by payslip line into basic pay + allowance, road rewards, short-term bonus and outpatient GP, SP & flex benefit (anything else is listed by name as Other), your and your employer's CPF and overtime with a row per month; pay can carry payslip details (earnings, deductions, CPF), shown when it's tapped. _Note: Payslip details are added by Claude through addIncome/updateIncome._
   Files: `public/daily/daily.js`, `server/functions/daily.mjs` · Added: 2026-12-09
-- **Income, fixed expenses and surplus** (`live`, user, fullstack) — 💰 Income view: each person's income for the month and their fixed lines in four kinds — 🏠 expenses, 🛡️ insurance, 🐷 savings and 📈 investment plans (monthly or one-off, with an optional note such as when a yearly premium is paid) — with a surplus calculator: income − fixed − insurance − savings − plans − investments − everyday spending. Investment plans also count in 📈 Invest and the long-term goal.
+- **Income, fixed expenses and surplus** (`live`, user, fullstack) — 💰 Income view: each person's income for the month and their fixed lines in four kinds — 🏠 expenses, 🛡️ insurance (grouped by what it covers: life, critical illness, hospital, accident, long-term care), 🐷 savings and 📈 investment plans (monthly or one-off, with an optional note such as when a yearly premium is paid) — with a surplus calculator: income − fixed − insurance − savings − plans − investments − everyday spending. Investment plans also count in 📈 Invest and the long-term goal.
   Files: `public/daily/daily.js`, `public/daily/index.html`, `server/functions/daily.mjs` · Added: 2026-11-15
 - **Insurance plans** (`live`, user, fullstack) — Add and edit plans: type, status, insurer, policy no., whose (or Joint), monthly/yearly cost (each fills in the other), frequency, paid with (including cards from Everyday expenses), payment term, cover until, sum assured, what it covers, agent and a link. Filter by person.
   Files: `public/insurance/insurance.js`, `public/insurance/index.html`, `server/functions/insurance.mjs` · Added: 2026-11-09
@@ -515,6 +515,7 @@ Version 1.0.0 · Last updated 2026-12-20 · 220 features
   Files: `server/functions/trip.mjs`
 
 ## Changelog
+- 2026-12-20 — 💰 Income: insurance lines have a type (life, critical illness, hospital, accident, long-term care) and the 🛡️ Insurance list is grouped by it, with a total per group.
 - 2026-12-20 — 💰 Income: payslip groups match the real line names (PRD Service Incentive Plan as short-term bonus; overtime, long service award and Bravo tax allowance as Other), and a fixed line can be S$0 to fill in later, e.g. income tax.
 - 2026-12-20 — 📅 Income by year: gross pay split into basic pay + allowance, road rewards, short-term bonus, outpatient GP/SP & flex benefit, and other pay listed by name.
 - 2026-12-20 — 🏋️ Workout in progress: a finished exercise folds down to one line (tap to open it again); its card no longer repeats last time's sets, feel and notes.

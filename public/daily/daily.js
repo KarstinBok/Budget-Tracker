@@ -1351,6 +1351,10 @@ function updateCardUI() {
 
 const BUDGET_KINDS = { fixed: ["🏠", "fixed expense", "Fixed expenses"], insurance: ["🛡️", "insurance", "Insurance"],
   saving: ["🐷", "savings", "Savings"], investment: ["📈", "investment plan", "Investment plans"] };
+// What an insurance line covers; the 🛡️ Insurance list is grouped by it, in this order.
+const INSURANCE_CATS = [["life", "🏛️", "Life"], ["ci", "🎗️", "Critical illness"], ["hospital", "🏥", "Hospital"],
+  ["accident", "🩹", "Accident"], ["ltc", "🧓", "Long-term care"], ["other", "🛡️", "Other insurance"]];
+const insuranceCat = (b) => INSURANCE_CATS.find((c) => c[0] === b.cat) ?? INSURANCE_CATS.at(-1);
 // A fixed expense or savings line counts every month from `from` (until `to`, if stopped),
 // or only in its own month when `once`.
 const budgetApplies = (b, ym) => (b.once ? b.from === ym : b.from <= ym && (!b.to || ym <= b.to));
@@ -1438,7 +1442,11 @@ function renderIncomeTab() {
   $("#incomeList").innerHTML = incomes.map(incomeRow).join("") || empty(`No income ${month === now ? "this month" : `in ${monthName(month)}`} yet.`);
   $("#fixedList").innerHTML = fixedL.map(budgetRow).join("") || empty("No fixed expenses yet.");
   $("#savingList").innerHTML = savingL.map(budgetRow).join("") || empty("No savings yet.");
-  $("#insuranceList").innerHTML = insuranceL.map(budgetRow).join("") || empty("No insurance yet.");
+  // Insurance grouped by what it covers, each group with its monthly total.
+  $("#insuranceList").innerHTML = INSURANCE_CATS.map(([id, e, n]) => {
+    const l = insuranceL.filter((b) => insuranceCat(b)[0] === id);
+    return l.length ? `<li class="tx-none small budget-group"><span>${e} ${esc(n)}</span><span>${money(sum(l))} a month</span></li>${l.map(budgetRow).join("")}` : "";
+  }).join("") || empty("No insurance yet.");
   $("#investmentList").innerHTML = investL.map(budgetRow).join("") || empty("No investment plans yet.");
   for (const [id, l] of [["#fixedList", fixedL], ["#insuranceList", insuranceL], ["#savingList", savingL], ["#investmentList", investL]]) {
     if (l.length > 1) $(id).insertAdjacentHTML("beforeend", `<li class="tx-none muted small budget-total">Total <b>${money(sum(l))}</b> a month</li>`);
@@ -1677,7 +1685,7 @@ function payslipHtml(p, net) {
 }
 
 function budgetRow(b) {
-  const [emoji] = BUDGET_KINDS[b.kind];
+  const emoji = b.kind === "insurance" ? insuranceCat(b)[1] : BUDGET_KINDS[b.kind][0];
   const short = (ym) => monthName(ym, { month: "short", year: "numeric" });
   const chips = [];
   if (filter === "all") chips.push(esc(b.owner));
@@ -1704,6 +1712,7 @@ function updateBudgetDlg() {
   $("#budgetSubmit").textContent = editingBudget ? "Save" : "Add";
   $("#budgetOnceLabel").textContent = `Only ${monthName(from, { month: "short", year: "numeric" })}`;
   const to = editingBudget?.to;
+  $("#budgetCatWrap").hidden = budgetKind() !== "insurance";
   $("#budgetFromNote").textContent = budgetOnce() ? `Counts in ${name(from)} only.`
     : `Counts every month from ${name(from)}${to && !budgetOnce() ? ` until ${name(to)}` : " onwards"}.`;
 }
@@ -1720,6 +1729,8 @@ function openBudget(kind, item = null) {
   f.note.value = item?.note ?? "";
   chips("#budgetOwners", "budgetOwner", doc.people.map((p) => ({ value: p, label: esc(p) })),
     item?.owner ?? (filter !== "all" ? filter : me() ?? doc.people[0]));
+  chips("#budgetCats", "budgetCat", INSURANCE_CATS.map(([id, e, n]) => ({ value: id, label: `<span class="emoji">${e}</span>${esc(n)}` })),
+    item?.kind === "insurance" ? insuranceCat(item)[0] : "life");
   $("#budgetDelete").hidden = !item;
   // Stopping keeps a monthly line in the months before this one.
   const canStop = item && !item.once && item.from < month && (!item.to || item.to >= month);
@@ -1737,7 +1748,8 @@ budgetForm.addEventListener("submit", async (e) => {
   const a = parseCents(f.amount.value);
   if (!(a >= 0)) return toast("Enter an amount, e.g. 50 (0 to fill in later)");
   const body = { kind: budgetKind(), name: f.name.value, a, note: f.note.value, once: budgetOnce(), from: budgetFrom(),
-    owner: budgetForm.querySelector('input[name="budgetOwner"]:checked')?.value ?? "" };
+    owner: budgetForm.querySelector('input[name="budgetOwner"]:checked')?.value ?? "",
+    cat: budgetForm.querySelector('input[name="budgetCat"]:checked')?.value ?? "" };
   const ok = editingBudget
     ? await sync.runOp({ op: "updateBudget", id: editingBudget.id, ...body }, `Saved ${body.name}`)
     : await sync.runOp({ op: "addBudget", ...body }, `Added ${body.name}`);

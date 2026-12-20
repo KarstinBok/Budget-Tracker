@@ -775,7 +775,7 @@ export default {
       "id": "daily-income-month",
       "name": "Income, fixed expenses and surplus",
       "category": "Frontend — UI & Interactions",
-      "description": "💰 Income view: each person's income for the month and their fixed lines in four kinds — 🏠 expenses, 🛡️ insurance, 🐷 savings and 📈 investment plans (monthly or one-off, with an optional note such as when a yearly premium is paid) — with a surplus calculator: income − fixed − insurance − savings − plans − investments − everyday spending. Investment plans also count in 📈 Invest and the long-term goal.",
+      "description": "💰 Income view: each person's income for the month and their fixed lines in four kinds — 🏠 expenses, 🛡️ insurance (grouped by what it covers: life, critical illness, hospital, accident, long-term care), 🐷 savings and 📈 investment plans (monthly or one-off, with an optional note such as when a yearly premium is paid) — with a surplus calculator: income − fixed − insurance − savings − plans − investments − everyday spending. Investment plans also count in 📈 Invest and the long-term goal.",
       "audience": "user",
       "status": "live",
       "layer": "fullstack",
@@ -3426,6 +3426,10 @@ export default {
     }
   ],
   "changelog": [
+    {
+      "date": "2026-12-20",
+      "summary": "💰 Income: insurance lines have a type (life, critical illness, hospital, accident, long-term care) and the 🛡️ Insurance list is grouped by it, with a total per group."
+    },
     {
       "date": "2026-12-20",
       "summary": "💰 Income: payslip groups match the real line names (PRD Service Incentive Plan as short-term bonus; overtime, long service award and Bravo tax allowance as Other), and a fixed line can be S$0 to fill in later, e.g. income tax."

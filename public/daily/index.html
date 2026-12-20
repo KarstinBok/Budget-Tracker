@@ -108,7 +108,7 @@
 
     <section class="panel" data-view="income">
       <div class="panel-head">
-        <div><h2>🛡️ Insurance</h2><p class="muted small">Insurance premiums, as a monthly amount. A premium paid once a year counts as a twelfth each month.</p></div>
+        <div><h2>🛡️ Insurance</h2><p class="muted small">Insurance premiums, as a monthly amount, grouped by what they cover. A premium paid once a year counts as a twelfth each month.</p></div>
         <div class="head-actions"><button class="btn" type="button" data-add-budget="insurance">＋ Add insurance</button></div>
       </div>
       <ul class="tx-card" id="insuranceList"></ul>
@@ -116,7 +116,7 @@
 
     <section class="panel" data-view="income">
       <div class="panel-head">
-        <div><h2>🐷 Savings</h2><p class="muted small">What you set aside each month. Savings come out before anything goes to the surplus.</p></div>
+        <div><h2>🐷 Savings</h2><p class="muted small">What you set aside each month, including savings plans and endowments. Savings come out before anything goes to the surplus.</p></div>
         <div class="head-actions"><button class="btn" type="button" data-add-budget="saving">＋ Add savings</button></div>
       </div>
       <ul class="tx-card" id="savingList"></ul>
@@ -397,6 +397,10 @@
           <label><input type="radio" name="budgetKind" value="saving" /><span>🐷 Savings</span></label>
           <label><input type="radio" name="budgetKind" value="investment" /><span>📈 Investment</span></label>
         </div>
+      </fieldset>
+      <fieldset class="cat-pick" id="budgetCatWrap" hidden>
+        <legend>What it covers</legend>
+        <div class="cat-choices" id="budgetCats" role="radiogroup" aria-label="What it covers"></div>
       </fieldset>
       <label>Name <input name="name" maxlength="40" required autocomplete="off" placeholder="e.g. Rent, Phone bill, Emergency fund" /></label>
       <label>Amount a month (S$) <input name="amount" inputmode="decimal" autocomplete="off" placeholder="0.00" required /></label>

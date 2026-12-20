@@ -1927,6 +1927,7 @@ dialog .wo-cardio label { font-size: 0.82rem; }
 .seg-wrap { flex-wrap: wrap; }
 .tx-icon.insurance { --c: var(--warn); } .tx-icon.investment { --c: var(--good); }
 .budget-total { font-weight: 700; border-top: 2px solid var(--border); }
+.budget-group { display: flex; justify-content: space-between; gap: 8px; font-weight: 700; color: var(--muted); }
 .history-verdict { margin: 0 0 12px; padding: 10px 12px; border-radius: 10px; background: var(--surface-2); line-height: 1.45; }
 .history-table small { display: block; font-size: 0.72rem; font-weight: 400; color: var(--muted); }
 .history-table .neg { color: var(--accent); }
