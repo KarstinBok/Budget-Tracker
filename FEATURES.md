@@ -1,5 +1,5 @@
 # Life Kalicc — Feature Log
-Version 1.0.0 · Last updated 2026-12-20 · 220 features
+Version 1.0.0 · Last updated 2026-12-21 · 220 features
 
 <!-- Generated from public/data/features.js by `npm run features:md`. Don't edit by hand. -->
 
@@ -117,7 +117,7 @@ Version 1.0.0 · Last updated 2026-12-20 · 220 features
   Files: `public/daily/daily.js`, `public/daily/index.html`, `server/functions/daily.mjs` · Added: 2026-11-06
 - **Expenses summary chart** (`live`, user, frontend) — 📊 Summary with an SVG donut by category and category rows.
   Files: `public/daily/daily.js` · Added: 2026-11-06
-- **Favourite and recent foods** (`live`, user, fullstack) — Per-person favourites shown first when adding food, ordered by how often they're logged, then foods either person logged before (shared, marked with whose they were). A favourite is a copy, so it stays when the original log is deleted. _Note: Most-logged-first since 2026-11-15; recent foods shared between both people since 2026-12-09._
+- **Favourite and recent foods** (`live`, user, fullstack) — Per-person favourites shown first when adding food, ordered by how often they're logged, then foods either person logged before (shared, marked with whose they were). A favourite is a copy, so it stays when the original log is deleted. 🗑 takes a food off the recent list (shared, not the diary) until it is logged again. _Note: Most-logged-first since 2026-11-15; recent foods shared between both people since 2026-12-09; 🗑 to remove repeats from the recent list since 2026-12-21._
   Files: `public/fitness/fitness.js`, `server/functions/fitness.mjs` · Added: 2026-11-10
 - **Feature log** (`live`, user, frontend) — This list: every feature of the app by category, with search, status and layer filters, technical details and a changelog, read from one data file.
   Files: `public/data/features.js`, `public/settings/feature-log.js`, `public/settings/index.html` · Added: 2026-12-12

@@ -69,6 +69,10 @@ export function defaultDoc() {
     // Favourites: foods a person logs often, shown first when adding food (a copy of the
     // food, so it stays when the log it came from is deleted): { id, person, ...food, by, t }
     favourites: [],
+    // Foods taken off the 🕒 Logged recently list (shared): { key, by, t }, key being
+    // "name|amount" in lower case without spaces, as the page matches foods. Only logs from
+    // before t are hidden, so logging the food again brings it back.
+    hiddenRecent: [],
     log: [],
   };
 }
@@ -82,6 +86,7 @@ export function normalize(doc) {
   doc.toilet ??= [];
   doc.water ??= [];
   doc.favourites ??= [];
+  doc.hiddenRecent ??= [];
   doc.workouts ??= [];
   doc.woDrafts ??= {};
   doc.strava ??= {};
@@ -463,6 +468,16 @@ export function applyOp(doc, body, by) {
       if (!f) return null;
       doc.favourites = doc.favourites.filter((x) => x !== f);
       return `removed ${f.name} from ${f.person}'s favourites`;
+    }
+
+    case "hideRecent": {
+      const name = str(body.name, 200).trim();
+      if (!name) fail("Name the food");
+      const norm = (s) => s.toLowerCase().replace(/\s+/g, "");
+      const key = `${norm(name)}|${norm(str(body.amount ?? "", 200))}`;
+      doc.hiddenRecent = doc.hiddenRecent.filter((h) => h.key !== key).slice(-499);
+      doc.hiddenRecent.push({ key, by, t: Date.now() });
+      return `removed ${name} from recent foods`;
     }
 
     case "saveLibraryFood": {

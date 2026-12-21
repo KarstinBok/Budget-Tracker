@@ -696,6 +696,7 @@ const pickRow = (f, kind) => {
         ${f.ingredients?.length ? `<ul>${f.ingredients.map((i) => `<li>${esc(i.name)}${i.grams ? ` · ${r1(i.grams)} g` : ""} · ${fmt(i.kcal)} kcal</li>`).join("")}</ul>` : ""}
         ${f.recipe ? `<p>${esc(f.recipe).replace(/\n/g, "<br>")}</p>` : ""}</details>` : ""}</div>
     <div class="item-amt">${fmt(f.kcal)}</div>
+    ${kind === "recent" ? `<button type="button" class="icon-btn" data-hide-recent title="Remove from recent foods" aria-label="Remove ${esc(f.name)} from recent foods">🗑</button>` : ""}
     ${kind === "saved" ? `<button type="button" class="icon-btn" data-del-saved="${esc(f.id)}" title="Remove from recipes" aria-label="Remove ${esc(f.name)} from recipes">🗑</button>` : ""}
     <span class="recent-add" aria-hidden="true">＋</span></li>`;
 };
@@ -713,10 +714,13 @@ function renderRecent() {
   const used = (f) => uses.get(norm(f.name)) ?? 0;
   const favs = favouritesOf().filter(match).sort((a, b) => used(b) - used(a) || a.name.localeCompare(b.name));
   const seen = new Set(favouritesOf().map(foodKey));
+  // Foods removed with 🗑 stay off the list until someone logs them again.
+  const hidden = new Map((doc.hiddenRecent ?? []).map((h) => [h.key, h.t]));
   const list = [];
   for (const f of [...doc.foods].sort((a, b) => b.t - a.t)) {
     const key = foodKey(f);
     if (seen.has(key) || !match(f)) continue;
+    if (f.t <= (hidden.get(key) ?? 0)) { seen.add(key); continue; }
     seen.add(key);
     list.push(f);
     if (list.length >= 40) break;
@@ -758,6 +762,13 @@ async function onFoodListClick(e) {
     : doc.foods.find((x) => x.id === li.dataset.recent);
   if (!f) return;
   if (e.target.closest("[data-star]")) return toggleFavourite(f);
+  if (e.target.closest("[data-hide-recent]")) {
+    if (confirm(`Remove ${f.name} from recent foods? It stays in the diary, and comes back here if it's logged again.`)) {
+      await sync.runOp({ op: "hideRecent", name: f.name, amount: f.amount ?? "" }, `Removed ${f.name} from recent foods`);
+      renderRecent();
+    }
+    return;
+  }
   if (e.target.closest("[data-del-saved]")) {
     if (confirm(`Remove ${f.name} from recipes?`)) {
       await sync.runOp({ op: "deleteLibraryFood", id: f.id }, `Removed ${f.name}`);

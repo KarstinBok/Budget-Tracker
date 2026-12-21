@@ -27,7 +27,7 @@ export const CATEGORIES = [
 export default {
   "app": "Life Kalicc",
   "version": "1.0.0",
-  "lastUpdated": "2026-12-20",
+  "lastUpdated": "2026-12-21",
   "stack": {
     "framework": "Static HTML + vanilla JavaScript ES modules (no front-end build)",
     "language": "JavaScript (ES modules); Java for the Android wrapper",
@@ -600,7 +600,7 @@ export default {
       "id": "fitness-favourites",
       "name": "Favourite and recent foods",
       "category": "Frontend — UI & Interactions",
-      "description": "Per-person favourites shown first when adding food, ordered by how often they're logged, then foods either person logged before (shared, marked with whose they were). A favourite is a copy, so it stays when the original log is deleted.",
+      "description": "Per-person favourites shown first when adding food, ordered by how often they're logged, then foods either person logged before (shared, marked with whose they were). A favourite is a copy, so it stays when the original log is deleted. 🗑 takes a food off the recent list (shared, not the diary) until it is logged again.",
       "audience": "user",
       "status": "live",
       "layer": "fullstack",
@@ -609,7 +609,7 @@ export default {
         "server/functions/fitness.mjs"
       ],
       "addedOn": "2026-11-10",
-      "notes": "Most-logged-first since 2026-11-15; recent foods shared between both people since 2026-12-09."
+      "notes": "Most-logged-first since 2026-11-15; recent foods shared between both people since 2026-12-09; 🗑 to remove repeats from the recent list since 2026-12-21."
     },
     {
       "id": "settings-feature-log",
