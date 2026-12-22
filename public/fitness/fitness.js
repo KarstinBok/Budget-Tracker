@@ -12,7 +12,7 @@ import {
   launchAction, returnHomeAfter, checkIdentity, inAndroidApp, sendBeaconJson, postJson
 } from "/common.js";
 import { dayTargets, exerciseAddsBack, fitnessTargets, hrKcal, latestWeightOf, typeEmojis, typeIcon, weekBalance, weekNote, weighInsOf, WORKOUT_TYPES, workoutDay } from "/calc.js";
-import { cleanName, fromPer100, nameKey, per100Of, portionOf, scaleIngredients, toPer100, uniqueFoods, weightOf } from "/fitness/per100.js";
+import { cleanName, fromPer100, nameKey, per100Of, pieceOf, pieceWord, piecesIn, portionOf, scaleIngredients, toPer100, uniqueFoods, weightOf } from "/fitness/per100.js";
 
 const MEALS = [
   { id: "breakfast", name: "Breakfast", emoji: "🌅" },
@@ -673,34 +673,85 @@ const sameAgain = (f) => {
 };
 const per100Text = (n) => `${fmt(n.kcal)} kcal · P ${g(n.p)} · C ${g(n.c)} · F ${g(n.f)}`;
 
-// How much of a food: grams (or ml), worked out from its benchmark per 100 g. onLog(food) logs
-// it and says whether that worked.
+// What one piece of a food weighs, and the log or saved food that says so: the food itself, or
+// the same food logged or saved before with its pieces (newest first). { piece, from } or null.
+function pieceFrom(f) {
+  const same = [f, ...[...doc.foods].sort((a, b) => b.t - a.t), ...(doc.library ?? []), ...favouritesOf()]
+    .filter((x) => x === f || nameKey(x) === nameKey(f));
+  const from = same.find(pieceOf);
+  if (!from) return null;
+  const piece = pieceOf(from);
+  // Name the portion it was first worked out from ("1 pack (7 pieces)"), not a later log that carried it.
+  const first = same.findLast((x) => !x.pieceG && pieceOf(x)?.g === piece.g);
+  return { piece, from: first ?? from };
+}
+// A logged or saved food in a few words: "1 pack (7 pieces), 31 g, logged Sat, Dec 20".
+const logText = (x) => [x.amount, weightOf(x) ? `${fmt(weightOf(x).size)} ${weightOf(x).unit}` : "", x.date ? `logged ${fmtDay(x.date)}` : "saved"]
+  .filter(Boolean).join(", ");
+
+// How much of a food: grams (or ml), worked out from its benchmark per 100 g, or pieces (crackers
+// in a pack, dumplings) for a food whose piece weight is known from how it was logged before, or
+// from how many pieces were in a portion logged before. onLog(food) logs it and says whether
+// that worked.
 let portion = null;
 const portionForm = $("#portionForm");
 function openPortion(food, onLog) {
   const f = weighed(food);
   const w = weightOf(f);
-  portion = { f, w, onLog };
+  const pf = w?.unit === "g" ? pieceFrom(f) : null;
+  portion = { f, w, onLog, piece: pf?.piece ?? null, from: pf?.from ?? null };
   $("#portionTitle").textContent = w ? cleanName(f.name) : f.name;
   $("#portionBase").textContent = w ? `Per 100 ${w.unit}: ${per100Text(per100Of(f))}` : `${f.amount || "1 portion"}: ${per100Text(f)}`;
-  $("#portionSizeRow").hidden = !w;
   $("#portionNoWeight").hidden = !!w;
   $("#portionSizeLabel").textContent = w ? `How many ${w.unit === "ml" ? "ml" : "grams"}?` : "";
+  $("#portionUnits").hidden = w?.unit !== "g";
   const el = portionForm.elements;
   el.size.value = w ? r1(w.size) : "";
   el.x.value = "1";
   el.weight.value = "";
-  renderPortion();
+  el.pack.value = "";
+  el.pieces.value = String(piecesIn(f)?.n ?? 1);
+  el.unit.value = portion.piece ? "pc" : "g";
+  showPortionUnit();
   $("#portionDlg").showModal();
-  const first = w ? el.size : el.x;
+  focusPortion();
+}
+const byPiece = () => !$("#portionUnits").hidden && portionForm.elements.unit.value === "pc";
+function focusPortion() {
+  const el = portionForm.elements;
+  const first = !portion.w ? el.x : !byPiece() ? el.size : portion.piece ? el.pieces : el.pack;
   first.focus();
   first.select();
+}
+function showPortionUnit() {
+  const { f, w, piece, from } = portion;
+  const pc = byPiece();
+  $("#portionSizeRow").hidden = !w || pc;
+  $("#portionPieceRow").hidden = !pc;
+  $("#portionPackRow").hidden = !pc || !!piece;
+  const word = piece?.word ?? "piece";
+  $("#portionPcTab").textContent = piece && word !== "piece" ? `${pieceWord(word, 2)[0].toUpperCase()}${pieceWord(word, 2).slice(1)}` : "Pieces";
+  $("#portionPieceLabel").textContent = `How many ${pieceWord(word, 2)}?`;
+  if (pc && !piece) $("#portionPackLabel").textContent = `How many pieces were in the ${logText(f)}?`;
+  renderPortion();
+}
+// The piece weight to use: known, or worked out from the pieces typed for the portion logged before.
+function portionPiece() {
+  if (portion.piece) return portion.piece;
+  const n = num(portionForm.elements.pack.value);
+  return n > 0 && n <= 1000 ? { g: Math.round((portion.w.size / n) * 100) / 100, word: "piece" } : null;
 }
 // The food as typed in the dialog, or null while the amount isn't a number.
 function portionFood() {
   const { f, w } = portion;
   const v = (k) => num(portionForm.elements[k].value);
-  if (w) return v("size") > 0 && v("size") <= 10000 ? { ...portionOf(f, v("size")), source: "recent" } : null;
+  if (w && byPiece()) {
+    const piece = portionPiece();
+    const n = v("pieces");
+    if (!piece || !(n > 0) || n * piece.g > 10000) return null;
+    return { ...portionOf(f, n * piece.g, { pieces: n, piece }), source: "recent" };
+  }
+  if (w) return v("size") > 0 && v("size") <= 10000 ? { ...portionOf(f, v("size"), { piece: portion.piece }), source: "recent" } : null;
   const x = v("x");
   if (!(x > 0 && x <= 100)) return null;
   const typed = portionForm.elements.weight.value.trim();
@@ -710,9 +761,17 @@ function portionFood() {
 }
 function renderPortion() {
   const food = portionFood();
+  const pc = byPiece();
   $("#portionSubmit").disabled = !food;
-  $("#portionCalc").textContent = food ? `= ${per100Text(food)}` : "Enter how much you had.";
+  $("#portionCalc").textContent = food ? `= ${pc ? `${fmt(food.grams)} g · ` : ""}${per100Text(food)}` : pc && !portionPiece() ? "" : "Enter how much you had.";
+  const piece = pc && portionPiece();
+  $("#portionPieceNote").textContent = !pc ? ""
+    : piece ? `1 ${piece.word} ≈ ${r1(piece.g)} g, worked out from the ${logText(portion.piece ? portion.from : portion.f)}.`
+      : "Count the pieces in the portion logged before, once, and from then on this food can be logged by the piece.";
 }
+portionForm.addEventListener("change", (e) => {
+  if (e.target.name === "unit") { showPortionUnit(); focusPortion(); }
+});
 portionForm.addEventListener("input", renderPortion);
 portionForm.addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -740,7 +799,7 @@ const pickRow = (f, kind) => {
   return `<li data-${kind}="${esc(f.id)}" role="button" tabindex="0">
     <button type="button" class="star-btn${fav ? " on" : ""}" data-star title="${fav ? "Remove from favourites" : "Add to favourites"}" aria-label="${fav ? "Remove" : "Add"} ${esc(f.name)} ${fav ? "from" : "to"} favourites" aria-pressed="${fav}">${fav ? "★" : "☆"}</button>
     <div class="item-main"><span class="item-note"><b>${esc(w ? cleanName(f.name) : f.name)}</b></span>
-      <span class="item-meta">${kind === "recent" && f.person && f.person !== who ? `${esc(f.person)}'s · ` : ""}${!w && f.amount ? `${esc(f.amount)} · ` : ""}P ${g(n.p)} · C ${g(n.c)} · F ${g(n.f)}${w ? ` · ${kind === "saved" ? "serving" : "last"} ${fmt(w.size)} ${w.unit}` : ""}</span>
+      <span class="item-meta">${kind === "recent" && f.person && f.person !== who ? `${esc(f.person)}'s · ` : ""}${!w && f.amount ? `${esc(f.amount)} · ` : ""}P ${g(n.p)} · C ${g(n.c)} · F ${g(n.f)}${w ? ` · ${kind === "saved" ? "serving" : "last"} ${piecesIn(b) ? `${esc(b.amount)}, ` : ""}${fmt(w.size)} ${w.unit}` : ""}</span>
       ${kind === "saved" && (f.recipe || f.ingredients?.length) ? `<details class="saved-recipe"><summary>Recipe</summary>
         ${f.ingredients?.length ? `<ul>${f.ingredients.map((i) => `<li>${esc(i.name)}${i.grams ? ` · ${r1(i.grams)} g` : ""} · ${fmt(i.kcal)} kcal</li>`).join("")}</ul>` : ""}
         ${f.recipe ? `<p>${esc(f.recipe).replace(/\n/g, "<br>")}</p>` : ""}</details>` : ""}</div>
@@ -752,7 +811,7 @@ const pickRow = (f, kind) => {
 // ＋ on a food: logs the same amount as last time, without asking.
 const againButton = (f) => {
   const w = weightOf(f);
-  const what = `Log ${w ? `${fmt(w.size)} ${w.unit}` : f.amount || "1 portion"} of ${w ? cleanName(f.name) : f.name}`;
+  const what = `Log ${w && piecesIn(f) ? f.amount : w ? `${fmt(w.size)} ${w.unit}` : f.amount || "1 portion"} of ${w ? cleanName(f.name) : f.name}`;
   return `<button type="button" class="recent-add" data-again title="${esc(what)}" aria-label="${esc(what)}">＋</button>`;
 };
 
@@ -797,7 +856,7 @@ async function toggleFavourite(f) {
     // The same food may have been a favourite in several amounts.
     for (const x of favouritesOf().filter((x) => nameKey(x) === nameKey(f))) await sync.runOp({ op: "removeFavourite", id: x.id }, `Removed ${f.name} from favourites`);
   } else {
-    const keep = ["name", "amount", "kcal", "p", "c", "f", "fiber", "sugar", "sodium", "grams", "per100", "waterMl", "ref", "refName", "ingredients", "note"];
+    const keep = ["name", "amount", "kcal", "p", "c", "f", "fiber", "sugar", "sodium", "grams", "per100", "pieceG", "pieceName", "waterMl", "ref", "refName", "ingredients", "note"];
     await sync.runOp({ op: "addFavourite", person: who, food: Object.fromEntries(keep.filter((k) => f[k] !== undefined).map((k) => [k, f[k]])) }, `⭐ ${f.name} added to favourites`);
   }
   renderFoodLists();
@@ -958,7 +1017,7 @@ $("#editKeep").addEventListener("click", async () => {
   const f = editing;
   const same = (doc.library ?? []).find((x) => nameKey(x) === nameKey(f) && (weightOf(x) || norm(x.amount) === norm(f.amount)));
   if (same) return toast(`${f.name} is already in saved foods`);
-  const keep = ["name", "amount", "kcal", "p", "c", "f", "fiber", "sugar", "sodium", "grams", "per100", "waterMl", "ref", "refName", "ingredients", "note"];
+  const keep = ["name", "amount", "kcal", "p", "c", "f", "fiber", "sugar", "sodium", "grams", "per100", "pieceG", "pieceName", "waterMl", "ref", "refName", "ingredients", "note"];
   await sync.runOp({ op: "saveLibraryFood", ...Object.fromEntries(keep.filter((k) => f[k] !== undefined).map((k) => [k, f[k]])) }, `⭐ Saved ${f.name}`);
 });
 

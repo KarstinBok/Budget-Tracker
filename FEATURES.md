@@ -89,7 +89,7 @@ Version 1.0.0 · Last updated 2026-12-22 · 220 features
   Files: `public/fitness/fitness.js` · Added: 2026-12-11
 - **Add / edit / delete an expense** (`live`, user, fullstack) — Dialog with category buttons, an amount that accepts forms like "$12.5" or "S$ 12", date, note and Paid with. Tapping an expense edits or deletes it. The last category used is preselected.
   Files: `public/daily/daily.js`, `public/daily/index.html`, `server/functions/daily.mjs` · Added: 2026-11-06
-- **Add food** (`live`, user, frontend) — 🕒 Recent, 📖 Recipes and ✏️ Manual tabs. Every food is kept per 100 g (or 100 ml): tap it, enter the grams eaten and its calories, protein, carbs and fat are worked out; ＋ logs the same amount as last time. Manual takes numbers per 100 g or for the amount eaten. It logs to the meal that fits the time of day and the dialog stays open. _Note: One-tap logging without a Log food button since 2026-11-10; amounts worked out per 100 g since 2026-12-22 (public/fitness/per100.js). Foods logged without a weight go by portion until one is entered._
+- **Add food** (`live`, user, frontend) — 🕒 Recent, 📖 Recipes and ✏️ Manual tabs. Every food is kept per 100 g (or 100 ml): tap it, enter the grams eaten (or the pieces, for crackers in a pack and other foods eaten by the piece) and its calories, protein, carbs and fat are worked out; ＋ logs the same amount as last time. Manual takes numbers per 100 g or for the amount eaten. It logs to the meal that fits the time of day and the dialog stays open. _Note: One-tap logging without a Log food button since 2026-11-10; amounts worked out per 100 g since 2026-12-22 (public/fitness/per100.js). Foods logged without a weight go by portion until one is entered. By the piece since 2026-12-22: a piece's weight (pieceG) comes from the amount first logged, e.g. "1 pack (7 pieces)" of 31 g, or from the pieces counted in that portion once._
   Files: `public/fitness/fitness.js`, `public/fitness/index.html`, `public/fitness/per100.js` · Added: 2026-11-07
 - **Borrowed-card debts** (`live`, user, fullstack) — Paying a personal expense with the other person's card means owing them the whole amount; on a shared expense the card's owner counts as the payer.
   Files: `public/calc.js`, `server/functions/daily.mjs` · Added: 2026-11-07
@@ -323,7 +323,7 @@ Version 1.0.0 · Last updated 2026-12-22 · 220 features
   Files: `server/functions/mcp.mjs` · Added: 2026-12-03
 - **Tool: delete_workout** (`live`, user, backend) — Removes a workout and its calories from the diary. Inputs: id.
   Files: `server/functions/mcp.mjs` · Added: 2026-12-04
-- **Tool: find_saved_foods** (`live`, user, backend) — Searches the shared saved foods and recipes, and the foods logged before (one per food), with nutrition per 100 g. Inputs: query?
+- **Tool: find_saved_foods** (`live`, user, backend) — Searches the shared saved foods and recipes, and the foods logged before (one per food), with nutrition per 100 g, and what one piece weighs for foods eaten by the piece. Inputs: query?
   Files: `server/functions/mcp.mjs`, `public/fitness/per100.js` · Added: 2026-11-07
 - **Tool: gemini_nutrition** (`live`, user, backend) — Nutrition for described items and estimated grams from Gemini with Google Search; only offered when GEMINI_API_KEY is set.
   Files: `server/functions/mcp.mjs`, `server/lib/gemini.mjs` · Services: Google Gemini API · Env: `GEMINI_API_KEY` · Added: 2026-11-28
@@ -515,6 +515,7 @@ Version 1.0.0 · Last updated 2026-12-22 · 220 features
   Files: `server/functions/trip.mjs`
 
 ## Changelog
+- 2026-12-22 — 🍘 Food by the piece: foods like crackers in a pack can be logged in pieces as well as grams, worked out from the portion first logged (e.g. 1 pack of 7 pieces, 31 g).
 - 2026-12-22 — ⚖️ Food by weight: every food has its numbers per 100 g and is listed once; enter the grams eaten and the calories, protein, carbs and fat are worked out.
 - 2026-12-20 — 💰 Income: insurance lines have a type (life, critical illness, hospital, accident, long-term care) and the 🛡️ Insurance list is grouped by it, with a total per group.
 - 2026-12-20 — 💰 Income: payslip groups match the real line names (PRD Service Incentive Plan as short-term bonus; overtime, long service award and Bravo tax allowance as Other), and a fixed line can be S$0 to fill in later, e.g. income tax.

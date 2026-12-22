@@ -404,7 +404,7 @@ export default {
       "id": "fitness-add-food",
       "name": "Add food",
       "category": "Frontend — UI & Interactions",
-      "description": "🕒 Recent, 📖 Recipes and ✏️ Manual tabs. Every food is kept per 100 g (or 100 ml): tap it, enter the grams eaten and its calories, protein, carbs and fat are worked out; ＋ logs the same amount as last time. Manual takes numbers per 100 g or for the amount eaten. It logs to the meal that fits the time of day and the dialog stays open.",
+      "description": "🕒 Recent, 📖 Recipes and ✏️ Manual tabs. Every food is kept per 100 g (or 100 ml): tap it, enter the grams eaten (or the pieces, for crackers in a pack and other foods eaten by the piece) and its calories, protein, carbs and fat are worked out; ＋ logs the same amount as last time. Manual takes numbers per 100 g or for the amount eaten. It logs to the meal that fits the time of day and the dialog stays open.",
       "audience": "user",
       "status": "live",
       "layer": "frontend",
@@ -414,7 +414,7 @@ export default {
         "public/fitness/per100.js"
       ],
       "addedOn": "2026-11-07",
-      "notes": "One-tap logging without a Log food button since 2026-11-10; amounts worked out per 100 g since 2026-12-22 (public/fitness/per100.js). Foods logged without a weight go by portion until one is entered."
+      "notes": "One-tap logging without a Log food button since 2026-11-10; amounts worked out per 100 g since 2026-12-22 (public/fitness/per100.js). Foods logged without a weight go by portion until one is entered. By the piece since 2026-12-22: a piece's weight (pieceG) comes from the amount first logged, e.g. \"1 pack (7 pieces)\" of 31 g, or from the pieces counted in that portion once."
     },
     {
       "id": "daily-borrowed-card",
@@ -2103,7 +2103,7 @@ export default {
       "id": "mcp-tool-find-saved-foods",
       "name": "Tool: find_saved_foods",
       "category": "Backend — MCP / Agent Tools",
-      "description": "Searches the shared saved foods and recipes, and the foods logged before (one per food), with nutrition per 100 g. Inputs: query?",
+      "description": "Searches the shared saved foods and recipes, and the foods logged before (one per food), with nutrition per 100 g, and what one piece weighs for foods eaten by the piece. Inputs: query?",
       "audience": "user",
       "status": "live",
       "layer": "backend",
@@ -3428,6 +3428,10 @@ export default {
     }
   ],
   "changelog": [
+    {
+      "date": "2026-12-22",
+      "summary": "🍘 Food by the piece: foods like crackers in a pack can be logged in pieces as well as grams, worked out from the portion first logged (e.g. 1 pack of 7 pieces, 31 g)."
+    },
     {
       "date": "2026-12-22",
       "summary": "⚖️ Food by weight: every food has its numbers per 100 g and is listed once; enter the grams eaten and the calories, protein, carbs and fat are worked out."

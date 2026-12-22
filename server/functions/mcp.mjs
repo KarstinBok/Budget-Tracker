@@ -17,7 +17,7 @@ import { notifyChange } from "../lib/notify.mjs";
 import { FITNESS_KEY, MEALS, applyOp, defaultDoc, normalize } from "./fitness.mjs";
 import { DAILY_KEY, applyOp as applyDailyOp, defaultDoc as defaultDailyDoc, normalize as normalizeDaily } from "./daily.mjs";
 import { dayTargets, hrKcal, weekBalance, weekNote } from "../../public/calc.js";
-import { cleanName, per100Of, uniqueFoods, weightOf } from "../../public/fitness/per100.js";
+import { cleanName, per100Of, pieceOf, uniqueFoods, weightOf } from "../../public/fitness/per100.js";
 
 const SERVER = { name: "our-food-diary", version: "1.2.0" };
 const PROTOCOLS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
@@ -25,7 +25,7 @@ const TZ = "Asia/Singapore";
 
 const INSTRUCTIONS = `Karstin and Lilin's food & fitness diary (calories, macros, water, weight, exercise), shown in their app at ${SITE}/fitness/.
 When someone sends a photo or description of food to log:
-0. Check find_saved_foods first: their saved foods and home recipes, and every food logged before, with nutrition per 100 g. When the food is there, scale its per_100g to the grams eaten, log it under the same name (no weight or portion in the name) with grams and that per_100g, and skip the lookups.
+0. Check find_saved_foods first: their saved foods and home recipes, and every food logged before, with nutrition per 100 g. When the food is there, scale its per_100g to the grams eaten, log it under the same name (no weight or portion in the name) with grams and that per_100g, and skip the lookups. Foods eaten by the piece (crackers in a pack, dumplings, nuggets) have per_piece: for "3 crackers", grams = 3 × per_piece.grams, amount "3 pieces", and send piece_g. When logging a new food eaten by the piece, put the pieces in amount (e.g. "1 pack (7 pieces)") and send piece_g.
 1. Identify each dish and break it into ingredients. Estimate each ingredient's weight in grams from the photo's scale cues (a dinner plate is ~26 cm, a hawker plate ~23 cm, a rice bowl ~250 ml, a dessert spoon ~15 cm), counting pieces where you can, and include cooking oil and sauces.
 2. Look up nutrition per 100 g and scale it to each weight: lookup_usda for whole foods and cooked staples; lookup_open_food_facts for packaged products (by barcode if visible); web search for restaurant and chain items (the brand's published nutrition facts) and local dishes (e.g. Singapore HPB). A dish's totals are the sum of its ingredients.
 3. Show the person the breakdown (ingredients, grams, kcal, protein, carbs, fat, sources) and the totals, then log it with log_food to the right person, meal and date. If whose diary or which meal isn't clear, ask or infer from the time of day (Singapore time). Mention calories left for the day from the result.
@@ -81,6 +81,8 @@ const TOOLS = [
               name: { type: "string", description: "Short name, with brand or restaurant if known." },
               amount: { type: "string", description: "Portion in everyday words, e.g. \"1 plate\"." },
               grams: num("Weight of the portion in grams (ml for drinks)."),
+              piece_g: num("For a food eaten by the piece (crackers, biscuits, dumplings, nuggets): what one piece weighs in grams, so it can be logged by the piece later. Needs grams."),
+              piece_name: { type: "string", description: "The word for one piece if not \"piece\", e.g. \"cracker\" (optional)." },
               drink_ml: num("For a drink (tea, coffee, juice, milk, soft drink, soup…, not alcohol): the ml to count toward the day's water too. Leave out for food."),
               kcal: num("Calories for the portion."),
               per_100g: {
@@ -303,7 +305,7 @@ const TOOLS = [
   {
     name: "find_saved_foods",
     title: "Find saved foods",
-    description: "Search the foods and recipes Karstin and Lilin saved (saved) and the foods either of them logged before (logged, one per food), with nutrition per 100 g where the weight is known. Check here first, then log with log_food using per_100g scaled to the grams eaten.",
+    description: "Search the foods and recipes Karstin and Lilin saved (saved) and the foods either of them logged before (logged, one per food), with nutrition per 100 g where the weight is known, and per_piece (what one piece weighs) for foods eaten by the piece. Check here first, then log with log_food using per_100g scaled to the grams eaten (pieces × per_piece.grams for a food counted in pieces).",
     annotations: { readOnlyHint: true },
     inputSchema: { type: "object", properties: { query: { type: "string", description: "Part of the name; leave out to list all." } } },
   },
@@ -602,6 +604,7 @@ const foodFromTool = (f) => ({
   ref: f.source_url, refName: f.source, source: "claude",
   ...(f.per_100g ? { per100: { kcal: f.per_100g.kcal, p: f.per_100g.protein_g ?? 0, c: f.per_100g.carbs_g ?? 0, f: f.per_100g.fat_g ?? 0, fiber: f.per_100g.fiber_g, sugar: f.per_100g.sugar_g, sodium: f.per_100g.sodium_mg } } : {}),
   ...(Number(f.drink_ml) > 0 ? { waterMl: Math.round(Number(f.drink_ml)) } : {}),
+  ...(Number(f.piece_g) > 0 ? { pieceG: Number(f.piece_g), pieceName: f.piece_name } : {}),
   ingredients: (f.ingredients ?? []).map((g) => ({
     name: g.name, grams: g.grams, kcal: g.kcal, p: g.protein_g ?? 0, c: g.carbs_g ?? 0, f: g.fat_g ?? 0, url: g.source_url, source: g.source,
   })),
@@ -785,7 +788,8 @@ async function callTool(name, args = {}) {
       const match = (f) => !q || f.name.toLowerCase().includes(q);
       const per100 = (f) => {
         const n = per100Of(f);
-        return n ? { per_100g: { kcal: n.kcal, protein_g: n.p, carbs_g: n.c, fat_g: n.f, fiber_g: n.fiber, sugar_g: n.sugar, sodium_mg: n.sodium } } : {};
+        const piece = pieceOf(f);
+        return n ? { per_100g: { kcal: n.kcal, protein_g: n.p, carbs_g: n.c, fat_g: n.f, fiber_g: n.fiber, sugar_g: n.sugar, sodium_mg: n.sodium }, ...(piece ? { per_piece: { grams: piece.g, word: piece.word } } : {}) } : {};
       };
       const logged = uniqueFoods(doc.foods.filter(match)).slice(0, 40).map((f) => ({
         name: weightOf(f) ? cleanName(f.name) : f.name, ...per100(f),

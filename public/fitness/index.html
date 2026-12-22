@@ -275,7 +275,16 @@
     <form id="portionForm">
       <h2 id="portionTitle"></h2>
       <p class="muted small" id="portionBase"></p>
+      <div class="seg src-tabs" role="radiogroup" aria-label="Log it by" id="portionUnits" hidden>
+        <label><input type="radio" name="unit" value="g" /><span>Grams</span></label>
+        <label><input type="radio" name="unit" value="pc" /><span id="portionPcTab">Pieces</span></label>
+      </div>
       <label id="portionSizeRow"><span id="portionSizeLabel"></span> <input name="size" inputmode="decimal" autocomplete="off" /></label>
+      <div id="portionPieceRow" hidden>
+        <label id="portionPackRow"><span id="portionPackLabel"></span> <input name="pack" inputmode="decimal" autocomplete="off" placeholder="e.g. 7" /></label>
+        <label><span id="portionPieceLabel">How many pieces?</span> <input name="pieces" inputmode="decimal" autocomplete="off" /></label>
+        <p class="muted small" id="portionPieceNote"></p>
+      </div>
       <div id="portionNoWeight">
         <div class="row">
           <label>Portions <input name="x" inputmode="decimal" autocomplete="off" /></label>

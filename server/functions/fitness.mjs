@@ -43,6 +43,7 @@ export function defaultDoc() {
     profiles: { Karstin: defaultProfile(), Lilin: defaultProfile() },
     // { id, person, date, meal, name, amount, kcal, p, c, f, fiber?, sugar?, sodium?, grams?,
     //   per100? { kcal, p, c, f, … } (the benchmark per 100 g/ml it was worked out from, public/fitness/per100.js),
+    //   pieceG? + pieceName? (what one piece weighs, for foods logged by the piece),
     //   ref? + refName? (where the numbers came from), ingredients?: [{ name, grams, kcal, p, c, f, url?, source? }],
     //   source, by, t }
     foods: [],
@@ -150,6 +151,13 @@ function readFood(body) {
       const v = num(body.per100[k], { max, dp: 2, label: `${k === "kcal" ? "calories" : k} per 100 g`, optional: !["kcal", "p", "c", "f"].includes(k) });
       if (v !== null) food.per100[k] = v;
     }
+  }
+  // Eaten by the piece (crackers in a pack): what one piece weighs, and the word for a piece.
+  const pieceG = num(body.pieceG, { max: 5000, dp: 2, label: "piece weight", optional: true });
+  if (pieceG && grams) {
+    food.pieceG = pieceG;
+    const pieceName = str(body.pieceName, 20).toLowerCase();
+    if (pieceName && pieceName !== "piece") food.pieceName = pieceName;
   }
   // A drink: the ml that count toward the day's water too (logged as a linked water entry).
   const waterMl = num(body.waterMl, { max: 5000, label: "drink amount", optional: true });
@@ -274,8 +282,8 @@ export function applyOp(doc, body, by) {
       if (!old) fail("This food was deleted by someone else", 409);
       // Changing the numbers without a new benchmark drops the old one.
       const same = ["kcal", "p", "c", "f", "grams"].every((k) => body[k] === undefined || Number(body[k]) === Number(old[k] ?? 0));
-      const next = readFood({ per100: same ? old.per100 : undefined, grams: old.grams, ref: old.ref, refName: old.refName, ingredients: old.ingredients, waterMl: old.waterMl, ...body, source: old.source });
-      for (const k of ["fiber", "sugar", "sodium", "note", "grams", "per100", "ref", "refName", "ingredients", "waterMl"]) delete old[k];
+      const next = readFood({ per100: same ? old.per100 : undefined, grams: old.grams, pieceG: old.pieceG, pieceName: old.pieceName, ref: old.ref, refName: old.refName, ingredients: old.ingredients, waterMl: old.waterMl, ...body, source: old.source });
+      for (const k of ["fiber", "sugar", "sodium", "note", "grams", "per100", "pieceG", "pieceName", "ref", "refName", "ingredients", "waterMl"]) delete old[k];
       Object.assign(old, next, { meal: body.meal ? meal(body.meal) : old.meal, editedBy: by, editedAt: Date.now() });
       // Keep a drink's water entry in step with it.
       const w = doc.water.find((x) => x.foodId === old.id);
