@@ -12,6 +12,7 @@ import {
   launchAction, returnHomeAfter, checkIdentity, inAndroidApp, sendBeaconJson, postJson
 } from "/common.js";
 import { dayTargets, exerciseAddsBack, fitnessTargets, hrKcal, latestWeightOf, typeEmojis, typeIcon, weekBalance, weekNote, weighInsOf, WORKOUT_TYPES, workoutDay } from "/calc.js";
+import { cleanName, fromPer100, nameKey, per100Of, portionOf, scaleIngredients, toPer100, uniqueFoods, weightOf } from "/fitness/per100.js";
 
 const MEALS = [
   { id: "breakfast", name: "Breakfast", emoji: "🌅" },
@@ -552,7 +553,7 @@ function openFood(meal) {
   (foodForm.querySelector(`input[name="src"][value="${last}"]`) ?? foodForm.querySelector('input[name="src"]')).checked = true;
   $("#recentSearch").value = "";
   $("#recipeSearch").value = "";
-  for (const id of ["#mName", "#mAmount", "#mKcal", "#mP", "#mC", "#mF"]) $(id).value = "";
+  clearManual();
   $("#foodCancel").textContent = "Cancel";
   showSrc();
   renderReview();
@@ -649,14 +650,12 @@ function reviewItems(items, source) {
   }));
 }
 
-// One tap logs straight to the chosen meal (no Log button); the dialog stays open to add more.
-async function logNow(items, source, row) {
-  const foods = reviewItems(items, source).map(foodPayload);
+// Logs straight to the chosen meal; the dialog stays open to add more.
+async function logNow(food, row) {
   const meal = mealNow();
-  const mealName = MEALS.find((m) => m.id === meal).name.toLowerCase();
   row?.classList.add("adding");
-  const ok = await sync.runOp({ op: "addFoods", person: who, date: day, meal, foods },
-    `✅ Logged ${foods.length === 1 ? foods[0].name : `${foods.length} foods`} · ${fmt(sum(foods, "kcal"))} kcal to ${mealName}`);
+  const ok = await sync.runOp({ op: "addFoods", person: who, date: day, meal, foods: [food] },
+    `✅ Logged ${food.name}${food.grams ? ` · ${fmt(food.grams)} ${weightOf(food).unit}` : ""} · ${fmt(food.kcal)} kcal to ${MEALS.find((m) => m.id === meal).name.toLowerCase()}`);
   row?.classList.remove("adding");
   if (!ok) return false;
   row?.classList.add("added");
@@ -664,45 +663,101 @@ async function logNow(items, source, row) {
   return true;
 }
 
-function addToReview(items, source) {
-  // source: how it was added here (recent or manual); a recent food keeps its ingredients
-  // and where its numbers came from (ref).
-  for (const i of items) {
-    review.push({
-      on: true, x: 1, source, name: i.name, amount: i.amount ?? "",
-      kcal: Number(i.kcal) || 0, p: Number(i.p) || 0, c: Number(i.c) || 0, f: Number(i.f) || 0,
-      fiber: i.fiber, sugar: i.sugar, sodium: i.sodium, grams: Number(i.grams) || 0, waterMl: Number(i.waterMl) || 0,
-      ingredients: i.ingredients ?? [],
-      ref: i.refName ?? "",
-      url: i.ref ?? "",
-    });
-  }
-  renderReview();
-}
+// The food to work amounts out from: itself, or when its weight isn't known, the same food
+// logged with one.
+const weighed = (f) => (weightOf(f) ? f : uniqueFoods(doc.foods.filter((x) => nameKey(x) === nameKey(f))).find(weightOf) ?? f);
+// The same amount as last time.
+const sameAgain = (f) => {
+  const w = weightOf(f);
+  return { ...(w ? portionOf(f, w.size) : foodPayload(reviewItems([f], "recent")[0])), source: "recent" };
+};
+const per100Text = (n) => `${fmt(n.kcal)} kcal · P ${g(n.p)} · C ${g(n.c)} · F ${g(n.f)}`;
 
-// Favourites and recent foods match on name and amount.
+// How much of a food: grams (or ml), worked out from its benchmark per 100 g. onLog(food) logs
+// it and says whether that worked.
+let portion = null;
+const portionForm = $("#portionForm");
+function openPortion(food, onLog) {
+  const f = weighed(food);
+  const w = weightOf(f);
+  portion = { f, w, onLog };
+  $("#portionTitle").textContent = w ? cleanName(f.name) : f.name;
+  $("#portionBase").textContent = w ? `Per 100 ${w.unit}: ${per100Text(per100Of(f))}` : `${f.amount || "1 portion"}: ${per100Text(f)}`;
+  $("#portionSizeRow").hidden = !w;
+  $("#portionNoWeight").hidden = !!w;
+  $("#portionSizeLabel").textContent = w ? `How many ${w.unit === "ml" ? "ml" : "grams"}?` : "";
+  const el = portionForm.elements;
+  el.size.value = w ? r1(w.size) : "";
+  el.x.value = "1";
+  el.weight.value = "";
+  renderPortion();
+  $("#portionDlg").showModal();
+  const first = w ? el.size : el.x;
+  first.focus();
+  first.select();
+}
+// The food as typed in the dialog, or null while the amount isn't a number.
+function portionFood() {
+  const { f, w } = portion;
+  const v = (k) => num(portionForm.elements[k].value);
+  if (w) return v("size") > 0 && v("size") <= 10000 ? { ...portionOf(f, v("size")), source: "recent" } : null;
+  const x = v("x");
+  if (!(x > 0 && x <= 100)) return null;
+  const typed = portionForm.elements.weight.value.trim();
+  if (!typed) return foodPayload({ ...reviewItems([f], "recent")[0], x });
+  const one = v("weight");
+  return one > 0 && one * x <= 10000 ? { ...portionOf({ ...f, grams: one }, one * x), source: "recent" } : null;
+}
+function renderPortion() {
+  const food = portionFood();
+  $("#portionSubmit").disabled = !food;
+  $("#portionCalc").textContent = food ? `= ${per100Text(food)}` : "Enter how much you had.";
+}
+portionForm.addEventListener("input", renderPortion);
+portionForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const food = portionFood();
+  if (!food) return;
+  $("#portionSubmit").disabled = true;
+  const ok = await portion.onLog(food);
+  $("#portionSubmit").disabled = false;
+  if (ok) $("#portionDlg").close();
+});
+$("#portionCancel").addEventListener("click", () => $("#portionDlg").close());
+
+// Favourites and recent foods match on name, whatever the amount (nameKey). foodKey, with the
+// amount, is only for foods taken off the recent list before that.
 const foodKey = (f) => `${norm(f.name)}|${norm(f.amount)}`;
 const favouritesOf = (p = who) => (doc.favourites ?? []).filter((f) => f.person === p);
-const favouriteFor = (f) => favouritesOf().find((x) => foodKey(x) === foodKey(f));
+const favouriteFor = (f) => favouritesOf().find((x) => nameKey(x) === nameKey(f));
 
 // kind: "fav" (a favourite), "recent" (a food logged before) or "saved" (a recipe / saved food).
 const pickRow = (f, kind) => {
   const fav = kind === "fav" || !!favouriteFor(f);
+  const b = weighed(f);
+  const w = weightOf(b);
+  const n = w ? per100Of(b) : f; // the numbers shown: per 100 g when the weight is known
   return `<li data-${kind}="${esc(f.id)}" role="button" tabindex="0">
     <button type="button" class="star-btn${fav ? " on" : ""}" data-star title="${fav ? "Remove from favourites" : "Add to favourites"}" aria-label="${fav ? "Remove" : "Add"} ${esc(f.name)} ${fav ? "from" : "to"} favourites" aria-pressed="${fav}">${fav ? "★" : "☆"}</button>
-    <div class="item-main"><span class="item-note"><b>${esc(f.name)}</b></span>
-      <span class="item-meta">${kind === "recent" && f.person && f.person !== who ? `${esc(f.person)}'s · ` : ""}${f.amount ? `${esc(f.amount)} · ` : ""}P ${g(f.p)} · C ${g(f.c)} · F ${g(f.f)}</span>
+    <div class="item-main"><span class="item-note"><b>${esc(w ? cleanName(f.name) : f.name)}</b></span>
+      <span class="item-meta">${kind === "recent" && f.person && f.person !== who ? `${esc(f.person)}'s · ` : ""}${!w && f.amount ? `${esc(f.amount)} · ` : ""}P ${g(n.p)} · C ${g(n.c)} · F ${g(n.f)}${w ? ` · ${kind === "saved" ? "serving" : "last"} ${fmt(w.size)} ${w.unit}` : ""}</span>
       ${kind === "saved" && (f.recipe || f.ingredients?.length) ? `<details class="saved-recipe"><summary>Recipe</summary>
         ${f.ingredients?.length ? `<ul>${f.ingredients.map((i) => `<li>${esc(i.name)}${i.grams ? ` · ${r1(i.grams)} g` : ""} · ${fmt(i.kcal)} kcal</li>`).join("")}</ul>` : ""}
         ${f.recipe ? `<p>${esc(f.recipe).replace(/\n/g, "<br>")}</p>` : ""}</details>` : ""}</div>
-    <div class="item-amt">${fmt(f.kcal)}</div>
+    <div class="item-amt">${fmt(n.kcal)}${w ? `<small>per 100 ${w.unit}</small>` : ""}</div>
     ${kind === "recent" ? `<button type="button" class="icon-btn" data-hide-recent title="Remove from recent foods" aria-label="Remove ${esc(f.name)} from recent foods">🗑</button>` : ""}
     ${kind === "saved" ? `<button type="button" class="icon-btn" data-del-saved="${esc(f.id)}" title="Remove from recipes" aria-label="Remove ${esc(f.name)} from recipes">🗑</button>` : ""}
-    <span class="recent-add" aria-hidden="true">＋</span></li>`;
+    ${againButton(b)}</li>`;
+};
+// ＋ on a food: logs the same amount as last time, without asking.
+const againButton = (f) => {
+  const w = weightOf(f);
+  const what = `Log ${w ? `${fmt(w.size)} ${w.unit}` : f.amount || "1 portion"} of ${w ? cleanName(f.name) : f.name}`;
+  return `<button type="button" class="recent-add" data-again title="${esc(what)}" aria-label="${esc(what)}">＋</button>`;
 };
 
 // 🕒 Recent: this person's favourites first, then foods either of them logged before (newest
-// first, one per name and amount, leaving out ones already in favourites), so whatever one
+// first, one per food whatever the amount, leaving out ones already in favourites), so whatever one
 // person eats is ready for the other to add too.
 function renderRecent() {
   const q = norm($("#recentSearch").value);
@@ -710,21 +765,14 @@ function renderRecent() {
   // Most-logged first (times either of them logged it in the last 60 days, by name), then A–Z.
   const since = shiftDay(localToday(), -60);
   const uses = new Map();
-  for (const f of doc.foods) if (f.date >= since) uses.set(norm(f.name), (uses.get(norm(f.name)) ?? 0) + 1);
-  const used = (f) => uses.get(norm(f.name)) ?? 0;
-  const favs = favouritesOf().filter(match).sort((a, b) => used(b) - used(a) || a.name.localeCompare(b.name));
-  const seen = new Set(favouritesOf().map(foodKey));
+  for (const f of doc.foods) if (f.date >= since) uses.set(nameKey(f), (uses.get(nameKey(f)) ?? 0) + 1);
+  const used = (f) => uses.get(nameKey(f)) ?? 0;
+  const favs = uniqueFoods(favouritesOf()).filter(match).sort((a, b) => used(b) - used(a) || a.name.localeCompare(b.name));
+  const seen = new Set(favouritesOf().map(nameKey));
   // Foods removed with 🗑 stay off the list until someone logs them again.
   const hidden = new Map((doc.hiddenRecent ?? []).map((h) => [h.key, h.t]));
-  const list = [];
-  for (const f of [...doc.foods].sort((a, b) => b.t - a.t)) {
-    const key = foodKey(f);
-    if (seen.has(key) || !match(f)) continue;
-    if (f.t <= (hidden.get(key) ?? 0)) { seen.add(key); continue; }
-    seen.add(key);
-    list.push(f);
-    if (list.length >= 40) break;
-  }
+  const shown = (f) => match(f) && !seen.has(nameKey(f)) && f.t > Math.max(hidden.get(foodKey(f)) ?? 0, hidden.get(`${nameKey(f)}|*`) ?? 0);
+  const list = uniqueFoods(doc.foods.filter(shown)).slice(0, 40);
   $("#recentList").innerHTML =
     (favs.length ? `<li class="list-head">⭐ Favourites</li>${favs.map((f) => pickRow(f, "fav")).join("")}` : "") +
     (list.length ? `<li class="list-head">🕒 Logged recently</li>${list.map((f) => pickRow(f, "recent")).join("")}` : "") ||
@@ -745,9 +793,11 @@ $("#recipeSearch").addEventListener("input", renderRecipes);
 
 async function toggleFavourite(f) {
   const fav = favouriteFor(f);
-  if (fav) await sync.runOp({ op: "removeFavourite", id: fav.id }, `Removed ${f.name} from favourites`);
-  else {
-    const keep = ["name", "amount", "kcal", "p", "c", "f", "fiber", "sugar", "sodium", "grams", "waterMl", "ref", "refName", "ingredients", "note"];
+  if (fav) {
+    // The same food may have been a favourite in several amounts.
+    for (const x of favouritesOf().filter((x) => nameKey(x) === nameKey(f))) await sync.runOp({ op: "removeFavourite", id: x.id }, `Removed ${f.name} from favourites`);
+  } else {
+    const keep = ["name", "amount", "kcal", "p", "c", "f", "fiber", "sugar", "sodium", "grams", "per100", "waterMl", "ref", "refName", "ingredients", "note"];
     await sync.runOp({ op: "addFavourite", person: who, food: Object.fromEntries(keep.filter((k) => f[k] !== undefined).map((k) => [k, f[k]])) }, `⭐ ${f.name} added to favourites`);
   }
   renderFoodLists();
@@ -764,7 +814,7 @@ async function onFoodListClick(e) {
   if (e.target.closest("[data-star]")) return toggleFavourite(f);
   if (e.target.closest("[data-hide-recent]")) {
     if (confirm(`Remove ${f.name} from recent foods? It stays in the diary, and comes back here if it's logged again.`)) {
-      await sync.runOp({ op: "hideRecent", name: f.name, amount: f.amount ?? "" }, `Removed ${f.name} from recent foods`);
+      await sync.runOp({ op: "hideRecent", name: cleanName(f.name), amount: "*" }, `Removed ${f.name} from recent foods`);
       renderRecent();
     }
     return;
@@ -776,18 +826,54 @@ async function onFoodListClick(e) {
     }
     return;
   }
-  if (!li.classList.contains("adding")) await logNow([f], "recent", li);
+  if (li.classList.contains("adding")) return;
+  if (e.target.closest("[data-again]")) await logNow(sameAgain(weighed(f)), li);
+  else openPortion(f, (food) => logNow(food, li));
 }
 $("#recentList").addEventListener("click", onFoodListClick);
 $("#recipeList").addEventListener("click", onFoodListClick);
 
-$("#manualAdd").addEventListener("click", async () => {
+// ✏️ Manual: the numbers are per 100 g (as on a label) and the amount eaten is worked out, or
+// they're for the amount eaten.
+const mPer100 = () => foodForm.querySelector('input[name="mBasis"]:checked').value === "100";
+const mNums = ["#mKcal", "#mP", "#mC", "#mF"];
+function clearManual() {
+  for (const id of ["#mName", "#mGrams", "#mAmount", ...mNums]) $(id).value = "";
+  renderManual();
+}
+// The food as typed, or a message saying what's missing.
+function manualFood() {
   const name = $("#mName").value.trim();
-  const kcal = num($("#mKcal").value);
-  if (!name) return toast("Name the food");
-  if (!(kcal >= 0)) return toast("Enter the calories");
-  if (!(await logNow([{ name, amount: $("#mAmount").value.trim(), kcal, p: num($("#mP").value) || 0, c: num($("#mC").value) || 0, f: num($("#mF").value) || 0 }], "manual"))) return;
-  for (const id of ["#mName", "#mAmount", "#mKcal", "#mP", "#mC", "#mF"]) $(id).value = "";
+  const grams = num($("#mGrams").value);
+  const [kcal, p, c, f] = mNums.map((id) => num($(id).value));
+  const n = { kcal, p: p || 0, c: c || 0, f: f || 0 };
+  if (!name) return "Name the food";
+  if ($("#mKcal").value.trim() === "" || !(kcal >= 0)) return "Enter the calories";
+  if ($("#mGrams").value.trim() && !(grams > 0)) return "Check the grams";
+  if (mPer100()) return grams > 0 ? { name, ...fromPer100(n, grams), grams, per100: n, source: "manual" } : "Enter how many grams you had";
+  return { name, amount: $("#mAmount").value.trim(), ...n, kcal: r0(kcal), ...(grams > 0 ? { grams, per100: toPer100(n, grams) } : {}), source: "manual" };
+}
+function renderManual() {
+  $("#mAmountRow").hidden = mPer100();
+  const food = manualFood();
+  $("#mCalc").textContent = typeof food === "string" || !food.grams ? ""
+    : mPer100() ? `${fmt(food.grams)} g = ${per100Text(food)}` : `Per 100 g: ${per100Text(food.per100)}`;
+}
+foodForm.addEventListener("input", (e) => { if (e.target.closest('[data-src="manual"]')) renderManual(); });
+// A food logged before fills in its own numbers per 100 g.
+$("#mName").addEventListener("change", () => {
+  const key = nameKey({ name: $("#mName").value });
+  if (!key || !mPer100() || mNums.some((id) => $(id).value.trim())) return;
+  const known = uniqueFoods(doc.foods.filter((f) => nameKey(f) === key)).find(weightOf);
+  if (!known) return;
+  const n = per100Of(known);
+  ["kcal", "p", "c", "f"].forEach((k, i) => { $(mNums[i]).value = r1(n[k]); });
+  renderManual();
+});
+$("#manualAdd").addEventListener("click", async () => {
+  const food = manualFood();
+  if (typeof food === "string") return toast(food);
+  if (await logNow(food)) clearManual();
 });
 
 // A food as the API takes it, from an item in the add list (scaled by its × amount).
@@ -822,21 +908,47 @@ $("#foodCancel").addEventListener("click", () => $("#foodDlg").close());
 // ---------------------------------------------------------------- edit a logged food
 
 const editForm = $("#editForm");
+let editBase = null; // the food's numbers per 100 g; a new weight is worked out from them
+const editScale = () => (editing.grams && num(editForm.elements.grams.value) > 0 ? num(editForm.elements.grams.value) / editing.grams : 1);
+function renderEditBase() {
+  $("#editBase").textContent = editBase ? `Per 100 g: ${per100Text(editBase)}. Change the weight and the rest is worked out.` : "Add the weight and this food can be logged in any amount.";
+}
+editForm.addEventListener("input", (e) => {
+  const el = editForm.elements;
+  const grams = num(el.grams.value);
+  if (!(grams > 0)) return;
+  if (e.target.name === "grams" && editBase) {
+    const n = fromPer100(editBase, grams);
+    for (const k of ["kcal", "p", "c", "f"]) el[k].value = n[k];
+    if (editing.waterMl) el.waterMl.value = r0(editing.waterMl * editScale());
+    el.amount.value = editScale() === 1 ? editing.amount ?? "" : ""; // "1 bowl" no longer fits
+  } else if (["kcal", "p", "c", "f"].includes(e.target.name)) {
+    // Corrected numbers become the new benchmark.
+    editBase = toPer100({ kcal: num(el.kcal.value) || 0, p: num(el.p.value) || 0, c: num(el.c.value) || 0, f: num(el.f.value) || 0 }, grams);
+    renderEditBase();
+  }
+});
 function openEdit(f) {
   editing = f;
   mealChips("#editMeals", "editMeal", f.meal);
-  for (const k of ["name", "amount", "kcal", "p", "c", "f", "waterMl"]) editForm.elements[k].value = f[k] ?? "";
+  for (const k of ["name", "amount", "grams", "kcal", "p", "c", "f", "waterMl"]) editForm.elements[k].value = f[k] ?? "";
+  editBase = f.grams ? per100Of(f) : null;
+  renderEditBase();
   const extra = [f.fiber ? `fibre ${g(f.fiber)}` : "", f.sugar ? `sugar ${g(f.sugar)}` : "", f.sodium ? `sodium ${fmt(f.sodium)} mg` : ""].filter(Boolean).join(" · ");
-  $("#editMeta").innerHTML = `${f.grams ? `About ${fmt(f.grams)} g. ` : ""}${esc(extra)}${extra ? ". " : ""}${f.ref ? `Source: <a href="${esc(f.ref)}" target="_blank" rel="noopener">${esc(f.refName || "link")} ↗</a>. ` : ""}Added by ${esc(f.by)} ${timeAgo(f.t)}${f.editedBy ? `, edited by ${esc(f.editedBy)}` : ""}.`
+  $("#editMeta").innerHTML = `${esc(extra)}${extra ? ". " : ""}${f.ref ? `Source: <a href="${esc(f.ref)}" target="_blank" rel="noopener">${esc(f.refName || "link")} ↗</a>. ` : ""}Added by ${esc(f.by)} ${timeAgo(f.t)}${f.editedBy ? `, edited by ${esc(f.editedBy)}` : ""}.`
     + (f.ingredients?.length ? ingredientList(f.ingredients) : "");
   $("#editDlg").showModal();
 }
 editForm.addEventListener("submit", async (e) => {
   e.preventDefault();
   const v = (k) => editForm.elements[k].value;
+  const x = editScale();
+  const more = (k, round) => (editing[k] == null ? undefined : round(editing[k] * x));
   if (await sync.runOp({ op: "updateFood", id: editing.id, meal: editForm.querySelector('input[name="editMeal"]:checked')?.value,
     name: v("name"), amount: v("amount"), kcal: num(v("kcal")), p: num(v("p")) || 0, c: num(v("c")) || 0, f: num(v("f")) || 0,
-    fiber: editing.fiber, sugar: editing.sugar, sodium: editing.sodium, waterMl: num(v("waterMl")) > 0 ? num(v("waterMl")) : "" }, "Saved")) $("#editDlg").close();
+    fiber: more("fiber", r1), sugar: more("sugar", r1), sodium: more("sodium", r0),
+    grams: num(v("grams")) > 0 ? num(v("grams")) : "", per100: editBase ?? undefined,
+    ...(x !== 1 && editing.ingredients ? { ingredients: scaleIngredients(editing.ingredients, x) } : {}), waterMl: num(v("waterMl")) > 0 ? num(v("waterMl")) : "" }, "Saved")) $("#editDlg").close();
 });
 $("#editDelete").addEventListener("click", async () => {
   if (await sync.runOp({ op: "deleteFood", id: editing.id }, `Removed ${editing.name}`)) $("#editDlg").close();
@@ -844,9 +956,9 @@ $("#editDelete").addEventListener("click", async () => {
 $("#editCancel").addEventListener("click", () => $("#editDlg").close());
 $("#editKeep").addEventListener("click", async () => {
   const f = editing;
-  const same = (doc.library ?? []).find((x) => norm(x.name) === norm(f.name) && norm(x.amount) === norm(f.amount));
+  const same = (doc.library ?? []).find((x) => nameKey(x) === nameKey(f) && (weightOf(x) || norm(x.amount) === norm(f.amount)));
   if (same) return toast(`${f.name} is already in saved foods`);
-  const keep = ["name", "amount", "kcal", "p", "c", "f", "fiber", "sugar", "sodium", "grams", "waterMl", "ref", "refName", "ingredients", "note"];
+  const keep = ["name", "amount", "kcal", "p", "c", "f", "fiber", "sugar", "sodium", "grams", "per100", "waterMl", "ref", "refName", "ingredients", "note"];
   await sync.runOp({ op: "saveLibraryFood", ...Object.fromEntries(keep.filter((k) => f[k] !== undefined).map((k) => [k, f[k]])) }, `⭐ Saved ${f.name}`);
 });
 
@@ -967,7 +1079,7 @@ $("#waterCancel").addEventListener("click", () => $("#waterDlg").close());
 // A drink is a food with waterMl: it goes in the food diary and its ml count toward water too.
 const drinkForm = $("#drinkForm");
 const drinkMeal = () => drinkForm.querySelector('input[name="drinkMeal"]:checked')?.value;
-const drinkKey = (f) => `${norm(f.name)}|${f.waterMl}`;
+const drinkKey = nameKey;
 
 function openDrink() {
   if (!doc) return;
@@ -984,21 +1096,16 @@ function renderDrinks() {
   const since = shiftDay(localToday(), -60);
   const uses = new Map();
   for (const f of doc.foods) if (f.waterMl && f.date >= since) uses.set(drinkKey(f), (uses.get(drinkKey(f)) ?? 0) + 1);
-  const seen = new Set();
-  const list = [];
-  for (const f of [...favouritesOf().filter((x) => x.waterMl), ...[...doc.foods].filter((x) => x.waterMl).sort((a, b) => b.t - a.t)]) {
-    if (seen.has(drinkKey(f))) continue;
-    seen.add(drinkKey(f));
-    list.push(f);
-  }
+  const favs = uniqueFoods(favouritesOf().filter((x) => x.waterMl));
+  const list = [...favs, ...uniqueFoods(doc.foods.filter((x) => x.waterMl)).filter((f) => !favs.some((x) => drinkKey(x) === drinkKey(f)))];
   const fav = (f) => (favouriteFor(f) ? 1 : 0);
   list.sort((a, b) => fav(b) - fav(a) || (uses.get(drinkKey(b)) ?? 0) - (uses.get(drinkKey(a)) ?? 0) || b.t - a.t);
-  $("#drinkList").innerHTML = list.slice(0, 20).map((f) => `<li data-drink="${esc(f.id)}" role="button" tabindex="0">
-    <div class="item-main"><span class="item-note">${favouriteFor(f) ? "★ " : ""}<b>${esc(f.name)}</b></span>
-      <span class="item-meta">💧 ${fmt(f.waterMl)} ml${f.amount ? ` · ${esc(f.amount)}` : ""} · P ${g(f.p)} · C ${g(f.c)} · F ${g(f.f)}</span></div>
-    <div class="item-amt">${fmt(f.kcal)}</div>
-    <span class="recent-add" aria-hidden="true">＋</span></li>`).join("")
-    || `<li class="muted small">Drinks you add show up here, ready to add again in one tap.</li>`;
+  $("#drinkList").innerHTML = list.slice(0, 20).map((f) => { const w = weightOf(f); const n = per100Of(f); return `<li data-drink="${esc(f.id)}" role="button" tabindex="0">
+    <div class="item-main"><span class="item-note">${favouriteFor(f) ? "★ " : ""}<b>${esc(cleanName(f.name))}</b></span>
+      <span class="item-meta">P ${g(n.p)} · C ${g(n.c)} · F ${g(n.f)} · last ${fmt(w.size)} ${w.unit} (💧 ${fmt(f.waterMl)} ml)</span></div>
+    <div class="item-amt">${fmt(n.kcal)}<small>per 100 ${w.unit}</small></div>
+    ${againButton(f)}</li>`; }).join("")
+    || `<li class="muted small">Drinks you add show up here, ready to add again.</li>`;
 }
 
 async function logDrink(food, row) {
@@ -1016,7 +1123,9 @@ $("#drinkList").addEventListener("click", (e) => {
   if (!li || li.classList.contains("adding")) return;
   const id = li.dataset.drink;
   const f = doc.foods.find((x) => x.id === id) ?? favouritesOf().find((x) => x.id === id);
-  if (f) logDrink(foodPayload(reviewItems([f], "recent")[0]), li);
+  if (!f) return;
+  if (e.target.closest("[data-again]")) logDrink(sameAgain(f), li);
+  else openPortion(f, (food) => logDrink(food, li));
 });
 
 drinkForm.addEventListener("submit", async (e) => {
@@ -2204,8 +2313,8 @@ document.addEventListener("click", (e) => {
 });
 document.addEventListener("keydown", (e) => {
   if (e.key !== "Enter" && e.key !== " ") return;
-  const el = e.target.closest?.("[data-edit-food], [data-edit-ex], [data-recent], [data-wo-hist]");
-  if (el) { e.preventDefault(); el.click(); }
+  const el = e.target.closest?.("[data-edit-food], [data-edit-ex], [data-recent], [data-fav], [data-saved], [data-drink], [data-wo-hist]");
+  if (el && !e.target.closest("button, summary")) { e.preventDefault(); el.click(); }
 });
 
 $("#personPick").addEventListener("change", (e) => {

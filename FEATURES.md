@@ -1,5 +1,5 @@
 # Life Kalicc — Feature Log
-Version 1.0.0 · Last updated 2026-12-21 · 220 features
+Version 1.0.0 · Last updated 2026-12-22 · 220 features
 
 <!-- Generated from public/data/features.js by `npm run features:md`. Don't edit by hand. -->
 
@@ -89,8 +89,8 @@ Version 1.0.0 · Last updated 2026-12-21 · 220 features
   Files: `public/fitness/fitness.js` · Added: 2026-12-11
 - **Add / edit / delete an expense** (`live`, user, fullstack) — Dialog with category buttons, an amount that accepts forms like "$12.5" or "S$ 12", date, note and Paid with. Tapping an expense edits or deletes it. The last category used is preselected.
   Files: `public/daily/daily.js`, `public/daily/index.html`, `server/functions/daily.mjs` · Added: 2026-11-06
-- **Add food** (`live`, user, frontend) — 🕒 Recent, 📖 Recipes and ✏️ Manual tabs. Picked foods go to a check-before-logging list with portion scaling (× or grams); one tap logs to the meal that fits the time of day and the dialog stays open. _Note: One-tap logging without a Log food button since 2026-11-10._
-  Files: `public/fitness/fitness.js`, `public/fitness/index.html` · Added: 2026-11-07
+- **Add food** (`live`, user, frontend) — 🕒 Recent, 📖 Recipes and ✏️ Manual tabs. Every food is kept per 100 g (or 100 ml): tap it, enter the grams eaten and its calories, protein, carbs and fat are worked out; ＋ logs the same amount as last time. Manual takes numbers per 100 g or for the amount eaten. It logs to the meal that fits the time of day and the dialog stays open. _Note: One-tap logging without a Log food button since 2026-11-10; amounts worked out per 100 g since 2026-12-22 (public/fitness/per100.js). Foods logged without a weight go by portion until one is entered._
+  Files: `public/fitness/fitness.js`, `public/fitness/index.html`, `public/fitness/per100.js` · Added: 2026-11-07
 - **Borrowed-card debts** (`live`, user, fullstack) — Paying a personal expense with the other person's card means owing them the whole amount; on a shared expense the card's owner counts as the payer.
   Files: `public/calc.js`, `server/functions/daily.mjs` · Added: 2026-11-07
 - **Budget check** (`live`, user, fullstack) — On Overview (Personal), a table comparing each budget group with its share of the month's income: non-negotiables 55%, surplus 5%, debt or investment 10%, short-term 15% and long-term 15%. Categories are assigned to groups in Settings; take-home pay is used when no salary is recorded.
@@ -107,7 +107,7 @@ Version 1.0.0 · Last updated 2026-12-21 · 220 features
   Files: `public/daily/daily.js`, `public/daily/index.html` · Added: 2026-11-07
 - **Dish ingredient breakdown** (`live`, user, frontend) — Foods logged by Claude (💬) show each ingredient's estimated grams and nutrition with a link to its source.
   Files: `public/fitness/fitness.js` · Added: 2026-11-07
-- **Edit, move or delete a logged food** (`live`, user, fullstack) — Tap a food to change its numbers, move it to another meal or delete it.
+- **Edit, move or delete a logged food** (`live`, user, fullstack) — Tap a food to change its weight (the rest is worked out per 100 g) or its numbers, move it to another meal or delete it.
   Files: `public/fitness/fitness.js`, `server/functions/fitness.mjs` · Added: 2026-11-07
 - **Exercise logging** (`live`, user, fullstack) — Pick an activity and minutes; calories burned are estimated from MET values and the latest weight, or typed in. Tap an exercise to edit it. _Note: Editing (updateExercise) added 2026-11-26._
   Files: `public/fitness/fitness.js`, `server/functions/fitness.mjs` · Added: 2026-11-07
@@ -117,7 +117,7 @@ Version 1.0.0 · Last updated 2026-12-21 · 220 features
   Files: `public/daily/daily.js`, `public/daily/index.html`, `server/functions/daily.mjs` · Added: 2026-11-06
 - **Expenses summary chart** (`live`, user, frontend) — 📊 Summary with an SVG donut by category and category rows.
   Files: `public/daily/daily.js` · Added: 2026-11-06
-- **Favourite and recent foods** (`live`, user, fullstack) — Per-person favourites shown first when adding food, ordered by how often they're logged, then foods either person logged before (shared, marked with whose they were). A favourite is a copy, so it stays when the original log is deleted. 🗑 takes a food off the recent list (shared, not the diary) until it is logged again. _Note: Most-logged-first since 2026-11-15; recent foods shared between both people since 2026-12-09; 🗑 to remove repeats from the recent list since 2026-12-21._
+- **Favourite and recent foods** (`live`, user, fullstack) — Per-person favourites shown first when adding food, ordered by how often they're logged, then foods either person logged before (shared, marked with whose they were), each food once whatever the amount. A favourite is a copy, so it stays when the original log is deleted. 🗑 takes a food off the recent list (shared, not the diary) until it is logged again. _Note: Most-logged-first since 2026-11-15; recent foods shared between both people since 2026-12-09; 🗑 to remove repeats from the recent list since 2026-12-21._
   Files: `public/fitness/fitness.js`, `server/functions/fitness.mjs` · Added: 2026-11-10
 - **Feature log** (`live`, user, frontend) — This list: every feature of the app by category, with search, status and layer filters, technical details and a changelog, read from one data file.
   Files: `public/data/features.js`, `public/settings/feature-log.js`, `public/settings/index.html` · Added: 2026-12-12
@@ -323,8 +323,8 @@ Version 1.0.0 · Last updated 2026-12-21 · 220 features
   Files: `server/functions/mcp.mjs` · Added: 2026-12-03
 - **Tool: delete_workout** (`live`, user, backend) — Removes a workout and its calories from the diary. Inputs: id.
   Files: `server/functions/mcp.mjs` · Added: 2026-12-04
-- **Tool: find_saved_foods** (`live`, user, backend) — Searches the shared saved foods and recipes with nutrition per portion. Inputs: query?
-  Files: `server/functions/mcp.mjs` · Added: 2026-11-07
+- **Tool: find_saved_foods** (`live`, user, backend) — Searches the shared saved foods and recipes, and the foods logged before (one per food), with nutrition per 100 g. Inputs: query?
+  Files: `server/functions/mcp.mjs`, `public/fitness/per100.js` · Added: 2026-11-07
 - **Tool: gemini_nutrition** (`live`, user, backend) — Nutrition for described items and estimated grams from Gemini with Google Search; only offered when GEMINI_API_KEY is set.
   Files: `server/functions/mcp.mjs`, `server/lib/gemini.mjs` · Services: Google Gemini API · Env: `GEMINI_API_KEY` · Added: 2026-11-28
 - **Tool: get_expenses** (`live`, user, backend) — The people, categories and cards/accounts to log against, and expenses between two dates with totals per person and category. Inputs: from?, to?, person?
@@ -339,7 +339,7 @@ Version 1.0.0 · Last updated 2026-12-21 · 220 features
   Files: `server/functions/mcp.mjs` · Added: 2026-11-07
 - **Tool: log_expense** (`live`, user, backend) — Adds a personal (owner) or shared (paid_by or card, optional split) SGD expense. Inputs: kind, amount, category, date?, note?, owner?, paid_by?, split?, card?
   Files: `server/functions/mcp.mjs`
-- **Tool: log_food** (`live`, user, backend) — Logs foods to a meal with kcal, macros, optional fibre/sugar/sodium, grams, source and per-ingredient breakdown; a drink's drink_ml also counts toward the day's water. Inputs: person, date?, meal, foods[].
+- **Tool: log_food** (`live`, user, backend) — Logs foods to a meal with kcal, macros, optional fibre/sugar/sodium, grams, per_100g benchmark, source and per-ingredient breakdown; a drink's drink_ml also counts toward the day's water. Inputs: person, date?, meal, foods[].
   Files: `server/functions/mcp.mjs` · Added: 2026-11-07
 - **Tool: log_poop** (`live`, user, backend) — Logs a toilet visit with its Bristol type. Inputs: person, type, date?, time?, note?
   Files: `server/functions/mcp.mjs`
@@ -515,6 +515,7 @@ Version 1.0.0 · Last updated 2026-12-21 · 220 features
   Files: `server/functions/trip.mjs`
 
 ## Changelog
+- 2026-12-22 — ⚖️ Food by weight: every food has its numbers per 100 g and is listed once; enter the grams eaten and the calories, protein, carbs and fat are worked out.
 - 2026-12-20 — 💰 Income: insurance lines have a type (life, critical illness, hospital, accident, long-term care) and the 🛡️ Insurance list is grouped by it, with a total per group.
 - 2026-12-20 — 💰 Income: payslip groups match the real line names (PRD Service Incentive Plan as short-term bonus; overtime, long service award and Bravo tax allowance as Other), and a fixed line can be S$0 to fill in later, e.g. income tax.
 - 2026-12-20 — 📅 Income by year: gross pay split into basic pay + allowance, road rewards, short-term bonus, outpatient GP/SP & flex benefit, and other pay listed by name.

@@ -739,7 +739,11 @@ dialog.wide-dlg { width: min(560px, calc(100vw - 24px)); }
 .recent-list { max-height: 320px; overflow: auto; }
 .recent-list li { cursor: pointer; }
 .recent-list li:hover { background: var(--surface-2); }
-.recent-add { color: var(--accent); font-weight: 700; padding: 0 4px; }
+.recent-add { min-width: 36px; min-height: 36px; border: 0; border-radius: 8px; background: none; color: var(--accent); font: inherit; font-weight: 700; padding: 0 4px; cursor: pointer; }
+.recent-add:hover { background: var(--accent-soft); }
+.recent-list .item-amt { text-align: right; }
+.recent-list .item-amt small { display: block; color: var(--muted); font-size: 0.68rem; font-weight: 400; white-space: nowrap; }
+.portion-calc { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
 .chart-wrap { width: 100%; }
 #weightChart { width: 100%; height: auto; display: block; }
 .chart-grid { stroke: var(--border); }
@@ -1235,6 +1239,8 @@ fieldset.plain legend { padding: 0; margin-bottom: 6px; font-size: 0.85rem; colo
 .recent-list .star-btn:hover { background: var(--surface-2); }
 .recent-list .star-btn.on { color: #e0a100; }
 .recent-list .star-btn:focus-visible { outline: 2px solid var(--accent); }
+.items-list.recent-list#drinkList li { grid-template-columns: minmax(0, 1fr); }
+#editDlg .dlg-actions { flex-wrap: wrap; }
 .recent-list li.list-head, .recent-list li.muted { display: block; }
 
 /* "Who's this?" picker */

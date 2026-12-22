@@ -27,7 +27,7 @@ export const CATEGORIES = [
 export default {
   "app": "Life Kalicc",
   "version": "1.0.0",
-  "lastUpdated": "2026-12-21",
+  "lastUpdated": "2026-12-22",
   "stack": {
     "framework": "Static HTML + vanilla JavaScript ES modules (no front-end build)",
     "language": "JavaScript (ES modules); Java for the Android wrapper",
@@ -404,16 +404,17 @@ export default {
       "id": "fitness-add-food",
       "name": "Add food",
       "category": "Frontend — UI & Interactions",
-      "description": "🕒 Recent, 📖 Recipes and ✏️ Manual tabs. Picked foods go to a check-before-logging list with portion scaling (× or grams); one tap logs to the meal that fits the time of day and the dialog stays open.",
+      "description": "🕒 Recent, 📖 Recipes and ✏️ Manual tabs. Every food is kept per 100 g (or 100 ml): tap it, enter the grams eaten and its calories, protein, carbs and fat are worked out; ＋ logs the same amount as last time. Manual takes numbers per 100 g or for the amount eaten. It logs to the meal that fits the time of day and the dialog stays open.",
       "audience": "user",
       "status": "live",
       "layer": "frontend",
       "files": [
         "public/fitness/fitness.js",
-        "public/fitness/index.html"
+        "public/fitness/index.html",
+        "public/fitness/per100.js"
       ],
       "addedOn": "2026-11-07",
-      "notes": "One-tap logging without a Log food button since 2026-11-10."
+      "notes": "One-tap logging without a Log food button since 2026-11-10; amounts worked out per 100 g since 2026-12-22 (public/fitness/per100.js). Foods logged without a weight go by portion until one is entered."
     },
     {
       "id": "daily-borrowed-card",
@@ -530,7 +531,7 @@ export default {
       "id": "fitness-edit-food",
       "name": "Edit, move or delete a logged food",
       "category": "Frontend — UI & Interactions",
-      "description": "Tap a food to change its numbers, move it to another meal or delete it.",
+      "description": "Tap a food to change its weight (the rest is worked out per 100 g) or its numbers, move it to another meal or delete it.",
       "audience": "user",
       "status": "live",
       "layer": "fullstack",
@@ -600,7 +601,7 @@ export default {
       "id": "fitness-favourites",
       "name": "Favourite and recent foods",
       "category": "Frontend — UI & Interactions",
-      "description": "Per-person favourites shown first when adding food, ordered by how often they're logged, then foods either person logged before (shared, marked with whose they were). A favourite is a copy, so it stays when the original log is deleted. 🗑 takes a food off the recent list (shared, not the diary) until it is logged again.",
+      "description": "Per-person favourites shown first when adding food, ordered by how often they're logged, then foods either person logged before (shared, marked with whose they were), each food once whatever the amount. A favourite is a copy, so it stays when the original log is deleted. 🗑 takes a food off the recent list (shared, not the diary) until it is logged again.",
       "audience": "user",
       "status": "live",
       "layer": "fullstack",
@@ -2102,12 +2103,13 @@ export default {
       "id": "mcp-tool-find-saved-foods",
       "name": "Tool: find_saved_foods",
       "category": "Backend — MCP / Agent Tools",
-      "description": "Searches the shared saved foods and recipes with nutrition per portion. Inputs: query?",
+      "description": "Searches the shared saved foods and recipes, and the foods logged before (one per food), with nutrition per 100 g. Inputs: query?",
       "audience": "user",
       "status": "live",
       "layer": "backend",
       "files": [
-        "server/functions/mcp.mjs"
+        "server/functions/mcp.mjs",
+        "public/fitness/per100.js"
       ],
       "addedOn": "2026-11-07"
     },
@@ -2210,7 +2212,7 @@ export default {
       "id": "mcp-tool-log-food",
       "name": "Tool: log_food",
       "category": "Backend — MCP / Agent Tools",
-      "description": "Logs foods to a meal with kcal, macros, optional fibre/sugar/sodium, grams, source and per-ingredient breakdown; a drink's drink_ml also counts toward the day's water. Inputs: person, date?, meal, foods[].",
+      "description": "Logs foods to a meal with kcal, macros, optional fibre/sugar/sodium, grams, per_100g benchmark, source and per-ingredient breakdown; a drink's drink_ml also counts toward the day's water. Inputs: person, date?, meal, foods[].",
       "audience": "user",
       "status": "live",
       "layer": "backend",
@@ -3426,6 +3428,10 @@ export default {
     }
   ],
   "changelog": [
+    {
+      "date": "2026-12-22",
+      "summary": "⚖️ Food by weight: every food has its numbers per 100 g and is listed once; enter the grams eaten and the calories, protein, carbs and fat are worked out."
+    },
     {
       "date": "2026-12-20",
       "summary": "💰 Income: insurance lines have a type (life, critical illness, hospital, accident, long-term care) and the 🛡️ Insurance list is grouped by it, with a total per group."

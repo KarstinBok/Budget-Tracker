@@ -227,27 +227,33 @@
 
       <div class="src-pane" data-src="recent">
         <input type="search" id="recentSearch" placeholder="Search favourites and foods either of you logged" aria-label="Search favourites and recent foods" />
-        <p class="muted small src-tip">Tap a food to log it. Foods either of you logged show here, so you can add what the other ate. Tap ☆ to make it a favourite: favourites stay at the top. Tap 🗑 to take a repeat off the list (it stays in the diary).</p>
+        <p class="muted small src-tip">Tap a food and enter the grams you had: the rest is worked out from its numbers per 100 g. ＋ logs the same amount as last time, ☆ keeps it at the top and 🗑 takes it off this list (not the diary).</p>
         <ul class="items-list food-list recent-list" id="recentList"></ul>
       </div>
 
       <div class="src-pane" data-src="recipes" hidden>
         <input type="search" id="recipeSearch" placeholder="Search recipes and saved foods" aria-label="Search recipes and saved foods" />
-        <p class="muted small src-tip">Your recipes and saved foods, shared by both of you. Tap one to log a serving; open Recipe to see what's in it.</p>
+        <p class="muted small src-tip">Your recipes and saved foods, shared by both of you. Tap one to enter how many grams you had, or ＋ to log a serving; open Recipe to see what's in it.</p>
         <ul class="items-list food-list recent-list" id="recipeList"></ul>
       </div>
 
       <div class="src-pane" data-src="manual" hidden>
         <div class="row">
           <label>Food <input id="mName" maxlength="80" placeholder="e.g. Banana" /></label>
-          <label>Amount <input id="mAmount" maxlength="60" placeholder="e.g. 1 medium" /></label>
+          <label>Amount eaten (g) <input id="mGrams" inputmode="decimal" placeholder="e.g. 90" /></label>
         </div>
+        <div class="seg src-tabs" role="radiogroup" aria-label="What the numbers below are for">
+          <label><input type="radio" name="mBasis" value="100" checked /><span>Numbers per 100 g</span></label>
+          <label><input type="radio" name="mBasis" value="portion" /><span>For the amount eaten</span></label>
+        </div>
+        <label id="mAmountRow" hidden>Portion (optional) <input id="mAmount" maxlength="60" placeholder="e.g. 1 medium" /></label>
         <div class="row four">
           <label>kcal <input id="mKcal" inputmode="decimal" /></label>
           <label>Protein g <input id="mP" inputmode="decimal" /></label>
           <label>Carbs g <input id="mC" inputmode="decimal" /></label>
           <label>Fat g <input id="mF" inputmode="decimal" /></label>
         </div>
+        <p class="portion-calc" id="mCalc" aria-live="polite"></p>
         <button type="button" class="btn" id="manualAdd">＋ Log it</button>
       </div>
 
@@ -264,6 +270,27 @@
     </form>
   </dialog>
 
+  <!-- How much of a food: worked out from its numbers per 100 g -->
+  <dialog id="portionDlg">
+    <form id="portionForm">
+      <h2 id="portionTitle"></h2>
+      <p class="muted small" id="portionBase"></p>
+      <label id="portionSizeRow"><span id="portionSizeLabel"></span> <input name="size" inputmode="decimal" autocomplete="off" /></label>
+      <div id="portionNoWeight">
+        <div class="row">
+          <label>Portions <input name="x" inputmode="decimal" autocomplete="off" /></label>
+          <label>1 portion weighs (g) <input name="weight" inputmode="decimal" autocomplete="off" placeholder="optional" /></label>
+        </div>
+        <p class="muted small">No weight is recorded for this food yet. Enter what a portion weighs once, and from then on you can log it in grams.</p>
+      </div>
+      <p class="portion-calc" id="portionCalc" aria-live="polite"></p>
+      <div class="dlg-actions">
+        <button class="btn ghost" type="button" id="portionCancel">Cancel</button>
+        <button class="btn" type="submit" id="portionSubmit">Log it</button>
+      </div>
+    </form>
+  </dialog>
+
   <!-- Edit one logged food -->
   <dialog id="editDlg">
     <form id="editForm">
@@ -274,8 +301,10 @@
       </fieldset>
       <div class="row">
         <label>Food <input name="name" maxlength="80" required /></label>
-        <label>Amount <input name="amount" maxlength="60" /></label>
+        <label>Weight (g) <input name="grams" inputmode="decimal" /></label>
       </div>
+      <label>Portion <input name="amount" maxlength="60" placeholder="e.g. 1 bowl" /></label>
+      <p class="muted small" id="editBase"></p>
       <div class="row four">
         <label>kcal <input name="kcal" inputmode="decimal" required /></label>
         <label>Protein g <input name="p" inputmode="decimal" /></label>

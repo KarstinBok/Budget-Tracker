@@ -42,6 +42,7 @@ export function defaultDoc() {
     people: ["Karstin", "Lilin"],
     profiles: { Karstin: defaultProfile(), Lilin: defaultProfile() },
     // { id, person, date, meal, name, amount, kcal, p, c, f, fiber?, sugar?, sodium?, grams?,
+    //   per100? { kcal, p, c, f, … } (the benchmark per 100 g/ml it was worked out from, public/fitness/per100.js),
     //   ref? + refName? (where the numbers came from), ingredients?: [{ name, grams, kcal, p, c, f, url?, source? }],
     //   source, by, t }
     foods: [],
@@ -70,7 +71,7 @@ export function defaultDoc() {
     // food, so it stays when the log it came from is deleted): { id, person, ...food, by, t }
     favourites: [],
     // Foods taken off the 🕒 Logged recently list (shared): { key, by, t }, key being
-    // "name|amount" in lower case without spaces, as the page matches foods. Only logs from
+    // "name|amount" in lower case without spaces, or "name|*" for the food in any amount. Only logs from
     // before t are hidden, so logging the food again brings it back.
     hiddenRecent: [],
     log: [],
@@ -142,6 +143,14 @@ function readFood(body) {
   if (note) food.note = note;
   const grams = num(body.grams, { max: 10000, label: "weight", optional: true });
   if (grams) food.grams = grams;
+  // What it's worked out from, per 100 g (or ml), so another weight can be logged exactly.
+  if (body.per100 && grams) {
+    food.per100 = {};
+    for (const [k, max] of [["kcal", 2000], ["p", 200], ["c", 200], ["f", 200], ["fiber", 200], ["sugar", 200], ["sodium", 100000]]) {
+      const v = num(body.per100[k], { max, dp: 2, label: `${k === "kcal" ? "calories" : k} per 100 g`, optional: !["kcal", "p", "c", "f"].includes(k) });
+      if (v !== null) food.per100[k] = v;
+    }
+  }
   // A drink: the ml that count toward the day's water too (logged as a linked water entry).
   const waterMl = num(body.waterMl, { max: 5000, label: "drink amount", optional: true });
   if (waterMl) food.waterMl = waterMl;
@@ -263,8 +272,10 @@ export function applyOp(doc, body, by) {
     case "updateFood": {
       const old = doc.foods.find((f) => f.id === body.id);
       if (!old) fail("This food was deleted by someone else", 409);
-      const next = readFood({ grams: old.grams, ref: old.ref, refName: old.refName, ingredients: old.ingredients, waterMl: old.waterMl, ...body, source: old.source });
-      for (const k of ["fiber", "sugar", "sodium", "note", "grams", "ref", "refName", "ingredients", "waterMl"]) delete old[k];
+      // Changing the numbers without a new benchmark drops the old one.
+      const same = ["kcal", "p", "c", "f", "grams"].every((k) => body[k] === undefined || Number(body[k]) === Number(old[k] ?? 0));
+      const next = readFood({ per100: same ? old.per100 : undefined, grams: old.grams, ref: old.ref, refName: old.refName, ingredients: old.ingredients, waterMl: old.waterMl, ...body, source: old.source });
+      for (const k of ["fiber", "sugar", "sodium", "note", "grams", "per100", "ref", "refName", "ingredients", "waterMl"]) delete old[k];
       Object.assign(old, next, { meal: body.meal ? meal(body.meal) : old.meal, editedBy: by, editedAt: Date.now() });
       // Keep a drink's water entry in step with it.
       const w = doc.water.find((x) => x.foodId === old.id);

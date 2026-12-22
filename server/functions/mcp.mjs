@@ -17,6 +17,7 @@ import { notifyChange } from "../lib/notify.mjs";
 import { FITNESS_KEY, MEALS, applyOp, defaultDoc, normalize } from "./fitness.mjs";
 import { DAILY_KEY, applyOp as applyDailyOp, defaultDoc as defaultDailyDoc, normalize as normalizeDaily } from "./daily.mjs";
 import { dayTargets, hrKcal, weekBalance, weekNote } from "../../public/calc.js";
+import { cleanName, per100Of, uniqueFoods, weightOf } from "../../public/fitness/per100.js";
 
 const SERVER = { name: "our-food-diary", version: "1.2.0" };
 const PROTOCOLS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
@@ -24,7 +25,7 @@ const TZ = "Asia/Singapore";
 
 const INSTRUCTIONS = `Karstin and Lilin's food & fitness diary (calories, macros, water, weight, exercise), shown in their app at ${SITE}/fitness/.
 When someone sends a photo or description of food to log:
-0. Check find_saved_foods first: their saved foods and home recipes have exact numbers per portion.
+0. Check find_saved_foods first: their saved foods and home recipes, and every food logged before, with nutrition per 100 g. When the food is there, scale its per_100g to the grams eaten, log it under the same name (no weight or portion in the name) with grams and that per_100g, and skip the lookups.
 1. Identify each dish and break it into ingredients. Estimate each ingredient's weight in grams from the photo's scale cues (a dinner plate is ~26 cm, a hawker plate ~23 cm, a rice bowl ~250 ml, a dessert spoon ~15 cm), counting pieces where you can, and include cooking oil and sauces.
 2. Look up nutrition per 100 g and scale it to each weight: lookup_usda for whole foods and cooked staples; lookup_open_food_facts for packaged products (by barcode if visible); web search for restaurant and chain items (the brand's published nutrition facts) and local dishes (e.g. Singapore HPB). A dish's totals are the sum of its ingredients.
 3. Show the person the breakdown (ingredients, grams, kcal, protein, carbs, fat, sources) and the totals, then log it with log_food to the right person, meal and date. If whose diary or which meal isn't clear, ask or infer from the time of day (Singapore time). Mention calories left for the day from the result.
@@ -62,7 +63,7 @@ const TOOLS = [
   {
     name: "log_food",
     title: "Log food",
-    description: "Log one or more foods to a meal in a person's diary. Give the nutrition for the amount eaten. For a dish, include its ingredients with estimated grams and their nutrition (the item's totals should be their sum), and the source of the numbers.",
+    description: "Log one or more foods to a meal in a person's diary. Give the nutrition for the amount eaten, and its weight in grams whenever it can be estimated: the app works out other amounts from it per 100 g. Use the same name as before for the same food, without the weight or portion in it ('Apple', not 'Apple 90 g'). For a dish, include its ingredients with estimated grams and their nutrition (the item's totals should be their sum), and the source of the numbers.",
     inputSchema: {
       type: "object",
       required: ["person", "meal", "foods"],
@@ -82,6 +83,12 @@ const TOOLS = [
               grams: num("Weight of the portion in grams (ml for drinks)."),
               drink_ml: num("For a drink (tea, coffee, juice, milk, soft drink, soup…, not alcohol): the ml to count toward the day's water too. Leave out for food."),
               kcal: num("Calories for the portion."),
+              per_100g: {
+                type: "object",
+                description: "The benchmark per 100 g (or ml) the portion was scaled from, e.g. from find_saved_foods or a lookup. Needs grams.",
+                required: ["kcal", "protein_g", "carbs_g", "fat_g"],
+                properties: { kcal: num("kcal"), protein_g: num("g"), carbs_g: num("g"), fat_g: num("g"), fiber_g: num("g"), sugar_g: num("g"), sodium_mg: num("mg") },
+              },
               protein_g: num("Protein, g."),
               carbs_g: num("Carbohydrates, g."),
               fat_g: num("Fat, g."),
@@ -296,7 +303,7 @@ const TOOLS = [
   {
     name: "find_saved_foods",
     title: "Find saved foods",
-    description: "Search the foods and recipes Karstin and Lilin saved (shared by both), with nutrition per portion. Check here first for home recipes and foods they eat often, then log with log_food using these numbers (scaled to the amount eaten).",
+    description: "Search the foods and recipes Karstin and Lilin saved (saved) and the foods either of them logged before (logged, one per food), with nutrition per 100 g where the weight is known. Check here first, then log with log_food using per_100g scaled to the grams eaten.",
     annotations: { readOnlyHint: true },
     inputSchema: { type: "object", properties: { query: { type: "string", description: "Part of the name; leave out to list all." } } },
   },
@@ -593,6 +600,7 @@ const foodFromTool = (f) => ({
   p: f.protein_g ?? 0, c: f.carbs_g ?? 0, f: f.fat_g ?? 0,
   fiber: f.fiber_g, sugar: f.sugar_g, sodium: f.sodium_mg,
   ref: f.source_url, refName: f.source, source: "claude",
+  ...(f.per_100g ? { per100: { kcal: f.per_100g.kcal, p: f.per_100g.protein_g ?? 0, c: f.per_100g.carbs_g ?? 0, f: f.per_100g.fat_g ?? 0, fiber: f.per_100g.fiber_g, sugar: f.per_100g.sugar_g, sodium: f.per_100g.sodium_mg } } : {}),
   ...(Number(f.drink_ml) > 0 ? { waterMl: Math.round(Number(f.drink_ml)) } : {}),
   ingredients: (f.ingredients ?? []).map((g) => ({
     name: g.name, grams: g.grams, kcal: g.kcal, p: g.protein_g ?? 0, c: g.carbs_g ?? 0, f: g.fat_g ?? 0, url: g.source_url, source: g.source,
@@ -774,11 +782,22 @@ async function callTool(name, args = {}) {
     case "find_saved_foods": {
       const doc = await readDoc();
       const q = String(args.query ?? "").toLowerCase().trim();
-      return (doc.library ?? []).filter((f) => !q || f.name.toLowerCase().includes(q)).map((f) => ({
+      const match = (f) => !q || f.name.toLowerCase().includes(q);
+      const per100 = (f) => {
+        const n = per100Of(f);
+        return n ? { per_100g: { kcal: n.kcal, protein_g: n.p, carbs_g: n.c, fat_g: n.f, fiber_g: n.fiber, sugar_g: n.sugar, sodium_mg: n.sodium } } : {};
+      };
+      const logged = uniqueFoods(doc.foods.filter(match)).slice(0, 40).map((f) => ({
+        name: weightOf(f) ? cleanName(f.name) : f.name, ...per100(f),
+        last: { date: f.date, amount: f.amount, grams: f.grams, kcal: f.kcal, protein_g: f.p, carbs_g: f.c, fat_g: f.f, ...(f.waterMl ? { drink_ml: f.waterMl } : {}) },
+      }));
+      const saved = (doc.library ?? []).filter(match).map((f) => ({
+        ...per100(f),
         name: f.name, amount: f.amount, grams: f.grams, kcal: f.kcal, protein_g: f.p, carbs_g: f.c, fat_g: f.f,
         fiber_g: f.fiber, sugar_g: f.sugar, sodium_mg: f.sodium, recipe: f.recipe,
         ingredients: f.ingredients?.map((g) => ({ name: g.name, grams: g.grams, kcal: g.kcal, protein_g: g.p, carbs_g: g.c, fat_g: g.f })),
       }));
+      return { saved, logged };
     }
     case "save_food": {
       const food = foodFromTool(args);
