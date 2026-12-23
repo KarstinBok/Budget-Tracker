@@ -21,6 +21,12 @@ $("#themePick").addEventListener("change", (e) => window.appTheme?.set(e.target.
 
 renderWho();
 
+// The message from the 🎯 Goals dialog just used ("Goals saved").
+try {
+  const msg = sessionStorage.getItem("home.toast");
+  if (msg) { sessionStorage.removeItem("home.toast"); toast(`✅ ${msg}`); }
+} catch { /* private mode */ }
+
 // ---------------------------------------------------------------- 💬 feedback
 
 const KIND = { problem: "🐞 Problem", idea: "💡 Idea", other: "💬 Other" };

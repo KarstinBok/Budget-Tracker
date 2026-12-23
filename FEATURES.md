@@ -1,5 +1,5 @@
 # Life Kalicc — Feature Log
-Version 1.0.0 · Last updated 2026-12-22 · 220 features
+Version 1.0.0 · Last updated 2026-12-23 · 220 features
 
 <!-- Generated from public/data/features.js by `npm run features:md`. Don't edit by hand. -->
 
@@ -51,7 +51,7 @@ Version 1.0.0 · Last updated 2026-12-22 · 220 features
   Files: `public/category/index.html`, `public/category/category.js`, `public/life.js` · Added: 2026-12-09
 - **Everyday expenses page** (`live`, user, frontend) — /daily/: day-to-day SGD spending with 👤 Personal and 🤝 Shared screens (#personal, #shared) and a bottom bar of views: 🧾 Spending, 💰 Income, 📊 Overview, 📈 Invest and 💳 Cards, plus ⚙️ Settings.
   Files: `public/daily/index.html`, `public/daily/daily.js` · Added: 2026-11-06
-- **Food & fitness page** (`live`, user, frontend) — /fitness/: a calorie and macro diary per person with 📒 Diary, 🏋️ Workouts and 📈 Progress tabs (#diary, #workouts, #progress) and a 🎯 Goals dialog.
+- **Food & fitness page** (`live`, user, frontend) — /fitness/: a calorie and macro diary per person with 📒 Diary, 🏋️ Workouts and 📈 Progress tabs (#diary, #workouts, #progress). The 🎯 Goals dialog opens from Settings.
   Files: `public/fitness/index.html`, `public/fitness/fitness.js` · Added: 2026-11-07
 - **Home page by category** (`live`, user, frontend) — /home/: our life by category (Finances, Insurance, Health & fitness, Travels, Big events, Yearly, Personal, Interests) with ✨ daily insights, ＋ quick add, 📅 Upcoming, ⚠️ Needs attention, 📈 Our progress and ⭐ Quick access. Reached from 🏠 on the Overview. _Note: Until 2026-12-09 the home page was the day-to-day dashboard, now 📊 Overview._
   Files: `public/home/index.html`, `public/hub.js`, `public/life.js` · Added: 2026-12-09
@@ -63,7 +63,7 @@ Version 1.0.0 · Last updated 2026-12-22 · 220 features
   Files: `public/overview/index.html`, `public/overview/overview.js`, `public/_redirects` · Added: 2026-12-09
 - **Quick-add deep links** (`live`, user, frontend) — Links like /daily/?add=personal&from=home open an app straight into its add dialog; with from=home the page returns to where it came from when the dialog closes and shows the saved message. _Note: Actions: add=personal|shared|income|payment (expenses), food|weight|exercise (fitness), add=1 (toilet)._
   Files: `public/common.js`, `public/overview/index.html` · Added: 2026-11-07
-- **Settings page** (`live`, user, frontend) — /settings/: who's using this phone, appearance, feedback, the app map and this feature log.
+- **Settings page** (`live`, user, frontend) — /settings/: who's using this phone, appearance, a link to your food & fitness goals, feedback, the app map and this feature log.
   Files: `public/settings/index.html`, `public/settings/settings.js` · Added: 2026-11-10
 - **Toilet log page** (`live`, user, frontend) — /toilet/: each person's toilet visits by date and time, with the type on the Bristol stool scale. The old /fitness/#toilet link redirects here.
   Files: `public/toilet/index.html`, `public/toilet/toilet.js` · Added: 2026-11-09
@@ -153,7 +153,7 @@ Version 1.0.0 · Last updated 2026-12-22 · 220 features
   Files: `public/journal.js`, `public/journal.html` · Added: 2026-10-25
 - **Lessons learned** (`live`, user, fullstack) — Lessons on an entry marked ⚠️ Avoid, 💡 Tip or ✅ Do again; Lessons to remember collects them all, filterable and linked to their entry.
   Files: `public/journal.js`, `server/functions/journal.mjs` · Added: 2026-10-25
-- **Light / dark / auto theme** (`live`, user, frontend) — Per-device Auto, Light or Dark mode, applied in <head> so pages never flash the wrong colours. A 🌓 menu is added to every top bar and Settings has a picker; the browser theme-color follows, and other open tabs update via the storage event.
+- **Light / dark / auto theme** (`live`, user, frontend) — Per-device Auto, Light or Dark mode, applied in <head> so pages never flash the wrong colours. Picked in Settings → Appearance; the browser theme-color follows, and other open tabs update via the storage event.
   Files: `public/theme.js`, `public/style.css`, `public/settings/settings.js` · Added: 2026-11-09
 - **Live / saving / offline indicator** (`live`, user, frontend) — A badge showing Live, Saving…, Reconnecting…, Offline or Not saved for the synced document.
   Files: `public/common.js` · Added: 2026-10-24
@@ -515,6 +515,7 @@ Version 1.0.0 · Last updated 2026-12-22 · 220 features
   Files: `server/functions/trip.mjs`
 
 ## Changelog
+- 2026-12-23 — ⚙️ Light/dark mode and 🎯 Goals moved from the top bar into Settings.
 - 2026-12-22 — 🍘 Food by the piece: foods like crackers in a pack can be logged in pieces as well as grams, worked out from the portion first logged (e.g. 1 pack of 7 pieces, 31 g).
 - 2026-12-22 — ⚖️ Food by weight: every food has its numbers per 100 g and is listed once; enter the grams eaten and the calories, protein, carbs and fat are worked out.
 - 2026-12-20 — 💰 Income: insurance lines have a type (life, critical illness, hospital, accident, long-term care) and the 🛡️ Insurance list is grouped by it, with a total per group.

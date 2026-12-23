@@ -31,7 +31,7 @@
     color-scheme: dark;
   }
 }
-/* Chosen in the 🌓 menu (theme.js): overrides the phone's setting. */
+/* Chosen in ⚙️ Settings → Appearance (theme.js): overrides the phone's setting. */
 :root[data-theme="dark"] {
   --bg: #15130f;
   --surface: #1e1b17;
@@ -1214,12 +1214,6 @@ fieldset.plain legend { padding: 0; margin-bottom: 6px; font-size: 0.85rem; colo
 .app-tile b { font-size: 1rem; }
 .app-tile small { color: var(--muted); font-size: 0.78rem; }
 
-/* 🌓 Light / dark switch (theme.js) */
-.theme-btn { min-width: 40px; }
-.theme-menu { position: fixed; z-index: 60; display: grid; gap: 2px; padding: 6px; border-radius: 12px; background: var(--surface); border: 1px solid var(--border); box-shadow: 0 8px 24px rgb(0 0 0 / 0.18); }
-.theme-menu button { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border: 0; border-radius: 8px; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
-.theme-menu button:hover { background: var(--surface-2); }
-.theme-menu button[aria-checked="true"] { background: var(--accent-soft); font-weight: 600; }
 .recent-list li.adding { opacity: 0.55; pointer-events: none; }
 .recent-list li.added .recent-add { color: var(--good); }
 .recent-list li.added .recent-add::before { content: "✓"; }
@@ -1642,8 +1636,8 @@ dialog.shot-dlg p { margin: 8px 0 0; }
 .home-page .brand h1 { overflow: hidden; text-overflow: ellipsis; }
 .home-page .top-actions { flex-wrap: nowrap; gap: 7px; flex: none; }
 .home-page .top-actions .btn, .home-page .top-actions .chip { display: inline-flex; align-items: center; justify-content: center; min-height: 34px; height: 34px; padding: 0 10px; font-size: 0.85rem; line-height: 1; border-radius: 12px; border-color: transparent; box-shadow: 0 1px 3px rgb(0 0 0 / 0.08); }
-/* The three icon buttons are equal squares so the row reads evenly. */
-.home-page .top-actions .theme-btn, .home-page .top-actions .bell, .home-page .top-actions .new-btn { width: 32px; min-width: 32px; padding: 0; font-size: 0.95rem; }
+/* The icon buttons are equal squares so the row reads evenly. */
+.home-page .top-actions .bell, .home-page .top-actions .new-btn { width: 32px; min-width: 32px; padding: 0; font-size: 0.95rem; }
 /* Badges sit on the corner, outside the icon, so they never cover it. */
 .home-page .bell-count { top: -5px; right: -5px; min-width: 16px; height: 16px; line-height: 16px; padding: 0 4px; font-size: 0.62rem; box-shadow: 0 0 0 2px var(--surface); }
 .home-page .new-btn.has-new::after { top: -3px; right: -3px; width: 8px; height: 8px; }
@@ -1654,7 +1648,6 @@ dialog.shot-dlg p { margin: 8px 0 0; }
   .home-page .top-actions { gap: 5px; }
   .home-page #whoBtn { padding: 0 8px; }
 }
-.home-page .theme-btn { background: var(--hp-amber-soft); }
 .home-page .bell { background: color-mix(in srgb, var(--hp-amber-soft) 60%, var(--hp-pink-soft)); }
 .home-page .new-btn { background: var(--hp-lilac-soft); }
 .home-page #whoBtn { background: var(--hp-blue-soft); font-weight: 600; }

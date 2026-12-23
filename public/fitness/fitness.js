@@ -49,10 +49,12 @@ const sync = createSync({
 });
 
 // From the home page: /fitness/?add=food|drink|weight|exercise opens that dialog for today.
+// ⚙️ Settings opens ?add=goals, for the person using this phone.
 function quickAction() {
   const action = launchAction();
-  const dialogs = { food: ["#foodDlg", () => openFood()], drink: ["#drinkDlg", () => openDrink()], weight: ["#weightDlg", () => $("#addWeight").click()], exercise: ["#exDlg", () => $("#addExercise").click()] };
+  const dialogs = { food: ["#foodDlg", () => openFood()], drink: ["#drinkDlg", () => openDrink()], weight: ["#weightDlg", () => $("#addWeight").click()], exercise: ["#exDlg", () => $("#addExercise").click()], goals: ["#goalsDlg", openGoals] };
   if (!dialogs[action]) return;
+  if (action === "goals") who = me() ?? who;
   if (screen !== "diary") { history.replaceState(null, "", `${location.pathname}#diary`); screen = "diary"; }
   day = localToday();
   render();
@@ -292,7 +294,7 @@ function renderProgress() {
     const weeks = rate && Math.sign(-diff) === Math.sign(pr.weeklyKg) ? Math.ceil(Math.abs(diff) / rate) : null;
     const when = weeks ? new Date(Date.now() + weeks * 7 * 86400000).toLocaleDateString("en-US", { month: "short", year: "numeric" }) : null;
     $("#pGoalSub").textContent = diff === 0 ? "You're there 🎉" : `${Math.abs(diff)} kg to ${diff > 0 ? "lose" : "gain"}${when ? ` · around ${when}` : ""}`;
-  } else $("#pGoalSub").textContent = "Set it in 🎯 Goals";
+  } else $("#pGoalSub").textContent = "Set it in ⚙️ Settings → 🎯 Goals";
   $("#pKcal").textContent = `${fmt(t.kcal)} kcal`;
   $("#pKcalSub").textContent = `P ${fmt(t.p)}g · C ${fmt(t.c)}g · F ${fmt(t.f)}g${t.set ? "" : " (standard)"}`;
 
@@ -1686,7 +1688,7 @@ function updateWoHint() {
     return;
   }
   if (!String(wo.kcal).trim() && hr.missing) {
-    $("#woHint").textContent = `Set your ${hr.missing} in 🎯 Goals to work out calories from heart rate.${est ? ` For now about ${fmt(est)} kcal.` : ""}`;
+    $("#woHint").textContent = `Set your ${hr.missing} in ⚙️ Settings → 🎯 Goals to work out calories from heart rate.${est ? ` For now about ${fmt(est)} kcal.` : ""}`;
     return;
   }
   $("#woHint").textContent = !(woMinutes() > 0) ? "Add the minutes (or start the timer) to count this workout's calories in the diary."
@@ -2319,7 +2321,6 @@ goalsForm.addEventListener("submit", async (e) => {
   }, "Goals saved")) $("#goalsDlg").close();
 });
 $("#goalsCancel").addEventListener("click", () => $("#goalsDlg").close());
-$("#goalsBtn").addEventListener("click", openGoals);
 
 // ---------------------------------------------------------------- wiring
 

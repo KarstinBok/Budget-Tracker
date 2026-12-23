@@ -114,7 +114,7 @@ export const FEATURES = [
   {
     id: "make-up-week",
     shot: "/new/img/make-up-week.jpg", // a screenshot is enough for this one
-    where: "🍔 Food → 🎯 Goals",
+    where: "⚙️ Settings → 🎯 Goals",
     date: "2026-11-23",
     app: "🍔 Food & fitness",
     title: "Make up for a big day within the week",
@@ -123,7 +123,7 @@ export const FEATURES = [
   {
     id: "exercise-and-alerts",
     shot: "/new/img/exercise-and-alerts.jpg", // a screenshot is enough for this one
-    where: "🍔 Food → 🎯 Goals. For the alert, also tap 🔔 → Turn on notifications",
+    where: "⚙️ Settings → 🎯 Goals. For the alert, also tap 🔔 → Turn on notifications",
     date: "2026-11-16",
     app: "🍔 Food & fitness",
     title: "Exercise calories and over-the-limit alerts",

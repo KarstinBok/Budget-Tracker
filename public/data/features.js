@@ -27,7 +27,7 @@ export const CATEGORIES = [
 export default {
   "app": "Life Kalicc",
   "version": "1.0.0",
-  "lastUpdated": "2026-12-22",
+  "lastUpdated": "2026-12-23",
   "stack": {
     "framework": "Static HTML + vanilla JavaScript ES modules (no front-end build)",
     "language": "JavaScript (ES modules); Java for the Android wrapper",
@@ -131,7 +131,7 @@ export default {
       "id": "page-fitness",
       "name": "Food & fitness page",
       "category": "Frontend — Pages & Navigation",
-      "description": "/fitness/: a calorie and macro diary per person with 📒 Diary, 🏋️ Workouts and 📈 Progress tabs (#diary, #workouts, #progress) and a 🎯 Goals dialog.",
+      "description": "/fitness/: a calorie and macro diary per person with 📒 Diary, 🏋️ Workouts and 📈 Progress tabs (#diary, #workouts, #progress). The 🎯 Goals dialog opens from Settings.",
       "audience": "user",
       "status": "live",
       "layer": "frontend",
@@ -221,7 +221,7 @@ export default {
       "id": "page-settings",
       "name": "Settings page",
       "category": "Frontend — Pages & Navigation",
-      "description": "/settings/: who's using this phone, appearance, feedback, the app map and this feature log.",
+      "description": "/settings/: who's using this phone, appearance, a link to your food & fitness goals, feedback, the app map and this feature log.",
       "audience": "user",
       "status": "live",
       "layer": "frontend",
@@ -862,7 +862,7 @@ export default {
       "id": "ui-theme",
       "name": "Light / dark / auto theme",
       "category": "Frontend — UI & Interactions",
-      "description": "Per-device Auto, Light or Dark mode, applied in <head> so pages never flash the wrong colours. A 🌓 menu is added to every top bar and Settings has a picker; the browser theme-color follows, and other open tabs update via the storage event.",
+      "description": "Per-device Auto, Light or Dark mode, applied in <head> so pages never flash the wrong colours. Picked in Settings → Appearance; the browser theme-color follows, and other open tabs update via the storage event.",
       "audience": "user",
       "status": "live",
       "layer": "frontend",
@@ -3428,6 +3428,10 @@ export default {
     }
   ],
   "changelog": [
+    {
+      "date": "2026-12-23",
+      "summary": "⚙️ Light/dark mode and 🎯 Goals moved from the top bar into Settings."
+    },
     {
       "date": "2026-12-22",
       "summary": "🍘 Food by the piece: foods like crackers in a pack can be logged in pieces as well as grams, worked out from the portion first logged (e.g. 1 pack of 7 pieces, 31 g)."
