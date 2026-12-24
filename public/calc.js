@@ -203,8 +203,7 @@ export function weekNote(w, when = "today") {
 // Listed in the order a day's icons are shown.
 export const WORKOUT_TYPES = {
   upper: { emoji: "💪", name: "Upper body", icon: "upper" },
-  legs: { emoji: "🦵", name: "Legs", icon: "legs" },
-  glutes: { emoji: "🍑", name: "Glutes", icon: "glutes" },
+  glutes: { emoji: "🍑", name: "Glutes & legs", icon: "glutes" },
   core: { emoji: "🔥", name: "Abs & core", icon: "core" },
   run: { emoji: "🏃", name: "Run", icon: "run" },
   walk: { emoji: "🚶", name: "Walk / treadmill", icon: "walk" },
@@ -224,11 +223,10 @@ const CARDIO_TYPES = [
   ["run", /\brun|jog|sprint/],
   ["walk", /walk|treadmill|hike|stair|elliptical|cross.?trainer/],
 ];
-// Strength first, so "Bicycle Crunch" is abs and "Walking Lunge" is legs.
+// Strength first, so "Bicycle Crunch" is abs and "Walking Lunge" is glutes & legs.
 const NAME_TYPES = [
   ["core", /\babs?\b|crunch|plank|twist|sit.?up|heel touch|sciss|hollow|v.?up|dead.?bug|mountain climb|oblique|\bcore\b|hanging leg|ab wheel/],
-  ["glutes", /glute|hip thrust|hip abduct|bridge|donkey|kickback|thrust|abduct|fire hydrant|clam|side.?lying leg|frog pump/],
-  ["legs", /\blegs?\b|squat|lunge|calf|calves|deadlift|\brdl\b|step.?up|wall sit|adduct|hamstring|quad|good morning/],
+  ["glutes", /glute|hip thrust|hip abduct|bridge|donkey|kickback|thrust|abduct|fire hydrant|clam|side.?lying leg|frog pump|\blegs?\b|squat|lunge|calf|calves|deadlift|\brdl\b|step.?up|wall sit|adduct|hamstring|quad|good morning/],
   ["upper", /upper|bicep|tricep|curl|press|shoulder|chest|bench|\bfly|flye|pulldown|pull.?up|chin.?up|\brow\b|push.?up|\bdips?\b|\blats?\b|skull|raise|shrug|extension|delt|\barms?\b|\bback\b|push day|pull day/],
   ["climb", /boulder|climbing|rock climb/],
   ...CARDIO_TYPES,

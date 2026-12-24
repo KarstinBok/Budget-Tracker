@@ -27,7 +27,7 @@ export const CATEGORIES = [
 export default {
   "app": "Life Kalicc",
   "version": "1.0.0",
-  "lastUpdated": "2026-12-23",
+  "lastUpdated": "2026-12-24",
   "stack": {
     "framework": "Static HTML + vanilla JavaScript ES modules (no front-end build)",
     "language": "JavaScript (ES modules); Java for the Android wrapper",
@@ -1359,7 +1359,7 @@ export default {
       "id": "fitness-workout-calendar",
       "name": "Workout calendar",
       "category": "Frontend — UI & Interactions",
-      "description": "📅 On the Workouts screen, a month calendar where each day shows the kinds of exercise done instead of a tick, as drawn icons (public/icons/workout/: upper body, legs, glutes, abs & core, run, walk / treadmill, cycling, rowing, swim, yoga, racket sports, ball games, climbing), worked out from each exercise's name and cardio speed, each kind in its own colour; diary exercise that isn't a workout (e.g. from Strava) counts too. Tap a day for its workouts.",
+      "description": "📅 On the Workouts screen, a month calendar where each day shows the kinds of exercise done instead of a tick, as drawn icons (public/icons/workout/: upper body, glutes & legs, abs & core, run, walk / treadmill, cycling, rowing, swim, yoga, racket sports, ball games, climbing), worked out from each exercise's name and cardio speed, each kind in its own colour; diary exercise that isn't a workout (e.g. from Strava) counts too. Tap a day for its workouts.",
       "audience": "user",
       "status": "live",
       "layer": "frontend",
@@ -3428,6 +3428,10 @@ export default {
     }
   ],
   "changelog": [
+    {
+      "date": "2026-12-24",
+      "summary": "🍑 Workout calendar: leg and glute exercises share one Glutes & legs icon; the separate leg icon is gone, as the two looked alike."
+    },
     {
       "date": "2026-12-23",
       "summary": "⚙️ Light/dark mode and 🎯 Goals moved from the top bar into Settings."

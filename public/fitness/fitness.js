@@ -1436,7 +1436,7 @@ const woCard = (w) => `<li class="wo-card">
     </li>`;
 
 // 📅 Workout calendar: each day of the month shows the kinds of exercise done (💪 upper body,
-// 🍑 legs & glutes, 🔥 abs, 🏃 run, 🚶 walk…). Tap a day for its workouts.
+// 🍑 glutes & legs, 🔥 abs, 🏃 run, 🚶 walk…). Tap a day for its workouts.
 let woCalMonth = localToday().slice(0, 7), woCalPick = null;
 function renderWoCal() {
   const today = localToday();
@@ -1462,7 +1462,7 @@ function renderWoCal() {
   $("#woCalGrid").innerHTML = ["M", "T", "W", "T", "F", "S", "S"].map((w) => `<span class="cal-wd">${w}</span>`).join("") + cells.join("");
   $("#woCalSummary").textContent = active ? `${who}: exercised ${active} day${active === 1 ? "" : "s"} this month` : `${who}: no exercise logged this month yet`;
   const keys = Object.keys(WORKOUT_TYPES).filter((k) => seen.has(k));
-  $("#woCalKey").innerHTML = (keys.length ? keys : ["upper", "legs", "glutes", "core", "run", "walk"]).map((k) => `<span class="wo-key">${typeIcon(k)} ${WORKOUT_TYPES[k].name}</span>`).join(" · ") + " · tap a day for its workouts";
+  $("#woCalKey").innerHTML = (keys.length ? keys : ["upper", "glutes", "core", "run", "walk"]).map((k) => `<span class="wo-key">${typeIcon(k)} ${WORKOUT_TYPES[k].name}</span>`).join(" · ") + " · tap a day for its workouts";
   // The picked day's workouts (and other exercise from the diary) under the calendar.
   const box = $("#woCalDay");
   box.hidden = !woCalPick;

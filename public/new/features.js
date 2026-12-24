@@ -12,7 +12,7 @@ export const FEATURES = [
     date: "2026-12-18",
     app: "🍔 Food & fitness",
     title: "A workout calendar",
-    why: "See your month of exercise at a glance: each day shows what kind of exercise you did instead of a tick, drawn as little icons for upper body, legs, glutes, abs, a run, the treadmill, cycling, swimming, yoga, badminton and more. Tap a day on the Workouts screen to see its workouts. The Habits calendar on the Overview has a 🏋️ Workouts tab too, with your workout and rest days.",
+    why: "See your month of exercise at a glance: each day shows what kind of exercise you did instead of a tick, drawn as little icons for upper body, glutes & legs, abs, a run, the treadmill, cycling, swimming, yoga, badminton and more. Tap a day on the Workouts screen to see its workouts. The Habits calendar on the Overview has a 🏋️ Workouts tab too, with your workout and rest days.",
   },
   {
     id: "plus-quick-add",

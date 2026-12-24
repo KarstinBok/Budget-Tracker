@@ -1,5 +1,5 @@
 # Life Kalicc — Feature Log
-Version 1.0.0 · Last updated 2026-12-23 · 220 features
+Version 1.0.0 · Last updated 2026-12-24 · 220 features
 
 <!-- Generated from public/data/features.js by `npm run features:md`. Don't edit by hand. -->
 
@@ -223,7 +223,7 @@ Version 1.0.0 · Last updated 2026-12-23 · 220 features
   Files: `public/daily/daily.js`, `server/functions/daily.mjs` · Added: 2026-11-07
 - **Who's using this phone** (`live`, user, frontend) — Settings picker that sets which person this device saves things under.
   Files: `public/settings/settings.js`, `public/settings/index.html` · Added: 2026-11-10
-- **Workout calendar** (`live`, user, frontend) — 📅 On the Workouts screen, a month calendar where each day shows the kinds of exercise done instead of a tick, as drawn icons (public/icons/workout/: upper body, legs, glutes, abs & core, run, walk / treadmill, cycling, rowing, swim, yoga, racket sports, ball games, climbing), worked out from each exercise's name and cardio speed, each kind in its own colour; diary exercise that isn't a workout (e.g. from Strava) counts too. Tap a day for its workouts.
+- **Workout calendar** (`live`, user, frontend) — 📅 On the Workouts screen, a month calendar where each day shows the kinds of exercise done instead of a tick, as drawn icons (public/icons/workout/: upper body, glutes & legs, abs & core, run, walk / treadmill, cycling, rowing, swim, yoga, racket sports, ball games, climbing), worked out from each exercise's name and cardio speed, each kind in its own colour; diary exercise that isn't a workout (e.g. from Strava) counts too. Tap a day for its workouts.
   Files: `public/fitness/fitness.js`, `public/calc.js`, `public/icons/workout/upper.png` · Added: 2026-12-18
 - **Workout heart rate calories** (`live`, user, fullstack) — Any workout (strength and circuits too) records the watch's average and max heart rate; calories are then worked out from heart rate, age, sex and weight (Keytel formula) instead of a flat MET estimate, in the app and through the Claude connector.
   Files: `public/calc.js`, `public/fitness/fitness.js`, `public/fitness/index.html`, `server/functions/fitness.mjs`, `server/functions/mcp.mjs` · Added: 2026-12-15
@@ -515,6 +515,7 @@ Version 1.0.0 · Last updated 2026-12-23 · 220 features
   Files: `server/functions/trip.mjs`
 
 ## Changelog
+- 2026-12-24 — 🍑 Workout calendar: leg and glute exercises share one Glutes & legs icon; the separate leg icon is gone, as the two looked alike.
 - 2026-12-23 — ⚙️ Light/dark mode and 🎯 Goals moved from the top bar into Settings.
 - 2026-12-22 — 🍘 Food by the piece: foods like crackers in a pack can be logged in pieces as well as grams, worked out from the portion first logged (e.g. 1 pack of 7 pieces, 31 g).
 - 2026-12-22 — ⚖️ Food by weight: every food has its numbers per 100 g and is listed once; enter the grams eaten and the calories, protein, carbs and fat are worked out.
