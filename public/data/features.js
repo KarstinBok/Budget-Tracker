@@ -27,7 +27,7 @@ export const CATEGORIES = [
 export default {
   "app": "Life Kalicc",
   "version": "1.0.0",
-  "lastUpdated": "2026-12-24",
+  "lastUpdated": "2026-12-27",
   "stack": {
     "framework": "Static HTML + vanilla JavaScript ES modules (no front-end build)",
     "language": "JavaScript (ES modules); Java for the Android wrapper",
@@ -673,7 +673,7 @@ export default {
       "id": "fitness-diary",
       "name": "Food diary",
       "category": "Frontend — UI & Interactions",
-      "description": "Each day in four meals plus exercise and weight, with Goal − Food + Exercise = Remaining and protein, carbs and fat against goals. Switch between Karstin's and Lilin's diary.",
+      "description": "Each day in four meals plus exercise and weight, with Goal − Food + Exercise = Remaining and protein, carbs, fat and fibre against goals (fibre: 25 g a day unless set in Goals). Switch between Karstin's and Lilin's diary.",
       "audience": "user",
       "status": "live",
       "layer": "frontend",
@@ -2212,7 +2212,7 @@ export default {
       "id": "mcp-tool-log-food",
       "name": "Tool: log_food",
       "category": "Backend — MCP / Agent Tools",
-      "description": "Logs foods to a meal with kcal, macros, optional fibre/sugar/sodium, grams, per_100g benchmark, source and per-ingredient breakdown; a drink's drink_ml also counts toward the day's water. Inputs: person, date?, meal, foods[].",
+      "description": "Logs foods to a meal with kcal, macros, fibre, optional sugar/sodium, grams, per_100g benchmark, source and per-ingredient breakdown; a drink's drink_ml also counts toward the day's water. Inputs: person, date?, meal, foods[].",
       "audience": "user",
       "status": "live",
       "layer": "backend",
@@ -3428,6 +3428,10 @@ export default {
     }
   ],
   "changelog": [
+    {
+      "date": "2026-12-27",
+      "summary": "🌾 Fibre in the food diary: a daily bar next to protein, carbs and fat with a 25 g goal (change it in Goals), a fibre field when adding or editing food, and fibre in Claude's food tools."
+    },
     {
       "date": "2026-12-24",
       "summary": "🍑 Workout calendar: leg and glute exercises share one Glutes & legs icon; the separate leg icon is gone, as the two looked alike."

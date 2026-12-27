@@ -672,7 +672,7 @@ dialog textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; 
 .kcal-eq i { font-style: normal; color: var(--muted); padding-top: 3px; }
 .kcal-eq .left b { color: var(--good); font-size: 1.45rem; }
 .kcal-eq .left.over b { color: var(--accent); }
-.macro-bars { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 14px; }
+.macro-bars { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 14px; }
 .macro { display: grid; gap: 2px; min-width: 0; }
 .macro-top { display: flex; justify-content: space-between; gap: 6px; font-size: 0.85rem; flex-wrap: wrap; }
 .macro-top span { color: var(--muted); font-variant-numeric: tabular-nums; }
@@ -680,6 +680,7 @@ dialog textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; 
 .macro-p .meter span { background: var(--series-1); }
 .macro-c .meter span { background: var(--series-2); }
 .macro-f .meter span { background: var(--series-3); }
+.macro-fiber .meter span { background: var(--series-4); }
 .macro .meter.over span { background: var(--accent); }
 .linkish { background: none; border: 0; padding: 0; color: var(--accent); font: inherit; text-decoration: underline; cursor: pointer; }
 .meal-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
@@ -707,6 +708,7 @@ dialog textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; 
 .weigh-box { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
 .btn.danger { color: var(--accent); margin-right: auto; }
 .row.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.row.five { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 dialog.wide-dlg { width: min(560px, calc(100vw - 24px)); }
 .src-tabs { width: 100%; }
 .src-tabs label { flex: 1; text-align: center; }
@@ -774,9 +776,10 @@ dialog.wide-dlg { width: min(560px, calc(100vw - 24px)); }
 @media (max-width: 600px) {
   .kcal-eq b { font-size: 1.05rem; }
   .kcal-eq .left b { font-size: 1.2rem; }
-  .macro-bars { gap: 8px; }
+  .macro-bars { gap: 10px 14px; grid-template-columns: repeat(2, 1fr); }
   .macro-top { font-size: 0.78rem; }
   .row.four { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .row.five { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .rv-nums input { font-size: 0.9rem; }
   .ov-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

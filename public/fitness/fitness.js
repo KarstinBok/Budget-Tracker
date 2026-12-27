@@ -11,7 +11,7 @@ import {
   $, esc, store, localToday, fmtDay, timeAgo, toast, myName, setupIdentity, createSync,
   launchAction, returnHomeAfter, checkIdentity, inAndroidApp, sendBeaconJson, postJson
 } from "/common.js";
-import { dayTargets, exerciseAddsBack, fitnessTargets, hrKcal, latestWeightOf, typeEmojis, typeIcon, weekBalance, weekNote, weighInsOf, WORKOUT_TYPES, workoutDay } from "/calc.js";
+import { dayTargets, exerciseAddsBack, fibreGoal, fibreMissing, fitnessTargets, hrKcal, latestWeightOf, typeEmojis, typeIcon, weekBalance, weekNote, weighInsOf, WORKOUT_TYPES, workoutDay } from "/calc.js";
 import { cleanName, fromPer100, nameKey, per100Of, pieceOf, pieceWord, piecesIn, portionOf, scaleIngredients, toPer100, uniqueFoods, weightOf } from "/fitness/per100.js";
 
 const MEALS = [
@@ -85,6 +85,7 @@ const foodsOn = (d, p = who) => doc.foods.filter((f) => f.person === p && f.date
 const exercisesOn = (d, p = who) => doc.exercises.filter((x) => x.person === p && x.date === d);
 const waterOn = (d, p = who) => doc.water.filter((x) => x.person === p && x.date === d);
 const waterGoal = (p = who) => doc.profiles[p]?.waterMl || 2000;
+const fibreText = (n) => (n.fiber == null ? "" : ` · Fibre ${g(n.fiber)}`);
 const sum = (list, k) => list.reduce((s, x) => s + (Number(x[k]) || 0), 0);
 
 const weighIns = (p = who) => weighInsOf(doc, p);
@@ -153,6 +154,15 @@ function renderDiary() {
       <div class="meter ${have > want * 1.05 ? "over" : ""}"><span style="width:${Math.min(100, (have / (want || 1)) * 100)}%"></span></div>
       <span class="muted small">${have <= want ? `${fmt(want - have)}g left` : `${fmt(have - want)}g over`}</span></div>`;
   }).join("");
+  // Fibre is a minimum to reach, so there's no "over".
+  const fibre = sum(foods, "fiber");
+  const fibreWant = fibreGoal(doc, who);
+  $("#macroBars").innerHTML += `<div class="macro macro-fiber"><div class="macro-top"><b>Fibre</b><span>${fmt(fibre)} / ${fmt(fibreWant)}g</span></div>
+      <div class="meter"><span style="width:${Math.min(100, (fibre / fibreWant) * 100)}%"></span></div>
+      <span class="muted small">${fibre >= fibreWant ? "🎉 reached" : `${fmt(Math.max(1, r0(fibreWant) - r0(fibre)))}g to go`}</span></div>`;
+  const noFibre = fibreMissing(foods).length;
+  $("#fibreNote").hidden = !noFibre;
+  $("#fibreNote").textContent = `🌾 ${noFibre} of ${foods.length} food${foods.length === 1 ? "" : "s"} ${noFibre === 1 ? "has" : "have"} no fibre number yet, so the real total may be higher. Tap a food to add it.`;
   $("#goalHint").innerHTML = t.set ? "" : `Using a standard 2,000 kcal goal. <button type="button" class="linkish" data-open-goals>Set ${esc(who)}'s goals</button> for a personal one.`;
 
   for (const m of MEALS) {
@@ -161,7 +171,7 @@ function renderDiary() {
     el.innerHTML = `
       <div class="meal-head"><h2>${m.emoji} ${m.name}</h2><span class="meal-kcal">${list.length ? `${fmt(sum(list, "kcal"))} kcal` : ""}</span></div>
       ${list.length ? `<ul class="items-list food-list">${list.map(foodRow).join("")}</ul>
-        <p class="meal-macros muted small">P ${g(sum(list, "p"))} · C ${g(sum(list, "c"))} · F ${g(sum(list, "f"))}</p>` : ""}
+        <p class="meal-macros muted small">P ${g(sum(list, "p"))} · C ${g(sum(list, "c"))} · F ${g(sum(list, "f"))}${list.some((f) => f.fiber != null) ? ` · Fibre ${g(sum(list, "fiber"))}` : ""}</p>` : ""}
       <button type="button" class="btn ghost meal-add" data-add-food="${m.id}">＋ Add food</button>`;
   }
 
@@ -211,7 +221,7 @@ function foodRow(f) {
   return `<li class="food-row" data-edit-food="${esc(f.id)}" tabindex="0" role="button" aria-label="Edit ${esc(f.name)}">
     <div class="item-main">
       <span class="item-note">${tag}<b>${esc(f.name)}</b></span>
-      <span class="item-meta">${f.waterMl ? `💧 ${fmt(f.waterMl)} ml · ` : ""}${[f.amount, f.grams && !f.waterMl ? `${fmt(f.grams)} g` : ""].filter(Boolean).map(esc).join(" · ")}${f.amount || (f.grams && !f.waterMl) ? " · " : ""}P ${g(f.p)} · C ${g(f.c)} · F ${g(f.f)}</span>
+      <span class="item-meta">${f.waterMl ? `💧 ${fmt(f.waterMl)} ml · ` : ""}${[f.amount, f.grams && !f.waterMl ? `${fmt(f.grams)} g` : ""].filter(Boolean).map(esc).join(" · ")}${f.amount || (f.grams && !f.waterMl) ? " · " : ""}P ${g(f.p)} · C ${g(f.c)} · F ${g(f.f)}${fibreText(f)}</span>
     </div>
     <div class="item-amt">${fmt(f.kcal)}</div>
   </li>`;
@@ -667,13 +677,25 @@ async function logNow(food, row) {
 
 // The food to work amounts out from: itself, or when its weight isn't known, the same food
 // logged with one.
-const weighed = (f) => (weightOf(f) ? f : uniqueFoods(doc.foods.filter((x) => nameKey(x) === nameKey(f))).find(weightOf) ?? f);
+const weighed = (f) => withFibre(weightOf(f) ? f : uniqueFoods(doc.foods.filter((x) => nameKey(x) === nameKey(f))).find(weightOf) ?? f);
+// A food with no fibre number takes it from the newest log or saved food of the same name that
+// has one, so it only needs entering once.
+function withFibre(f) {
+  const w = weightOf(f);
+  if (!w || per100Of(f).fiber != null) return f;
+  const key = nameKey(f);
+  const has = (x) => nameKey(x) === key && weightOf(x) && per100Of(x).fiber != null;
+  const from = doc.foods.filter(has).sort((a, b) => b.t - a.t)[0] ?? (doc.library ?? []).find(has);
+  if (!from) return f;
+  const { fiber } = per100Of(from);
+  return { ...f, fiber: r1((fiber * w.size) / 100), per100: { ...per100Of(f), fiber } };
+}
 // The same amount as last time.
 const sameAgain = (f) => {
   const w = weightOf(f);
   return { ...(w ? portionOf(f, w.size) : foodPayload(reviewItems([f], "recent")[0])), source: "recent" };
 };
-const per100Text = (n) => `${fmt(n.kcal)} kcal · P ${g(n.p)} · C ${g(n.c)} · F ${g(n.f)}`;
+const per100Text = (n) => `${fmt(n.kcal)} kcal · P ${g(n.p)} · C ${g(n.c)} · F ${g(n.f)}${fibreText(n)}`;
 
 // What one piece of a food weighs, and the log or saved food that says so: the food itself, or
 // the same food logged or saved before with its pieces (newest first). { piece, from } or null.
@@ -801,7 +823,7 @@ const pickRow = (f, kind) => {
   return `<li data-${kind}="${esc(f.id)}" role="button" tabindex="0">
     <button type="button" class="star-btn${fav ? " on" : ""}" data-star title="${fav ? "Remove from favourites" : "Add to favourites"}" aria-label="${fav ? "Remove" : "Add"} ${esc(f.name)} ${fav ? "from" : "to"} favourites" aria-pressed="${fav}">${fav ? "★" : "☆"}</button>
     <div class="item-main"><span class="item-note"><b>${esc(w ? cleanName(f.name) : f.name)}</b></span>
-      <span class="item-meta">${kind === "recent" && f.person && f.person !== who ? `${esc(f.person)}'s · ` : ""}${!w && f.amount ? `${esc(f.amount)} · ` : ""}P ${g(n.p)} · C ${g(n.c)} · F ${g(n.f)}${w ? ` · ${kind === "saved" ? "serving" : "last"} ${piecesIn(b) ? `${esc(b.amount)}, ` : ""}${fmt(w.size)} ${w.unit}` : ""}</span>
+      <span class="item-meta">${kind === "recent" && f.person && f.person !== who ? `${esc(f.person)}'s · ` : ""}${!w && f.amount ? `${esc(f.amount)} · ` : ""}P ${g(n.p)} · C ${g(n.c)} · F ${g(n.f)}${fibreText(n)}${w ? ` · ${kind === "saved" ? "serving" : "last"} ${piecesIn(b) ? `${esc(b.amount)}, ` : ""}${fmt(w.size)} ${w.unit}` : ""}</span>
       ${kind === "saved" && (f.recipe || f.ingredients?.length) ? `<details class="saved-recipe"><summary>Recipe</summary>
         ${f.ingredients?.length ? `<ul>${f.ingredients.map((i) => `<li>${esc(i.name)}${i.grams ? ` · ${r1(i.grams)} g` : ""} · ${fmt(i.kcal)} kcal</li>`).join("")}</ul>` : ""}
         ${f.recipe ? `<p>${esc(f.recipe).replace(/\n/g, "<br>")}</p>` : ""}</details>` : ""}</div>
@@ -898,8 +920,10 @@ $("#recipeList").addEventListener("click", onFoodListClick);
 // they're for the amount eaten.
 const mPer100 = () => foodForm.querySelector('input[name="mBasis"]:checked').value === "100";
 const mNums = ["#mKcal", "#mP", "#mC", "#mF"];
+// Fibre as typed: left out when blank, as that means not known rather than none.
+const typedFibre = (v) => (String(v).trim() !== "" && num(v) >= 0 ? { fiber: num(v) } : {});
 function clearManual() {
-  for (const id of ["#mName", "#mGrams", "#mAmount", ...mNums]) $(id).value = "";
+  for (const id of ["#mName", "#mGrams", "#mAmount", "#mFiber", ...mNums]) $(id).value = "";
   renderManual();
 }
 // The food as typed, or a message saying what's missing.
@@ -907,7 +931,7 @@ function manualFood() {
   const name = $("#mName").value.trim();
   const grams = num($("#mGrams").value);
   const [kcal, p, c, f] = mNums.map((id) => num($(id).value));
-  const n = { kcal, p: p || 0, c: c || 0, f: f || 0 };
+  const n = { kcal, p: p || 0, c: c || 0, f: f || 0, ...typedFibre($("#mFiber").value) };
   if (!name) return "Name the food";
   if ($("#mKcal").value.trim() === "" || !(kcal >= 0)) return "Enter the calories";
   if ($("#mGrams").value.trim() && !(grams > 0)) return "Check the grams";
@@ -927,8 +951,9 @@ $("#mName").addEventListener("change", () => {
   if (!key || !mPer100() || mNums.some((id) => $(id).value.trim())) return;
   const known = uniqueFoods(doc.foods.filter((f) => nameKey(f) === key)).find(weightOf);
   if (!known) return;
-  const n = per100Of(known);
+  const n = per100Of(withFibre(known));
   ["kcal", "p", "c", "f"].forEach((k, i) => { $(mNums[i]).value = r1(n[k]); });
+  $("#mFiber").value = n.fiber == null ? "" : r1(n.fiber);
   renderManual();
 });
 $("#manualAdd").addEventListener("click", async () => {
@@ -942,7 +967,7 @@ const foodPayload = (r) => ({
     name: r.name.trim() || "Food", source: r.source,
     amount: r.x !== 1 && !r.grams ? `${r.amount.trim() || "1 portion"} × ${r.x}` : r.amount.trim(),
     kcal: r0(r.kcal * r.x), p: r1(r.p * r.x), c: r1(r.c * r.x), f: r1(r.f * r.x),
-    ...(r.fiber ? { fiber: r1(r.fiber * r.x) } : {}), ...(r.sugar ? { sugar: r1(r.sugar * r.x) } : {}), ...(r.sodium ? { sodium: r0(r.sodium * r.x) } : {}),
+    ...(r.fiber != null ? { fiber: r1(r.fiber * r.x) } : {}), ...(r.sugar ? { sugar: r1(r.sugar * r.x) } : {}), ...(r.sodium ? { sodium: r0(r.sodium * r.x) } : {}),
     ...(r.grams ? { grams: r0(r.grams * r.x) } : {}),
     ...(r.waterMl ? { waterMl: r0(r.waterMl * r.x) } : {}),
     ...(r.url ? { ref: r.url, refName: r.ref } : {}),
@@ -981,21 +1006,23 @@ editForm.addEventListener("input", (e) => {
   if (e.target.name === "grams" && editBase) {
     const n = fromPer100(editBase, grams);
     for (const k of ["kcal", "p", "c", "f"]) el[k].value = n[k];
+    if (n.fiber != null) el.fiber.value = n.fiber;
     if (editing.waterMl) el.waterMl.value = r0(editing.waterMl * editScale());
     el.amount.value = editScale() === 1 ? editing.amount ?? "" : ""; // "1 bowl" no longer fits
-  } else if (["kcal", "p", "c", "f"].includes(e.target.name)) {
-    // Corrected numbers become the new benchmark.
-    editBase = toPer100({ kcal: num(el.kcal.value) || 0, p: num(el.p.value) || 0, c: num(el.c.value) || 0, f: num(el.f.value) || 0 }, grams);
+  } else if (["kcal", "p", "c", "f", "fiber"].includes(e.target.name)) {
+    // Corrected numbers become the new benchmark (sugar and sodium stay as they were).
+    const { fiber: _, ...rest } = editBase ?? {};
+    editBase = { ...rest, ...toPer100({ kcal: num(el.kcal.value) || 0, p: num(el.p.value) || 0, c: num(el.c.value) || 0, f: num(el.f.value) || 0, ...typedFibre(el.fiber.value) }, grams) };
     renderEditBase();
   }
 });
 function openEdit(f) {
   editing = f;
   mealChips("#editMeals", "editMeal", f.meal);
-  for (const k of ["name", "amount", "grams", "kcal", "p", "c", "f", "waterMl"]) editForm.elements[k].value = f[k] ?? "";
+  for (const k of ["name", "amount", "grams", "kcal", "p", "c", "f", "fiber", "waterMl"]) editForm.elements[k].value = f[k] ?? "";
   editBase = f.grams ? per100Of(f) : null;
   renderEditBase();
-  const extra = [f.fiber ? `fibre ${g(f.fiber)}` : "", f.sugar ? `sugar ${g(f.sugar)}` : "", f.sodium ? `sodium ${fmt(f.sodium)} mg` : ""].filter(Boolean).join(" · ");
+  const extra = [f.sugar ? `sugar ${g(f.sugar)}` : "", f.sodium ? `sodium ${fmt(f.sodium)} mg` : ""].filter(Boolean).join(" · ");
   $("#editMeta").innerHTML = `${esc(extra)}${extra ? ". " : ""}${f.ref ? `Source: <a href="${esc(f.ref)}" target="_blank" rel="noopener">${esc(f.refName || "link")} ↗</a>. ` : ""}Added by ${esc(f.by)} ${timeAgo(f.t)}${f.editedBy ? `, edited by ${esc(f.editedBy)}` : ""}.`
     + (f.ingredients?.length ? ingredientList(f.ingredients) : "");
   $("#editDlg").showModal();
@@ -1007,7 +1034,7 @@ editForm.addEventListener("submit", async (e) => {
   const more = (k, round) => (editing[k] == null ? undefined : round(editing[k] * x));
   if (await sync.runOp({ op: "updateFood", id: editing.id, meal: editForm.querySelector('input[name="editMeal"]:checked')?.value,
     name: v("name"), amount: v("amount"), kcal: num(v("kcal")), p: num(v("p")) || 0, c: num(v("c")) || 0, f: num(v("f")) || 0,
-    fiber: more("fiber", r1), sugar: more("sugar", r1), sodium: more("sodium", r0),
+    fiber: typedFibre(v("fiber")).fiber, sugar: more("sugar", r1), sodium: more("sodium", r0),
     grams: num(v("grams")) > 0 ? num(v("grams")) : "", per100: editBase ?? undefined,
     ...(x !== 1 && editing.ingredients ? { ingredients: scaleIngredients(editing.ingredients, x) } : {}), waterMl: num(v("waterMl")) > 0 ? num(v("waterMl")) : "" }, "Saved")) $("#editDlg").close();
 });
@@ -1198,7 +1225,7 @@ drinkForm.addEventListener("submit", async (e) => {
   const water = drinkForm.elements.water.checked;
   if (!(ml > 0 && ml <= 5000)) return toast("Enter how many ml");
   if (!(kcal >= 0)) return toast("Check the calories");
-  const macros = { p: num(v("p")) || 0, c: num(v("c")) || 0, f: num(v("f")) || 0 };
+  const macros = { p: num(v("p")) || 0, c: num(v("c")) || 0, f: num(v("f")) || 0, ...typedFibre(v("fiber")) };
   // Plain water: just the water log.
   if ((!name || /^(plain )?water$/i.test(name)) && !kcal && !macros.p && !macros.c && !macros.f) {
     if (await addWater(ml)) $("#drinkDlg").close();
@@ -2298,6 +2325,7 @@ function openGoals() {
   f.activity.value = pr.activity ?? "light";
   f.kcalTarget.value = pr.kcalTarget ?? "";
   f.waterMl.value = pr.waterMl ?? "";
+  f.fiberG.value = pr.fiberG ?? "";
   f.addExercise.checked = pr.addExercise !== false;
   f.overAlert.checked = !!pr.overAlert;
   f.makeUp.checked = !!pr.makeUp;
@@ -2316,7 +2344,7 @@ goalsForm.addEventListener("submit", async (e) => {
   if (kg > 0 && kg !== latest?.kg && !(await sync.runOp({ op: "addWeight", person: who, date: localToday(), kg }))) return;
   if (await sync.runOp({
     op: "saveProfile", person: who, sex: f.sex.value, birthYear: f.birthYear.value, heightCm: f.heightCm.value,
-    goalKg: f.goalKg.value, weeklyKg: f.weeklyKg.value, activity: f.activity.value, kcalTarget: f.kcalTarget.value, waterMl: f.waterMl.value, addExercise: f.addExercise.checked, overAlert: f.overAlert.checked, makeUp: f.makeUp.checked,
+    goalKg: f.goalKg.value, weeklyKg: f.weeklyKg.value, activity: f.activity.value, kcalTarget: f.kcalTarget.value, waterMl: f.waterMl.value, fiberG: f.fiberG.value, addExercise: f.addExercise.checked, overAlert: f.overAlert.checked, makeUp: f.makeUp.checked,
     macros: { p: num(f.mp.value), c: num(f.mc.value), f: num(f.mf.value) },
   }, "Goals saved")) $("#goalsDlg").close();
 });

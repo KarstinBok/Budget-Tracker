@@ -16,7 +16,7 @@ import { geminiEnabled, geminiNutrition } from "../lib/gemini.mjs";
 import { notifyChange } from "../lib/notify.mjs";
 import { FITNESS_KEY, MEALS, applyOp, defaultDoc, normalize } from "./fitness.mjs";
 import { DAILY_KEY, applyOp as applyDailyOp, defaultDoc as defaultDailyDoc, normalize as normalizeDaily } from "./daily.mjs";
-import { dayTargets, hrKcal, weekBalance, weekNote } from "../../public/calc.js";
+import { dayTargets, fibreGoal, fibreMissing, hrKcal, weekBalance, weekNote } from "../../public/calc.js";
 import { cleanName, per100Of, pieceOf, uniqueFoods, weightOf } from "../../public/fitness/per100.js";
 
 const SERVER = { name: "our-food-diary", version: "1.2.0" };
@@ -28,7 +28,8 @@ When someone sends a photo or description of food to log:
 0. Check find_saved_foods first: their saved foods and home recipes, and every food logged before, with nutrition per 100 g. When the food is there, scale its per_100g to the grams eaten, log it under the same name (no weight or portion in the name) with grams and that per_100g, and skip the lookups. Foods eaten by the piece (crackers in a pack, dumplings, nuggets) have per_piece: for "3 crackers", grams = 3 × per_piece.grams, amount "3 pieces", and send piece_g. When logging a new food eaten by the piece, put the pieces in amount (e.g. "1 pack (7 pieces)") and send piece_g.
 1. Identify each dish and break it into ingredients. Estimate each ingredient's weight in grams from the photo's scale cues (a dinner plate is ~26 cm, a hawker plate ~23 cm, a rice bowl ~250 ml, a dessert spoon ~15 cm), counting pieces where you can, and include cooking oil and sauces.
 2. Look up nutrition per 100 g and scale it to each weight: lookup_usda for whole foods and cooked staples; lookup_open_food_facts for packaged products (by barcode if visible); web search for restaurant and chain items (the brand's published nutrition facts) and local dishes (e.g. Singapore HPB). A dish's totals are the sum of its ingredients.
-3. Show the person the breakdown (ingredients, grams, kcal, protein, carbs, fat, sources) and the totals, then log it with log_food to the right person, meal and date. If whose diary or which meal isn't clear, ask or infer from the time of day (Singapore time). Mention calories left for the day from the result.
+3. Show the person the breakdown (ingredients, grams, kcal, protein, carbs, fat, fibre, sources) and the totals, then log it with log_food to the right person, meal and date. If whose diary or which meal isn't clear, ask or infer from the time of day (Singapore time). Mention calories left for the day from the result.
+Always send fibre (fiber_g, and in per_100g) for every food: the app tracks it against a daily goal. When a source or saved food has no fibre number, estimate it from the ingredients; send 0 only when there really is none (meat, plain drinks).
 Use get_food_diary to answer questions about the day, goals and what's left. Use delete_food to fix a mistake. When they ask to add a food or recipe to the database (without saying they ate it), use save_food.
 
 The same connector also logs the rest of their day:
@@ -76,7 +77,7 @@ const TOOLS = [
           minItems: 1,
           items: {
             type: "object",
-            required: ["name", "kcal", "protein_g", "carbs_g", "fat_g"],
+            required: ["name", "kcal", "protein_g", "carbs_g", "fat_g", "fiber_g"],
             properties: {
               name: { type: "string", description: "Short name, with brand or restaurant if known." },
               amount: { type: "string", description: "Portion in everyday words, e.g. \"1 plate\"." },
@@ -94,7 +95,7 @@ const TOOLS = [
               protein_g: num("Protein, g."),
               carbs_g: num("Carbohydrates, g."),
               fat_g: num("Fat, g."),
-              fiber_g: num("Fibre, g (optional)."),
+              fiber_g: num("Dietary fibre, g. Always send it: estimate it from the ingredients when the source doesn't say, 0 only if there is none."),
               sugar_g: num("Sugars, g (optional)."),
               sodium_mg: num("Sodium, mg (optional)."),
               source: { type: "string", description: "Where the numbers came from, e.g. \"USDA FoodData Central\", \"mcdonalds.com.sg\", \"Ingredients\"." },
@@ -399,7 +400,7 @@ async function readDoc() {
 function targets(doc, p, d) {
   const t = dayTargets(doc, p, d);
   return {
-    kcal: t.kcal, protein_g: Math.round(t.p), carbs_g: Math.round(t.c), fat_g: Math.round(t.f), personalised: t.set,
+    kcal: t.kcal, protein_g: Math.round(t.p), carbs_g: Math.round(t.c), fat_g: Math.round(t.f), fiber_g: fibreGoal(doc, p), personalised: t.set,
     ...(t.cut > 0 ? { usual_kcal: t.base, lowered_by_kcal: t.cut, why: "making up for going over earlier" } : {}),
     ...(t.cut < 0 ? { usual_kcal: t.base, raised_by_kcal: -t.cut, why: "making up for eating under earlier this week" } : {}),
   };
@@ -412,7 +413,8 @@ export function diary(doc, p, d) {
   const foods = doc.foods.filter((f) => f.person === p && f.date === d);
   const ex = doc.exercises.filter((x) => x.person === p && x.date === d);
   const goal = targets(doc, p, d);
-  const eaten = { kcal: total(foods, "kcal"), protein_g: total(foods, "p"), carbs_g: total(foods, "c"), fat_g: total(foods, "f") };
+  const eaten = { kcal: total(foods, "kcal"), protein_g: total(foods, "p"), carbs_g: total(foods, "c"), fat_g: total(foods, "f"), fiber_g: total(foods, "fiber") };
+  const noFibre = fibreMissing(foods).length;
   const burned = total(ex, "kcal");
   const addsBack = doc.profiles[p]?.addExercise !== false;
   const latest = doc.weights.filter((w) => w.person === p).sort((a, b) => a.date.localeCompare(b.date)).at(-1);
@@ -425,10 +427,11 @@ export function diary(doc, p, d) {
     exercise_added_to_goal: addsBack,
     remaining: {
       kcal: Math.round(goal.kcal - eaten.kcal + (addsBack ? burned : 0)),
-      protein_g: r1(goal.protein_g - eaten.protein_g), carbs_g: r1(goal.carbs_g - eaten.carbs_g), fat_g: r1(goal.fat_g - eaten.fat_g),
+      protein_g: r1(goal.protein_g - eaten.protein_g), carbs_g: r1(goal.carbs_g - eaten.carbs_g), fat_g: r1(goal.fat_g - eaten.fat_g), fiber_g: r1(Math.max(0, goal.fiber_g - eaten.fiber_g)),
     },
+    ...(noFibre ? { fiber_note: `${noFibre} of ${foods.length} foods have no fibre number, so the real fibre total is probably higher.` } : {}),
     meals: Object.fromEntries(MEALS.map((m) => [m, foods.filter((f) => f.meal === m).map((f) => ({
-      id: f.id, name: f.name, amount: f.amount, grams: f.grams, kcal: f.kcal, protein_g: f.p, carbs_g: f.c, fat_g: f.f, ...(f.waterMl ? { drink_ml: f.waterMl } : {}),
+      id: f.id, name: f.name, amount: f.amount, grams: f.grams, kcal: f.kcal, protein_g: f.p, carbs_g: f.c, fat_g: f.f, fiber_g: f.fiber, ...(f.waterMl ? { drink_ml: f.waterMl } : {}),
     }))])),
     exercise: ex.map((x) => ({ id: x.id, name: x.name, minutes: x.minutes, kcal: x.kcal })),
     water: water(doc, p, d),

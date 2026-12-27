@@ -53,6 +53,7 @@
       <p class="burn-note" id="burnNote" hidden></p>
       <p class="week-note" id="weekNote" hidden></p>
       <div class="macro-bars" id="macroBars"></div>
+      <p class="muted small" id="fibreNote" hidden></p>
       <p class="muted small" id="goalHint"></p>
     </section>
 
@@ -246,11 +247,12 @@
           <label><input type="radio" name="mBasis" value="portion" /><span>For the amount eaten</span></label>
         </div>
         <label id="mAmountRow" hidden>Portion (optional) <input id="mAmount" maxlength="60" placeholder="e.g. 1 medium" /></label>
-        <div class="row four">
+        <div class="row four five">
           <label>kcal <input id="mKcal" inputmode="decimal" /></label>
           <label>Protein g <input id="mP" inputmode="decimal" /></label>
           <label>Carbs g <input id="mC" inputmode="decimal" /></label>
           <label>Fat g <input id="mF" inputmode="decimal" /></label>
+          <label>Fibre g <input id="mFiber" inputmode="decimal" /></label>
         </div>
         <p class="portion-calc" id="mCalc" aria-live="polite"></p>
         <button type="button" class="btn" id="manualAdd">＋ Log it</button>
@@ -313,11 +315,12 @@
       </div>
       <label>Portion <input name="amount" maxlength="60" placeholder="e.g. 1 bowl" /></label>
       <p class="muted small" id="editBase"></p>
-      <div class="row four">
+      <div class="row four five">
         <label>kcal <input name="kcal" inputmode="decimal" required /></label>
         <label>Protein g <input name="p" inputmode="decimal" /></label>
         <label>Carbs g <input name="c" inputmode="decimal" /></label>
         <label>Fat g <input name="f" inputmode="decimal" /></label>
+        <label>Fibre g <input name="fiber" inputmode="decimal" /></label>
       </div>
       <label class="drink-ml">💧 Counts toward water (ml) <input name="waterMl" inputmode="numeric" placeholder="for drinks, e.g. 250" /></label>
       <div class="muted small" id="editMeta"></div>
@@ -424,11 +427,12 @@
         <label>Drink <input name="name" maxlength="80" placeholder="e.g. Kopi C, Teh peng, Coke Zero" /></label>
         <label>Amount (ml) <input name="ml" inputmode="numeric" placeholder="e.g. 250" /></label>
       </div>
-      <div class="row four">
+      <div class="row four five">
         <label>kcal <input name="kcal" inputmode="decimal" placeholder="0" /></label>
         <label>Protein g <input name="p" inputmode="decimal" /></label>
         <label>Carbs g <input name="c" inputmode="decimal" /></label>
         <label>Fat g <input name="f" inputmode="decimal" /></label>
+        <label>Fibre g <input name="fiber" inputmode="decimal" /></label>
       </div>
       <label class="check"><input type="checkbox" name="water" checked /> Count toward water</label>
       <p class="muted small">Untick it for alcohol. Plain water? Leave the name blank or use the water buttons.</p>
@@ -506,6 +510,7 @@
       <label class="check-row"><input type="checkbox" name="addExercise" /> Add exercise calories back to my daily goal</label>
       <label class="check-row"><input type="checkbox" name="overAlert" /> Notify me when I go over my calories for the day</label>
       <label class="check-row"><input type="checkbox" name="makeUp" /> Even out my week: when I go over, lower my goal on the following days; when I eat under, raise it (spread evenly over the rest of the week, Monday to Sunday; every Monday starts fresh)</label>
+      <label>Fibre goal (g a day) <input name="fiberG" inputmode="numeric" placeholder="25 (enough for regular, soft stools for most adults)" /></label>
       <label>Water goal (ml a day) <input name="waterMl" inputmode="numeric" placeholder="2000" /></label>
       <label>Calorie goal override (optional) <input name="kcalTarget" inputmode="numeric" placeholder="Leave blank to use the calculated goal" /></label>
       <fieldset class="pay-edit">

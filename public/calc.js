@@ -83,6 +83,14 @@ export function fitnessTargets(doc, p, onDay) {
   return { ...macroGoals(pr, kcal), calc, set: !!(pr.kcalTarget || calc) };
 }
 
+// The day's fibre goal, g: the person's own, or 25 g, the amount EFSA (2010) found adequate for
+// normal bowel function in adults. It's a minimum to reach, not a limit.
+export const FIBRE_GOAL = 25;
+export const fibreGoal = (doc, p) => doc.profiles?.[p]?.fiberG || FIBRE_GOAL;
+// Foods with no fibre number (logged before it was tracked), so the day's total may be higher.
+// Under 5 kcal (water, Coke Zero) there's none to speak of.
+export const fibreMissing = (foods) => foods.filter((f) => f.fiber == null && f.kcal >= 5);
+
 // Calories burned from average heart rate (Keytel et al. 2005), for any kind of workout:
 // strength and circuits too, which speed-based formulas can't cover. Needs sex, birth year
 // and a weigh-in: { kcal } or { missing: "…" } saying what's not set. Never below 1.5 MET.

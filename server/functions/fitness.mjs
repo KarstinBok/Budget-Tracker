@@ -30,6 +30,7 @@ function defaultProfile() {
     overAlert: false, // push a reminder to this person's phones when they go over for the day
     makeUp: false, // even out the week (Mon-Sun): lower the rest of it after going over, raise it after eating under
     waterMl: null, // daily water goal in ml (2,000 when not set)
+    fiberG: null, // daily fibre goal in g (25 when not set)
     waterCups: [], // this person's own one-tap water buttons: [{ id, name, ml }]
   };
 }
@@ -244,6 +245,7 @@ function readProfile(body, old) {
   if (body.makeUp !== undefined) p.makeUp = body.makeUp === true || body.makeUp === "on";
   if (body.overAlert !== undefined) p.overAlert = body.overAlert === true || body.overAlert === "on";
   if (body.waterMl !== undefined) p.waterMl = num(body.waterMl, { min: 250, max: 10000, label: "water goal", optional: true });
+  if (body.fiberG !== undefined) p.fiberG = num(body.fiberG, { min: 5, max: 100, label: "fibre goal", optional: true });
   if (body.kcalTarget !== undefined) p.kcalTarget = num(body.kcalTarget, { min: 800, max: 6000, label: "calorie goal", optional: true });
   if (body.macros !== undefined) {
     const m = { p: num(body.macros?.p, { max: 100, label: "protein %" }), c: num(body.macros?.c, { max: 100, label: "carbs %" }), f: num(body.macros?.f, { max: 100, label: "fat %" }) };

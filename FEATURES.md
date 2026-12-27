@@ -1,5 +1,5 @@
 # Life Kalicc — Feature Log
-Version 1.0.0 · Last updated 2026-12-24 · 220 features
+Version 1.0.0 · Last updated 2026-12-27 · 220 features
 
 <!-- Generated from public/data/features.js by `npm run features:md`. Don't edit by hand. -->
 
@@ -127,7 +127,7 @@ Version 1.0.0 · Last updated 2026-12-24 · 220 features
   Files: `public/settings/settings.js`, `server/functions/feedback-photo.mjs` · Added: 2026-11-14
 - **Food calendar and streak** (`live`, user, frontend) — A month calendar ticking days that stayed within the calorie goal, plus the streak of days within goal; tap a day to open it.
   Files: `public/fitness/fitness.js` · Added: 2026-11-10
-- **Food diary** (`live`, user, frontend) — Each day in four meals plus exercise and weight, with Goal − Food + Exercise = Remaining and protein, carbs and fat against goals. Switch between Karstin's and Lilin's diary.
+- **Food diary** (`live`, user, frontend) — Each day in four meals plus exercise and weight, with Goal − Food + Exercise = Remaining and protein, carbs, fat and fibre against goals (fibre: 25 g a day unless set in Goals). Switch between Karstin's and Lilin's diary.
   Files: `public/fitness/fitness.js`, `public/fitness/index.html` · Added: 2026-11-07
 - **Forms fit above the phone keyboard** (`live`, user, frontend) — The viewport resizes for the on-screen keyboard (interactive-widget=resizes-content) and a focused field inside a dialog is scrolled into view.
   Files: `public/theme.js`, `public/settings/index.html` · Added: 2026-11-09
@@ -339,7 +339,7 @@ Version 1.0.0 · Last updated 2026-12-24 · 220 features
   Files: `server/functions/mcp.mjs` · Added: 2026-11-07
 - **Tool: log_expense** (`live`, user, backend) — Adds a personal (owner) or shared (paid_by or card, optional split) SGD expense. Inputs: kind, amount, category, date?, note?, owner?, paid_by?, split?, card?
   Files: `server/functions/mcp.mjs`
-- **Tool: log_food** (`live`, user, backend) — Logs foods to a meal with kcal, macros, optional fibre/sugar/sodium, grams, per_100g benchmark, source and per-ingredient breakdown; a drink's drink_ml also counts toward the day's water. Inputs: person, date?, meal, foods[].
+- **Tool: log_food** (`live`, user, backend) — Logs foods to a meal with kcal, macros, fibre, optional sugar/sodium, grams, per_100g benchmark, source and per-ingredient breakdown; a drink's drink_ml also counts toward the day's water. Inputs: person, date?, meal, foods[].
   Files: `server/functions/mcp.mjs` · Added: 2026-11-07
 - **Tool: log_poop** (`live`, user, backend) — Logs a toilet visit with its Bristol type. Inputs: person, type, date?, time?, note?
   Files: `server/functions/mcp.mjs`
@@ -515,6 +515,7 @@ Version 1.0.0 · Last updated 2026-12-24 · 220 features
   Files: `server/functions/trip.mjs`
 
 ## Changelog
+- 2026-12-27 — 🌾 Fibre in the food diary: a daily bar next to protein, carbs and fat with a 25 g goal (change it in Goals), a fibre field when adding or editing food, and fibre in Claude's food tools.
 - 2026-12-24 — 🍑 Workout calendar: leg and glute exercises share one Glutes & legs icon; the separate leg icon is gone, as the two looked alike.
 - 2026-12-23 — ⚙️ Light/dark mode and 🎯 Goals moved from the top bar into Settings.
 - 2026-12-22 — 🍘 Food by the piece: foods like crackers in a pack can be logged in pieces as well as grams, worked out from the portion first logged (e.g. 1 pack of 7 pieces, 31 g).
