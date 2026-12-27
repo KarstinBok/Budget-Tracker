@@ -361,6 +361,10 @@ export function applyOp(doc, body, by) {
 
     case "saveWorkout": {
       const items = readWorkoutItems(body.items);
+      // A new workout comes with its own saveId, used as its id. Sent again (a double tap, or a
+      // retry after a lost reply), it updates the one already saved instead of adding another.
+      const saveId = !body.id && /^[0-9a-f-]{36}$/.test(body.saveId ?? "") ? body.saveId : null;
+      if (saveId && doc.workouts.some((w) => w.id === saveId)) body.id = saveId;
       const old = body.id ? doc.workouts.find((w) => w.id === body.id) : null;
       if (body.id && !old) fail("This workout was deleted by someone else", 409);
       const who = old ? old.person : person(doc, body.person);
@@ -378,7 +382,7 @@ export function applyOp(doc, body, by) {
       if (old) Object.assign(old, w, { editedBy: by, editedAt: Date.now() });
       else {
         if (doc.workouts.length >= MAX_ROWS) fail("Too many workouts");
-        doc.workouts.push({ id: randomUUID(), person: who, ...w, by, t: Date.now() });
+        doc.workouts.push({ id: saveId ?? randomUUID(), person: who, ...w, by, t: Date.now() });
       }
       const saved = old ?? doc.workouts.at(-1);
       // Its calories, as a linked exercise row (only when the minutes are known).

@@ -1,5 +1,5 @@
 # Life Kalicc — Feature Log
-Version 1.0.0 · Last updated 2026-12-24 · 220 features
+Version 1.0.0 · Last updated 2026-12-27 · 220 features
 
 <!-- Generated from public/data/features.js by `npm run features:md`. Don't edit by hand. -->
 
@@ -515,6 +515,7 @@ Version 1.0.0 · Last updated 2026-12-24 · 220 features
   Files: `server/functions/trip.mjs`
 
 ## Changelog
+- 2026-12-27 — 🏋️ Fixed workouts being saved twice (a second tap on Save, or trying again on a bad connection), and treadmill workouts showing the timer's 1 min instead of the treadmill's minutes.
 - 2026-12-24 — 🍑 Workout calendar: leg and glute exercises share one Glutes & legs icon; the separate leg icon is gone, as the two looked alike.
 - 2026-12-23 — ⚙️ Light/dark mode and 🎯 Goals moved from the top bar into Settings.
 - 2026-12-22 — 🍘 Food by the piece: foods like crackers in a pack can be logged in pieces as well as grams, worked out from the portion first logged (e.g. 1 pack of 7 pieces, 31 g).

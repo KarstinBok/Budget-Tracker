@@ -27,7 +27,7 @@ export const CATEGORIES = [
 export default {
   "app": "Life Kalicc",
   "version": "1.0.0",
-  "lastUpdated": "2026-12-24",
+  "lastUpdated": "2026-12-27",
   "stack": {
     "framework": "Static HTML + vanilla JavaScript ES modules (no front-end build)",
     "language": "JavaScript (ES modules); Java for the Android wrapper",
@@ -3428,6 +3428,10 @@ export default {
     }
   ],
   "changelog": [
+    {
+      "date": "2026-12-27",
+      "summary": "🏋️ Fixed workouts being saved twice (a second tap on Save, or trying again on a bad connection), and treadmill workouts showing the timer's 1 min instead of the treadmill's minutes."
+    },
     {
       "date": "2026-12-24",
       "summary": "🍑 Workout calendar: leg and glute exercises share one Glutes & legs icon; the separate leg icon is gone, as the two looked alike."

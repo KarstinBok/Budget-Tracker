@@ -1641,10 +1641,12 @@ function renderWoItems(focus) {
   if (focus) $(`#woItems ${focus}`)?.focus();
 }
 
-// The minutes typed in, or else the timer's.
-// The minutes typed in, or else the timer's, or else the cardio's.
+// The minutes typed in, or else the timer's, or the cardio's if that's longer (cardio typed in
+// afterwards, when the timer has only just started).
 const cardioMinutes = () => wo.items.reduce((s, x) => s + (x.cardio && num(x.cardio.minutes) > 0 ? num(x.cardio.minutes) : 0), 0);
-const woMinutes = () => num(wo.minutes) > 0 ? num(wo.minutes) : wo.startedAt ? Math.max(1, Math.round((Date.now() - wo.startedAt) / 60000)) : cardioMinutes() || NaN;
+const timerMinutes = () => wo.startedAt ? Math.max(1, Math.round((Date.now() - wo.startedAt) / 60000)) : 0;
+const woMinutes = () => num(wo.minutes) > 0 ? num(wo.minutes) : Math.max(timerMinutes(), cardioMinutes()) || NaN;
+const fromTimer = () => timerMinutes() >= cardioMinutes(); // whose minutes those are
 // From the whole workout's average heart rate when there is one (best for strength and
 // circuits); else cardio's own calories, plus weight training (MET 5) for the rest of the time.
 const woHr = () => num(wo.hrAvg) > 0 && woMinutes() > 0 ? hrEstimate(wo.hrAvg, woMinutes()) : { kcal: null, missing: "" };
@@ -1684,7 +1686,7 @@ function updateWoHint() {
   const est = woEstimate();
   const hr = woHr();
   if (!String(wo.kcal).trim() && hr.kcal != null) {
-    $("#woHint").textContent = `♥ About ${fmt(hr.kcal)} kcal for ${who} from an average heart rate of ${num(wo.hrAvg)} over ${woMinutes()} min${num(wo.minutes) > 0 ? "" : wo.startedAt ? " (the timer's)" : " (the cardio's)"}.`;
+    $("#woHint").textContent = `♥ About ${fmt(hr.kcal)} kcal for ${who} from an average heart rate of ${num(wo.hrAvg)} over ${woMinutes()} min${num(wo.minutes) > 0 ? "" : fromTimer() ? " (the timer's)" : " (the cardio's)"}.`;
     return;
   }
   if (!String(wo.kcal).trim() && hr.missing) {
@@ -1692,8 +1694,8 @@ function updateWoHint() {
     return;
   }
   $("#woHint").textContent = !(woMinutes() > 0) ? "Add the minutes (or start the timer) to count this workout's calories in the diary."
-    : String(wo.kcal).trim() ? (num(wo.minutes) > 0 ? "" : `${wo.startedAt ? "⏱ The timer's" : "🏃 The cardio's"} ${woMinutes()} min are used when you save.`)
-      : !(num(wo.minutes) > 0) && est ? `${wo.startedAt ? "⏱ The timer's" : "🏃 The cardio's"} ${woMinutes()} min are used when you save: about ${fmt(est)} kcal for ${who}.`
+    : String(wo.kcal).trim() ? (num(wo.minutes) > 0 ? "" : `${fromTimer() ? "⏱ The timer's" : "🏃 The cardio's"} ${woMinutes()} min are used when you save.`)
+      : !(num(wo.minutes) > 0) && est ? `${fromTimer() ? "⏱ The timer's" : "🏃 The cardio's"} ${woMinutes()} min are used when you save: about ${fmt(est)} kcal for ${who}.`
       : est ? `About ${fmt(est)} kcal for ${who} at ${latestWeight().kg} kg. Enter your watch's number to use that instead.`
         : "Log your weight to have calories burned worked out for you.";
 }
@@ -1870,8 +1872,10 @@ $("#woForm").addEventListener("input", (e) => {
   if (["minutes", "kcal", "hrAvg"].includes(e.target.name)) updateWoHint();
   saveDraft();
 });
+let woSaving = false; // one save at a time: a second tap while it's saving would log it twice
 $("#woForm").addEventListener("submit", async (e) => {
   e.preventDefault();
+  if (woSaving || !wo) return;
   const items = wo.items.map((x) => ({ name: x.name.trim(), note: (x.note ?? "").trim(), baseKg: String(x.baseKg ?? "").trim(), feel: x.feel ?? "", comment: (x.comment ?? "").trim(), cardio: x.cardio, sets: x.cardio ? [] : x.sets.filter((s) => s.reps !== "" || s.kg !== "") }))
     .filter((x) => x.name || x.sets.length || (x.cardio && CARDIO_KEYS.some((k) => x.cardio[k] !== "")));
   if (!items.length) return toast("Add an exercise");
@@ -1888,15 +1892,28 @@ $("#woForm").addEventListener("submit", async (e) => {
   for (const k of ["hrAvg", "hrMax"]) if (String(wo[k] ?? "").trim() && !(num(wo[k]) >= 30 && num(wo[k]) <= 250)) return toast("Check the heart rate (30 to 250)");
   const minutes = woMinutes() > 0 ? woMinutes() : "";
   const kcal = !minutes ? "" : String(wo.kcal).trim() ? num(wo.kcal) : woEstimate() ?? 0;
+  // Kept in the draft, so trying again after a lost reply updates the same workout.
+  if (!wo.id && !wo.saveId) { wo.saveId = crypto.randomUUID(); saveDraft(); }
+  const isNew = !wo.id;
   const body = {
-    op: "saveWorkout", id: wo.id, person: who, date: wo.date || localToday(), name: wo.name.trim(), minutes, kcal, note: wo.note.trim(), circuit: !!wo.circuit,
+    op: "saveWorkout", id: wo.id, saveId: isNew ? wo.saveId : undefined, person: who, date: wo.date || localToday(), name: wo.name.trim(), minutes, kcal, note: wo.note.trim(), circuit: !!wo.circuit,
     hrAvg: String(wo.hrAvg ?? "").trim() ? num(wo.hrAvg) : "", hrMax: String(wo.hrMax ?? "").trim() ? num(wo.hrMax) : "",
     items: items.map((x) => ({ name: x.name, note: x.note, baseKg: x.baseKg === "" ? "" : num(x.baseKg), feel: x.feel, comment: x.comment,
       ...(x.cardio ? { cardio: { ...Object.fromEntries(CARDIO_KEYS.map((k) => [k, x.cardio[k] === "" ? "" : num(x.cardio[k])])), km: cardioKm(x.cardio) || "", kmh: cardioSpeed(x.cardio) || "", kcal: cardioKcal(x.cardio) ?? "" } } : {}),
       sets: x.sets.map((s) => ({ reps: num(s.reps), kg: s.kg === "" ? "" : num(s.kg) })) })),
   };
-  if (await sync.runOp(body, wo.id ? "Workout updated" : "💪 Workout saved")) {
-    if (!wo.id) { writeDraft(null); restAlert(null); }
+  const btn = $("#woSave");
+  woSaving = btn.disabled = true;
+  btn.textContent = "Saving…";
+  let ok;
+  try {
+    ok = await sync.runOp(body, isNew ? "💪 Workout saved" : "Workout updated");
+  } finally {
+    woSaving = btn.disabled = false;
+    btn.textContent = "Save workout";
+  }
+  if (ok) {
+    if (isNew) { writeDraft(null, body.person); restAlert(null); }
     wo = null;
     $("#woDlg").close();
     render();
