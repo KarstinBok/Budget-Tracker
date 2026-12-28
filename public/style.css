@@ -1950,3 +1950,8 @@ span.wo-ic { width: auto; }
 .home-page .habits[data-mode="week"] .wo-types.n1 .wo-ic { width: 30px; height: 30px; }
 .g-row .wo-ic { width: 22px; height: 22px; }
 .home-page .hab-tabs label span.tab-ic { font-size: 1.05rem; line-height: 1.2; }
+
+/* iPhone: bottom bar and ＋ back at the bottom when the page is stuck at keyboard height (theme.js) */
+.bottom-nav, .fab { translate: 0 var(--stuck-gap, 0px); }
+.add-pills { translate: 0 var(--stuck-gap, 0px); }
+.add-scrim { bottom: calc(-1 * var(--stuck-gap, 0px)); }

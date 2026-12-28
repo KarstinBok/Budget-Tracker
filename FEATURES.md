@@ -1,5 +1,5 @@
 # Life Kalicc — Feature Log
-Version 1.0.0 · Last updated 2026-12-27 · 220 features
+Version 1.0.0 · Last updated 2026-12-28 · 220 features
 
 <!-- Generated from public/data/features.js by `npm run features:md`. Don't edit by hand. -->
 
@@ -515,6 +515,7 @@ Version 1.0.0 · Last updated 2026-12-27 · 220 features
   Files: `server/functions/trip.mjs`
 
 ## Changelog
+- 2026-12-28 — 📱 iPhone: the bottom bar no longer floats in the middle of the page after a quick add with the keyboard open.
 - 2026-12-27 — 🌾 Fibre in the food diary: a daily bar next to protein, carbs and fat with a 25 g goal (change it in Goals), a fibre field when adding or editing food, and fibre in Claude's food tools.
 - 2026-12-24 — 🍑 Workout calendar: leg and glute exercises share one Glutes & legs icon; the separate leg icon is gone, as the two looked alike.
 - 2026-12-23 — ⚙️ Light/dark mode and 🎯 Goals moved from the top bar into Settings.

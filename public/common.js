@@ -95,7 +95,26 @@ export function launchAction() {
 }
 
 export function returnHomeAfter(dialog) {
-  if (fromHome) dialog.addEventListener("close", () => location.assign(returnTo), { once: true });
+  if (fromHome) dialog.addEventListener("close", async () => {
+    await keyboardClosed();
+    location.assign(returnTo);
+  }, { once: true });
+}
+
+// Waits for the phone's keyboard to finish closing (at most 0.7 s; straight away if it isn't
+// open). On iPhone, a page opened while the keyboard is up is laid out for the shorter screen,
+// which left the bottom bar floating in the middle of the page.
+function keyboardClosed() {
+  const vv = window.visualViewport;
+  const open = () => vv && innerHeight - vv.height * vv.scale > 120;
+  document.activeElement?.blur?.();
+  if (!open()) return Promise.resolve();
+  return new Promise((resolve) => {
+    const done = () => { vv.removeEventListener("resize", check); resolve(); };
+    const check = () => { if (!open()) setTimeout(done, 80); };
+    vv.addEventListener("resize", check);
+    setTimeout(done, 700);
+  });
 }
 
 // ---------------------------------------------------------------- ＋ that fans out quick-add pills

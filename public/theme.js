@@ -34,6 +34,30 @@
     setTimeout(() => el.scrollIntoView({ block: "center", behavior: "smooth" }), 300);
   });
 
+  // iPhone, installed app: sometimes the page stays laid out for the shorter screen after the
+  // keyboard has closed, so the bottom bar and ＋ float a keyboard's height too high. Remember
+  // the full height for this width; when the page is much shorter with nothing being typed,
+  // --stuck-gap (style.css) moves them back down. Other devices resize for real (split screen).
+  if (navigator.standalone && /iPhone/.test(navigator.userAgent)) {
+    const typing = () => document.activeElement?.matches?.("input:not([type=radio]):not([type=checkbox]), textarea, select");
+    let timer;
+    const fix = () => {
+      const height = root.clientHeight, key = `fullHeight.${root.clientWidth}`;
+      let full = height;
+      try {
+        full = Math.max(height, Number(localStorage.getItem(key)) || 0);
+        if (full === height) localStorage.setItem(key, height);
+      } catch { /* private mode */ }
+      const gap = full - height;
+      root.style.setProperty("--stuck-gap", gap > 120 && !typing() ? `${gap}px` : "0px");
+    };
+    const later = () => { clearTimeout(timer); timer = setTimeout(fix, 400); }; // after the keyboard's animation
+    document.addEventListener("DOMContentLoaded", fix);
+    for (const ev of ["pageshow", "resize", "focusin", "focusout"]) addEventListener(ev, later);
+    window.visualViewport?.addEventListener("resize", later);
+    document.addEventListener("visibilitychange", later);
+  }
+
   // Other tabs: follow a change made there.
   addEventListener("storage", (e) => { if (e.key === KEY) apply(read()); });
 })();
