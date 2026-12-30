@@ -1,0 +1,13 @@
+{
+  "at": "<the time of this run, ISO 8601 in UTC, such as 2026-11-15T14:52:07Z>",
+  "events": [{
+    "title": "<text, at most 45 characters>",
+    "date": "<text, at most 10 characters>",
+    "endDate": "<text, at most 10 characters>",
+    "start": "<text, at most 5 characters>",
+    "who": "<text, at most 7 characters>",
+    "repeat": "<text, at most 8 characters>",
+    "until": "<text, at most 10 characters>",
+    "skip": "<text, at most 109 characters>"
+  }, ... at most 30 items, [] if there are none]
+}
