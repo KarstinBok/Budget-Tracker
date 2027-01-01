@@ -108,15 +108,15 @@ async function loadInsurance() {
 
 // ---------------------------------------------------------------- 📅 habits calendar
 // The calendar's marks, drawn as cute icons (alt text keeps the symbol for screen readers):
-// blue tick = met, worried red tick = some met, angry red cross = not met.
+// blue tick = met, angry red cross = not met.
 const TICK = `<img class="cal-icon" src="/icons/cal-tick.png" alt="✓" />`;
-const SOME = `<img class="cal-icon" src="/icons/cal-tick-red.png" alt="○" />`;
 const CROSS = `<img class="cal-icon" src="/icons/cal-x-red.png" alt="✕" />`;
 
-// A week or month for one of us. A day gets ✓ when every habit was kept (calories within the
-// goal, a poop logged and, for anyone who logs water, the water goal reached), ○ when some were,
-// and stays grey otherwise. Below it, how many days
-// each habit was kept in the period so far. Tap a day for what was eaten, logged and spent.
+// A week or month for one of us. The All tab is a check-in sheet (habitSheet): a row per habit,
+// a square per day. A day gets ✓ when every habit was kept (calories within the goal, a poop
+// logged and, for anyone who logs water, the water goal reached) and ✕ when none was. The other
+// tabs show one habit on a calendar. Below it, how many days each habit was kept in the period
+// so far. Tap a day for what was eaten, logged and spent.
 
 const shift = (iso, n) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
 const monthAdd = (ym, n) => { const [y, m] = ym.split("-").map(Number); return new Date(Date.UTC(y, m - 1 + n, 1)).toISOString().slice(0, 7); };
@@ -125,7 +125,7 @@ const fmtD = (iso, o) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-US"
 let calWho = null, calMonth = localToday().slice(0, 7), calWeek = mondayOf(localToday()), calPick = null;
 let calMode = store.get("home.calMode") === "week" ? "week" : "month";
 // Which habit the calendar shows, picked with the tabs above it (or by tapping a habit in the
-// progress list): "all" (✓ all kept, ○ some), or one habit on its own (✓ met, ✕ not met,
+// progress list): "all" (every habit side by side), or one habit on its own (✓ met, ✕ not met,
 // grey not logged) with its own totals underneath. Remembered on this phone.
 const CATS = {
   all: { icon: "📅", tab: "All", name: "Habits", sub: "Calories, water & poop, every day" },
@@ -170,6 +170,29 @@ function calRange() {
   return { from: `${calMonth}-01`, to: `${calMonth}-${String(new Date(Date.UTC(y, m, 0)).getUTCDate()).padStart(2, "0")}` };
 }
 
+// The All tab: a row per habit and a coloured square for each day it was kept, with ✓ (all
+// kept) or ✕ (none kept) for the day at the bottom. A week is one block with names and a badge
+// for a perfect row; a month is two blocks (1–16 and 17 on) so it fits a phone without scrolling.
+// Tap anywhere in a day's column for its details. days: [{ d, r (null = future), label }].
+const PERFECT = `<span class="hs-perfect" role="img" aria-label="Every day this week">👍<i>PERFECT</i></span>`;
+function habitSheet(days, today) {
+  const week = calMode === "week";
+  const rows = [["cals", "cals"], ...(logsWater(calWho) ? [["water", "watered"]] : []), ["poop", "pooped"], ["gym", "worked"]];
+  const block = (list) => {
+    const fill = (cls) => (week ? "" : `<span class="${cls}"></span>`.repeat(16 - list.length)); // keeps both month blocks 16 wide
+    const at = ({ d, r }, cls) => `class="${cls}${d === today ? " now" : ""}${d === calPick ? " picked" : ""}"${r ? ` data-day="${d}"` : ""}`;
+    const head = list.map((x) => `<button type="button" ${at(x, "sh-day")} ${x.r ? "" : "disabled"} aria-label="${x.label}"><i>${fmtD(x.d, { weekday: "narrow" })}</i><b>${Number(x.d.slice(8))}</b></button>`).join("");
+    const body = rows.map(([k, key]) => `<button type="button" class="sh-name" data-cat="${k}" aria-label="Show ${CATS[k].tab} on its own"><span>${CATS[k].icon}</span>${week ? `<b>${CATS[k].tab}</b>` : ""}</button>`
+      + list.map((x) => `<span ${at(x, "sh-cell")} aria-hidden="true"><i class="${x.r ? (x.r[key] ? `on c-${k}` : "") : "future"}"></i></span>`).join("")
+      + fill("") + (week ? `<span class="sh-end">${list.every((x) => x.r?.[key]) ? PERFECT : ""}</span>` : "")).join("");
+    const foot = `<span class="sh-name sh-foot"><span>✅</span>${week ? "<b>All habits</b>" : ""}</span>`
+      + list.map((x) => `<span ${at(x, "sh-cell sh-foot")} aria-hidden="true">${x.r?.status === "all" ? TICK : x.r?.status === "none" && x.d !== today ? CROSS : ""}</span>`).join("")
+      + fill("sh-foot") + (week ? `<span class="sh-end sh-foot">${list.every((x) => x.r?.status === "all") ? PERFECT : ""}</span>` : "");
+    return `<div class="hab-sheet ${week ? "week" : "month"}"><span class="sh-corner"></span>${head}${week ? `<span class="sh-corner"></span>` : fill("sh-corner")}${body}${foot}</div>`;
+  };
+  return week ? block(days) : block(days.slice(0, 16)) + block(days.slice(16));
+}
+
 function renderCal() {
   const today = localToday();
   const people = fitDoc.people;
@@ -194,10 +217,11 @@ function renderCal() {
   $("#habKey").innerHTML = calCat === "gym"
     ? (gymKey.length ? gymKey : ["upper", "glutes", "core", "run", "walk"]).map((k) => `<span>${typeIcon(k)} ${WORKOUT_TYPES[k].name}</span>`).join("")
     : calCat === "all"
-    ? `<span><i class="hk all ic">${TICK}</i> All habits met</span><span><i class="hk some ic">${SOME}</i> Some met</span><span><i class="hk miss ic">${CROSS}</i> Not met</span>`
+    ? `<span><i class="hk sq on"></i> Done</span><span><i class="hk sq"></i> Not done</span><span><i class="hk all ic">${TICK}</i> All done</span><span><i class="hk miss ic">${CROSS}</i> None done</span>`
     : `<span><i class="hk all ic">${TICK}</i> Met</span><span><i class="hk miss ic">${CROSS}</i> Not met</span><span><i class="hk none"></i> Not logged</span>`;
   const counts = { days: 0, cals: 0, watered: 0, pooped: 0, worked: 0, all: 0, met: 0, miss: 0, none: 0 };
   const lead = (new Date(`${from}T00:00:00Z`).getUTCDay() + 6) % 7;
+  const days = []; // for the All tab's sheet
   const cells = Array.from({ length: lead }, () => `<span class="cal-day blank"></span>`);
   for (let d = from; d <= to; d = shift(d, 1)) {
     const future = d > today;
@@ -206,13 +230,15 @@ function renderCal() {
     const status = r ? catStatus(r, d, today) : "future";
     if (r && calCat !== "all") counts[status]++;
     const mark = calCat === "gym" ? (status === "met" ? typeEmojis(r.gym.types) : "")
-      : status === "all" || status === "met" ? TICK : status === "some" ? SOME : status === "miss" || (status === "none" && calCat === "all" && d !== today) ? CROSS : "";
+      : status === "met" ? TICK : status === "miss" ? CROSS : "";
     const label = calCat === "gym" ? `${fmtD(d, { month: "short", day: "numeric" })}${r ? `: ${r.gym.types.map((k) => WORKOUT_TYPES[k].name).join(", ") || "no exercise"}` : ""}`
       : `${fmtD(d, { month: "short", day: "numeric" })}${r ? `: ${r.cals ? "calories met" : "calories not met"}, ${r.watered ? "water goal reached" : "water goal not reached"}, ${r.pooped ? "pooped" : "no poop logged"}` : ""}`;
+    if (calCat === "all") { days.push({ d, r, label: label + (r ? `, ${r.worked ? "exercised" : "no exercise"}` : "") }); continue; }
     cells.push(`<button type="button" class="cal-day st-${status}${d === today ? " today" : ""}${d === calPick ? " picked" : ""}" data-day="${d}" ${future ? "disabled" : ""} aria-label="${label}">
       <b>${Number(d.slice(8))}</b><span class="cal-tick${calCat === "gym" ? ` cal-emoji wo-types n${Math.min(r?.gym.types.length ?? 0, 3)}` : ""}" aria-hidden="true">${mark}</span></button>`);
   }
-  $("#calGrid").innerHTML = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((w) => `<span class="cal-wd">${w}</span>`).join("") + cells.join("");
+  $("#calGrid").classList.toggle("sheets", calCat === "all");
+  $("#calGrid").innerHTML = calCat === "all" ? habitSheet(days, today) : ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((w) => `<span class="cal-wd">${w}</span>`).join("") + cells.join("");
 
   // Progress for the days so far in this week or month.
   $("#progTitle").textContent = calMode === "week" ? "Weekly progress" : "Monthly progress";
@@ -267,6 +293,8 @@ const step = (dir) => { if (calMode === "week") calWeek = shift(calWeek, 7 * dir
 $("#calPrev").addEventListener("click", () => step(-1));
 $("#calNext").addEventListener("click", () => step(1));
 $("#calGrid").addEventListener("click", (e) => {
+  const name = e.target.closest("[data-cat]"); // a habit's name on the All tab
+  if (name) { pickCat(name.dataset.cat); return; }
   const b = e.target.closest("[data-day]");
   if (!b || b.disabled) return;
   calPick = b.dataset.day;

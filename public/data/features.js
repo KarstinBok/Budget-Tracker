@@ -27,7 +27,7 @@ export const CATEGORIES = [
 export default {
   "app": "Life Kalicc",
   "version": "1.0.0",
-  "lastUpdated": "2026-12-28",
+  "lastUpdated": "2027-01-01",
   "stack": {
     "framework": "Static HTML + vanilla JavaScript ES modules (no front-end build)",
     "language": "JavaScript (ES modules); Java for the Android wrapper",
@@ -716,7 +716,7 @@ export default {
       "id": "ui-home-calendar",
       "name": "Habits calendar",
       "category": "Frontend — UI & Interactions",
-      "description": "📅 On the Overview, a week or month calendar for Karstin or Lilin: ✓ when every habit was kept (calories within goal, a poop logged and, for anyone who logs water, the water goal reached), ○ for some. Tabs (All · 🍔 · 💧 · 💩 · 🏋️, icons only, named for screen readers) show one habit's ticks on its own with its totals (Workouts shows the kinds of exercise done each day instead of a tick, with workout and rest days); monthly/weekly progress per habit, and tap a day for what was eaten, drunk, logged and spent.",
+      "description": "📅 On the Overview, a week or month of habits for Karstin or Lilin. The All tab is a check-in sheet that fits one screen: a row per habit with a coloured square for each day it was kept, ✓ at the bottom when every habit was kept (calories within goal, a poop logged and, for anyone who logs water, the water goal reached), ✕ when none was, and a PERFECT badge for a full week (a month is two blocks, 1–16 and 17 on). Tabs (All · 🍔 · 💧 · 💩 · 🏋️, icons only, named for screen readers) show one habit's ticks on its own with its totals (Workouts shows the kinds of exercise done each day instead of a tick, with workout and rest days); monthly/weekly progress per habit, and tap a day for what was eaten, drunk, logged and spent.",
       "audience": "user",
       "status": "live",
       "layer": "frontend",
@@ -726,7 +726,7 @@ export default {
         "public/icons/cal-tick.png"
       ],
       "addedOn": "2026-11-16",
-      "notes": "Became the Habits calendar on 2026-11-25. Habit tabs and water since 2026-12-17; Workouts tab since 2026-12-18."
+      "notes": "Became the Habits calendar on 2026-11-25. Habit tabs and water since 2026-12-17; Workouts tab since 2026-12-18. All tab became a check-in sheet on 2027-01-01."
     },
     {
       "id": "ui-home-hub-panels",
@@ -3428,6 +3428,10 @@ export default {
     }
   ],
   "changelog": [
+    {
+      "date": "2027-01-01",
+      "summary": "📅 Habits calendar: the All tab is now a check-in sheet with every habit side by side, a week or a whole month on one screen."
+    },
     {
       "date": "2026-12-28",
       "summary": "📱 iPhone: the bottom bar no longer floats in the middle of the page after a quick add with the keyboard open."

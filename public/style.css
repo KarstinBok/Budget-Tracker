@@ -1769,6 +1769,51 @@ dialog.shot-dlg p { margin: 8px 0 0; }
 .home-page .hs b { display: inline-flex; align-items: center; gap: 4px; font-size: 1.05rem; font-variant-numeric: tabular-nums; }
 .home-page .hs span { display: block; font-size: 0.66rem; color: var(--muted); }
 .home-page .hs-open { display: block; margin-top: 3px; text-align: right; font-size: 0.72rem; color: var(--hp-pink); text-decoration: none; font-weight: 600; }
+/* The All tab: a check-in sheet, a row per habit and a square per day. */
+.home-page .cal-grid.sheets { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.hab-sheet { display: grid; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: var(--surface); }
+.hab-sheet.week { grid-template-columns: 6.9em repeat(7, minmax(0, 1fr)) 46px; font-size: 0.8rem; --row: 32px; --sq: 20px; --r: 6px; }
+.hab-sheet.month { grid-template-columns: 24px repeat(16, minmax(0, 1fr)); --row: 20px; --sq: 15px; --r: 4px; }
+.hab-sheet > * { min-width: 0; margin: 0; padding: 0; border: 0; border-top: 1px solid var(--border); border-radius: 0; height: var(--row); display: flex; align-items: center; justify-content: center; background: none; color: var(--text); font: inherit; }
+.hab-sheet > .sh-day, .hab-sheet > .sh-corner { border-top: 0; height: 28px; }
+.hab-sheet > .sh-day { flex-direction: column; line-height: 1.1; cursor: pointer; }
+.sh-day i { font-style: normal; font-size: 0.56rem; color: var(--muted); }
+.sh-day b { font-size: 0.68rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.hab-sheet > .sh-day:disabled { opacity: 0.45; cursor: default; }
+.hab-sheet > .sh-name { cursor: pointer; }
+.hab-sheet.week > .sh-name { justify-content: flex-start; gap: 5px; padding-left: 7px; }
+.sh-name b { font-weight: 600; font-size: 0.74rem; white-space: nowrap; }
+.sh-name span { font-size: 0.85rem; line-height: 1; }
+.hab-sheet.month .sh-name span { font-size: 0.75rem; }
+.hab-sheet > .sh-cell[data-day] { cursor: pointer; }
+.sh-cell i { width: min(var(--sq), calc(100% - 2px)); height: var(--sq); border-radius: var(--r); background: var(--surface-2); }
+.sh-cell i.future { background: none; box-shadow: inset 0 0 0 1px var(--border); }
+.sh-cell i.c-cals { background: #f0b64f; }
+.sh-cell i.c-water { background: #5dbbe0; }
+.sh-cell i.c-poop { background: #c08a5e; }
+.sh-cell i.c-gym { background: #6fd6ae; }
+.hab-sheet > .sh-foot { background: var(--hp-cream); cursor: default; }
+.home-page .sh-cell .cal-icon { width: min(calc(var(--sq) + 4px), 100%); height: calc(var(--sq) + 4px); }
+.hab-sheet > .now { background: var(--hp-pink-soft); }
+.hab-sheet > .sh-day.now b { color: var(--hp-pink); font-weight: 800; }
+.hab-sheet > .picked { background: var(--hp-blue-soft); }
+.hs-perfect { position: relative; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: #7db4f5; font-size: 0.72rem; }
+.hs-perfect i { position: absolute; bottom: -1px; padding: 0 3px; border-radius: 2px; background: #d9577f; color: #fff; font: 700 0.44rem/1.35 system-ui, sans-serif; }
+/* Short screens (e.g. in Safari with its bars showing): the totals under the sheet become one line. */
+@media (max-height: 760px) {
+  .home-page .cal-grid.sheets { gap: 4px; }
+  .hab-sheet.month { --row: 18px; --sq: 14px; }
+  .hab-sheet > .sh-day, .hab-sheet > .sh-corner { height: 24px; }
+  .hab-sheet.week { --row: 29px; }
+  .home-page .habits:has(.hab-sheet) .hp-head { display: none; }
+  .home-page .habits:has(.hab-sheet) .hab-progress { padding: 2px 4px; }
+  .home-page .habits:has(.hab-sheet) .hp-list:not([hidden]) { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin: 0; }
+  .home-page .habits:has(.hab-sheet) .hp-list li { border: 0; }
+  .home-page .habits:has(.hab-sheet) .hp-list button, .home-page .habits:has(.hab-sheet) .hp-list div { display: flex; justify-content: center; gap: 4px; }
+  .home-page .habits:has(.hab-sheet) :is(.hp-name, .hp-days, .hp-bar, .hp-go) { display: none; }
+}
+.home-page .hk.sq { border-radius: 4px; background: var(--surface-2); border: 1px solid var(--border); }
+.home-page .hk.sq.on { background: #6fd6ae; border-color: transparent; }
 .home-page .q-scale { display: block; width: 1.25rem; height: 1.2rem; }
 
 /* 🏋️ Workouts (Food & fitness) */
