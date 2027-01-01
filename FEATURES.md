@@ -157,7 +157,7 @@ Version 1.0.0 · Last updated 2027-01-01 · 220 features
   Files: `public/theme.js`, `public/style.css`, `public/settings/settings.js` · Added: 2026-11-09
 - **Live / saving / offline indicator** (`live`, user, frontend) — A badge showing Live, Saving…, Reconnecting…, Offline or Not saved for the synced document.
   Files: `public/common.js` · Added: 2026-10-24
-- **Live workout and timers** (`live`, user, frontend) — A workout timer, ✓ per set, a rest timer with recommended rest (longer for heavy compound sets), one exercise at a time, a ▶ hold timer for planks, and 🔁 circuit mode (a set of each exercise per round). _Note: Recommended rest 2026-12-09; hold timer and circuit 2026-12-10._
+- **Live workout and timers** (`live`, user, frontend) — A workout timer, ✓ per set, a rest timer with recommended rest (longer for heavy compound sets), a ▶ hold timer for planks, and 🔁 circuit mode (a set of each exercise per round). ▶ Start workout (or ▶ Start on a plan) opens a full-screen focus view: one exercise at a time with its sets or rounds as a ring (the countdown while resting or holding), what's next, last time and best set, − / + for reps and weight, a nudge up or down from how it felt last time, undo and skip; ☰ goes back to the whole list. _Note: Recommended rest 2026-12-09; hold timer and circuit 2026-12-10. The full-screen focus view replaced the One at a time list on 2027-01-01._
   Files: `public/fitness/fitness.js` · Added: 2026-12-07
 - **Mark a premium paid** (`live`, user, fullstack) — Moves the plan's next payment date on by its frequency and keeps the last 60 payments.
   Files: `public/insurance/insurance.js`, `server/functions/insurance.mjs` · Added: 2026-11-09
@@ -515,6 +515,7 @@ Version 1.0.0 · Last updated 2027-01-01 · 220 features
   Files: `server/functions/trip.mjs`
 
 ## Changelog
+- 2027-01-01 — 🎯 Workouts: ▶ Start workout opens a full-screen view of the exercise (or circuit round) you're on, with a ring for sets and rest and what's next.
 - 2027-01-01 — 🎯 Calories left over from earlier in the week no longer raise your goal: it stays at your usual one. Going over still lowers it if you even out your week.
 - 2027-01-01 — 📅 Habits calendar: the All tab is now a check-in sheet with every habit side by side, a week or a whole month on one screen.
 - 2026-12-28 — 📱 iPhone: the bottom bar no longer floats in the middle of the page after a quick add with the keyboard open.

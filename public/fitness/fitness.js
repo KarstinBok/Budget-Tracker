@@ -1560,7 +1560,7 @@ function fillWoForm() {
   for (const k of ["date", "name", "minutes", "kcal", "hrAvg", "hrMax", "note"]) f[k].value = wo[k] ?? "";
   f.circuit.checked = !!wo.circuit;
 }
-function openWorkout({ repeat = null, edit = null } = {}) {
+function openWorkout({ repeat = null, edit = null, start = false } = {}) {
   const draft = readDraft();
   if (edit) {
     wo = { id: edit.id, date: edit.date, name: edit.name, minutes: edit.minutes ?? "", kcal: edit.minutes ? edit.kcal : "", hrAvg: edit.hrAvg ?? "", hrMax: edit.hrMax ?? "", note: edit.note, circuit: !!edit.circuit, items: copyItems(edit.items, true) };
@@ -1581,10 +1581,11 @@ function openWorkout({ repeat = null, edit = null } = {}) {
   $("#woNames").innerHTML = [...exerciseHistory().values()].map((x) => `<option value="${esc(x.name)}"></option>`).join("");
   wo.cur = Math.min(wo.cur ?? 0, wo.items.length - 1);
   $("#woLive").hidden = !!wo.id; // the timers are for a workout in progress
-  for (const r of f.woView) r.checked = r.value === woView();
   f.circuit.checked = !!wo.circuit;
+  if (start) { unlockSound(); wo.focus = true; wo.startedAt = Date.now(); saveDraft(); }
   renderWoItems();
   updateWoHint();
+  $("#woDlg").append($("#toast")); // a modal dialog covers the page, so messages show inside it
   $("#woDlg").showModal();
   liveTick();
   if (wo.startedAt) keepAwake(true);
@@ -1600,23 +1601,13 @@ function lastHint(i) {
   return empty ? `<button type="button" class="link-btn" data-wo-same="${i}">Same as last time</button>` : "";
 }
 
-function renderWoNav() {
-  const cur = wo.cur ?? 0;
-  $("#woNav").innerHTML = `<button type="button" class="icon-btn" data-wo-go="-1" aria-label="Previous exercise" ${cur ? "" : "disabled"}>‹</button>
-    <span>${esc(wo.items[cur].name || "New exercise")}<small>Exercise ${cur + 1} of ${wo.items.length}</small></span>
-    <button type="button" class="icon-btn" data-wo-go="1" aria-label="Next exercise" ${cur < wo.items.length - 1 ? "" : "disabled"}>›</button>`;
-}
-
-const feelButtons = (x) => `<div class="wo-feels" role="group" aria-label="How did ${esc(x.name || "it")} feel?">
-        <span class="muted small">How did it feel?</span>
+const feelButtons = (x, what = "it") => `<div class="wo-feels" role="group" aria-label="How did ${esc(x.name || "it")} feel?">
+        <span class="muted small">How did ${esc(what)} feel?</span>
         ${Object.entries(FEELS).map(([k, f]) => `<button type="button" class="wo-feel-btn${x.feel === k ? " on" : ""}" data-wo-feel="${k}" aria-pressed="${x.feel === k}">${f.emoji} ${f.name}</button>`).join("")}
       </div>`;
 
 function renderWoItems(focus) {
-  const one = woView() === "one" && !wo.id;
-  const cur = wo.cur ?? 0;
-  $("#woNav").hidden = !one;
-  if (one) renderWoNav();
+  renderFocus();
   const rounds = circuitRounds(wo);
   $("#woAddRound").hidden = !wo.circuit;
   $("#woRound").hidden = !wo.circuit || !rounds;
@@ -1626,19 +1617,18 @@ function renderWoItems(focus) {
   }
   $("#woItems").innerHTML = wo.items.map((x, i) => {
     const last = x.name.trim() ? lastTime(x.name) : null;
-    const allDone = x.cardio ? !!x.done : x.sets.length && x.sets.every((s) => s.done);
+    const allDone = exDone(x);
     const hold = !x.cardio && isHold(x.name);
     const holding = wo.hold?.i === i ? wo.hold : null;
     const holdNext = x.sets.findIndex((s) => !s.done);
-    const next = one && allDone && i < wo.items.length - 1 ? `<div class="wo-ex-actions"><button type="button" class="btn" data-wo-go="1">Next: ${esc(wo.items[i + 1].name || "exercise")} ›</button></div>` : "";
     // A finished exercise folds down to one line (and the feel buttons until one is picked); tap it to open again.
-    if (allDone && !wo.id && !x.open) return `<div class="wo-ex all-done wo-folded${one && i !== cur ? " wo-off" : ""}" data-i="${i}">
+    if (allDone && !wo.id && !x.open) return `<div class="wo-ex all-done wo-folded" data-i="${i}">
       <button type="button" class="wo-ex-sum" data-wo-open aria-expanded="false" title="Show the sets">
         <span class="wo-ex-tick" aria-hidden="true">✓</span>${FEELS[x.feel] ? `<span title="Felt ${FEELS[x.feel].name.toLowerCase()}">${FEELS[x.feel].emoji}</span>` : ""}<b>${esc(x.name)}</b><span class="muted">${esc(itemText(x))}</span><span class="wo-ex-chev" aria-hidden="true">▾</span>
       </button>
-      ${x.feel ? "" : feelButtons(x)}${next}
+      ${x.feel ? "" : feelButtons(x)}
     </div>`;
-    return `<div class="wo-ex${hold ? " wo-timed" : ""}${one && i !== cur ? " wo-off" : ""}${allDone ? " all-done" : ""}" data-i="${i}">
+    return `<div class="wo-ex${hold ? " wo-timed" : ""}${allDone ? " all-done" : ""}" data-i="${i}">
       <div class="wo-ex-head">
         <input data-k="name" value="${esc(x.name)}" list="woNames" maxlength="60" placeholder="Exercise, e.g. Squat" aria-label="Exercise ${i + 1}" />
         ${allDone && !wo.id ? `<button type="button" class="icon-btn" data-wo-open aria-expanded="true" title="Fold away" aria-label="Fold away">▴</button>` : ""}
@@ -1660,7 +1650,7 @@ function renderWoItems(focus) {
         </div>`;
       }).join("")}</div>
       ${hold && !wo.id && (holding || holdNext >= 0) ? `<button type="button" class="btn wo-hold-btn${holding ? " on" : ""}" data-wo-hold aria-pressed="${!!holding}">${holdLabel(holding, holdNext)}</button>` : ""}
-      <div class="wo-ex-actions"><button type="button" class="btn ghost" data-wo-add-set="${i}">＋ Set</button>${one && allDone && i < wo.items.length - 1 ? `<button type="button" class="btn" data-wo-go="1">Next: ${esc(wo.items[i + 1].name || "exercise")} ›</button>` : ""}</div>`}
+      <div class="wo-ex-actions"><button type="button" class="btn ghost" data-wo-add-set="${i}">＋ Set</button></div>`}
       ${feelButtons(x)}
       <label class="wo-note"><span aria-hidden="true">📝</span><input data-k="comment" value="${esc(x.comment ?? "")}" maxlength="300" placeholder="Notes, e.g. watch posture next time" aria-label="Notes on exercise ${i + 1}" /></label>
     </div>`;
@@ -1739,7 +1729,6 @@ $("#woItems").addEventListener("input", (e) => {
   else if (k === "comment") x.comment = e.target.value;
   else if (s === undefined) {
     x.name = e.target.value;
-    if (!$("#woNav").hidden) renderWoNav();
     const p = box.querySelector("[data-last]");
     p.innerHTML = lastHint(Number(box.dataset.i));
   } else {
@@ -1749,6 +1738,13 @@ $("#woItems").addEventListener("input", (e) => {
   }
   saveDraft();
 });
+// An exercise done before: the same machine settings as last time, and cardio if it was
+// cardio then (e.g. Treadmill) and nothing's typed yet.
+function takeSettings(x) {
+  if (lastTime(x.name)?.cardio && !x.cardio && x.sets.every((s) => s.reps === "" && s.kg === "")) { x.cardio = blankCardio(); x.sets = []; }
+  if (!x.note?.trim()) x.note = lastSettings(x.name) ?? "";
+  if (x.baseKg === undefined || x.baseKg === "") x.baseKg = String(lastBaseKg(x.name) ?? "");
+}
 // A name picked from the list: fill in the placeholders from last time.
 // (in place, so focus moving to the next box isn't lost).
 $("#woItems").addEventListener("change", (e) => {
@@ -1756,16 +1752,16 @@ $("#woItems").addEventListener("change", (e) => {
   if (e.target.dataset.k !== "name" || !box) return;
   const last = lastTime(e.target.value);
   const x = wo.items[Number(box.dataset.i)];
-  // Done as cardio before (e.g. Treadmill): switch this one to cardio too, if nothing's typed yet.
-  if (last?.cardio && !x.cardio && x.sets.every((s) => s.reps === "" && s.kg === "")) {
-    x.cardio = blankCardio();
-    x.sets = [];
-    saveDraft();
+  const wasCardio = !!x.cardio;
+  takeSettings(x);
+  saveDraft();
+  if (x.cardio && !wasCardio) {
     return renderWoItems(`.wo-ex[data-i="${box.dataset.i}"] input[data-c="minutes"]`);
   }
   const noteBox = box.querySelector('input[data-k="note"]');
-  if (!x.note?.trim()) { x.note = lastSettings(e.target.value); noteBox.value = x.note; saveDraft(); } // same machine, same settings
-  if (x.baseKg === undefined || x.baseKg === "") { x.baseKg = String(lastBaseKg(e.target.value)); const bk = box.querySelector('input[data-k="baseKg"]'); if (bk) bk.value = x.baseKg; saveDraft(); }
+  noteBox.value = x.note;
+  const bk = box.querySelector('input[data-k="baseKg"]');
+  if (bk) bk.value = x.baseKg;
   for (const input of box.querySelectorAll("input[data-s]")) {
     const ls = last?.sets[Number(input.dataset.s)] ?? last?.sets.at(-1);
     input.placeholder = ls?.[input.dataset.k] ?? input.dataset.k;
@@ -1776,6 +1772,54 @@ $("#woItems").addEventListener("change", (e) => {
     renderWoItems(ex && a.dataset.k ? `.wo-ex[data-i="${ex.dataset.i}"] input[data-k="${a.dataset.k}"]${a.dataset.s ? `[data-s="${a.dataset.s}"]` : ""}` : undefined);
   });
 });
+// What set j of an exercise will be: what's typed in, or last time's (shown in grey).
+function setVal(x, j, k) {
+  if (x.sets[j]?.[k] !== "") return String(x.sets[j]?.[k] ?? "");
+  const last = x.name.trim() ? lastTime(x.name) : null;
+  const v = (last?.sets[j] ?? last?.sets.at(-1))?.[k];
+  return v != null && v !== "" && num(v) >= 0 ? String(num(v)) : "";
+}
+// ✓ on a set: empty boxes take last time's numbers, and the rest timer starts. False if something's missing.
+function completeSet(i, j) {
+  const x = wo.items[i], set = x.sets[j];
+  for (const k of ["kg", "reps"]) set[k] = setVal(x, j, k);
+  if (!(num(set.reps) > 0)) { toast(isHold(x.name) ? "Enter the seconds, or tap ▶ to time the hold" : "Enter the reps first"); return false; }
+  if (!x.name.trim()) { toast("Name the exercise first"); return false; }
+  set.done = true;
+  x.open = false; // fold it again once the last set is done
+  unlockSound();
+  if (!wo.startedAt) startTimer();
+  afterSetDone(i, j);
+  return true;
+}
+function completeCardio(i) {
+  const x = wo.items[i];
+  if (!x.name.trim()) { toast("Name the exercise first"); return false; }
+  x.done = true;
+  x.open = false;
+  unlockSound();
+  if (!wo.startedAt) startTimer();
+  exerciseDone(i);
+  return true;
+}
+function startHold(i, j) {
+  const x = wo.items[i];
+  if (!x.name.trim()) { toast("Name the exercise first"); return false; }
+  if (wo.hold) stopHold(); // one hold at a time
+  if (!x.sets[j]) return false;
+  const goal = num(setVal(x, j, "reps"));
+  unlockSound();
+  if (!wo.startedAt) startTimer();
+  endRest(); // the rest is over once you start
+  wo.hold = { i, j, start: Date.now() + HOLD_READY_MS, goal: goal > 0 ? goal : 0 };
+  saveDraft();
+  keepAwake(true);
+  return true;
+}
+function endRest() {
+  wo.restStart = wo.restEnd = wo.restKind = null;
+  restAlert(null);
+}
 $("#woItems").addEventListener("click", (e) => {
   const box = e.target.closest(".wo-ex");
   if (!box) return;
@@ -1785,21 +1829,7 @@ $("#woItems").addEventListener("click", (e) => {
   if (!b) return;
   if (b.dataset.woHold !== undefined) {
     if (wo.hold?.i === i) stopHold();
-    else {
-      if (!x.name.trim()) return toast("Name the exercise first");
-      if (wo.hold) stopHold(); // one hold at a time
-      const j = x.sets.findIndex((s) => !s.done);
-      if (j < 0) return;
-      // The goal: what's typed in, or last time's (in grey).
-      const goal = num(x.sets[j].reps) > 0 ? num(x.sets[j].reps) : num(box.querySelector(`input[data-s="${j}"][data-k="reps"]`)?.placeholder);
-      unlockSound();
-      if (!wo.startedAt) startTimer();
-      wo.restStart = wo.restEnd = wo.restKind = null; // the rest is over once you start
-      restAlert(null);
-      wo.hold = { i, j, start: Date.now() + HOLD_READY_MS, goal: goal > 0 ? goal : 0 };
-      saveDraft();
-      keepAwake(true);
-    }
+    else if (!startHold(i, x.sets.findIndex((s) => !s.done))) return;
     renderWoItems();
   } else if (b.dataset.woOpen !== undefined) {
     x.open = !x.open;
@@ -1812,43 +1842,24 @@ $("#woItems").addEventListener("click", (e) => {
     const j = Number(b.dataset.woDone);
     const set = x.sets[j];
     if (set.done) set.done = false;
-    else {
-      // Empty boxes take last time's numbers (shown in grey).
-      for (const k of ["kg", "reps"]) {
-        const ph = box.querySelector(`input[data-s="${j}"][data-k="${k}"]`)?.placeholder;
-        if (set[k] === "" && num(ph) >= 0) set[k] = String(num(ph));
-      }
-      if (!(num(set.reps) > 0)) return toast(isHold(x.name) ? "Enter the seconds, or tap ▶ to time the hold" : "Enter the reps first");
-      if (!x.name.trim()) return toast("Name the exercise first");
-      set.done = true;
-      x.open = false; // fold it again once the last set is done
-      unlockSound();
-      if (!wo.startedAt) startTimer();
-      afterSetDone(i, j);
-    }
+    else if (!completeSet(i, j)) return;
     renderWoItems();
   } else if (b.dataset.woCardioDone !== undefined) {
     if (x.done) x.done = false;
-    else {
-      if (!x.name.trim()) return toast("Name the exercise first");
-      x.done = true;
-      x.open = false;
-      unlockSound();
-      if (!wo.startedAt) startTimer();
-      exerciseDone(i);
-    }
+    else if (!completeCardio(i)) return;
     renderWoItems();
   } else if (b.dataset.woAddSet !== undefined) {
     x.sets.push({ ...(x.sets.at(-1) ?? blankSet()), done: false }); // same as the set before, to change if needed
     renderWoItems(`.wo-ex[data-i="${i}"] .wo-set:last-child input[data-k="kg"]`);
   } else if (b.dataset.woRmSet !== undefined) {
     if (wo.hold?.i === i) wo.hold = null;
+    wo.lastTick = wo.restNext = null;
     x.sets.splice(Number(b.dataset.woRmSet), 1);
     if (!x.sets.length) x.sets.push(blankSet());
     renderWoItems();
   } else if (b.dataset.woRmEx !== undefined) {
     if (woHasContent({ items: [x] }) && !confirm(`Remove ${x.name || "this exercise"}?`)) return;
-    if (wo.hold) wo.hold = null;
+    wo.hold = wo.lastTick = wo.restNext = null; // they point at exercises by place
     wo.items.splice(i, 1);
     if (!wo.items.length) wo.items.push({ name: "", sets: [blankSet()] });
     wo.cur = Math.min(wo.cur ?? 0, wo.items.length - 1);
@@ -1883,10 +1894,6 @@ $("#woAddRound").addEventListener("click", () => {
   toast(`🔁 Round ${R + 1} added`);
 });
 $("#woForm").addEventListener("input", (e) => {
-  if (e.target.name === "woView") {
-    store.set("fitness.woView", e.target.value);
-    return renderWoItems();
-  }
   if (e.target.name === "circuit") {
     wo.circuit = e.target.checked;
     saveDraft();
@@ -1938,16 +1945,15 @@ $("#woDiscard").addEventListener("click", () => {
   $("#woDlg").close();
 });
 $("#woDlg").addEventListener("close", () => {
+  document.body.append($("#toast"));
   wo = null; // a workout in progress stays in this phone's draft
   keepAwake(false);
   render();
 });
 
-// ---- live workout: the workout timer, ✓ per set, the rest timer and one exercise at a time.
+// ---- live workout: the workout timer, ✓ per set, the rest timer and the focus screen.
 // All of it lives in the draft (startedAt, restStart/restEnd, each set's done), so it keeps
 // going when the dialog is closed or the page reloads.
-
-const woView = () => store.get("fitness.woView") || "all";
 
 // ---- recommended rest. From the usual guidance (NSCA; Schoenfeld et al. 2016 on rest and
 // growth): heavy, low-rep sets of big multi-joint lifts need the longest rest (about 3 min),
@@ -1987,7 +1993,8 @@ function recommendExRest(x, set) {
   return { secs: Math.min(900, Math.max(30, base.secs + 60 + adj)), why: `${base.why} · +1 min to move${adj ? ` · ${adj > 0 ? "+" : "−"}${Math.abs(adj)}s yours` : ""}` };
 }
 // The exercise after this one that isn't done yet.
-const nextExercise = (w, i) => w.items.findIndex((x, k) => k > i && !(x.cardio ? x.done : x.sets.length && x.sets.every((s) => s.done)));
+const exDone = (x) => x.cardio ? !!x.done : x.sets.length > 0 && x.sets.every((s) => s.done);
+const nextExercise = (w, i) => w.items.findIndex((x, k) => k > i && !exDone(x));
 const clock = (ms) => {
   const t = Math.max(0, Math.round(ms / 1000));
   const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), sec = String(t % 60).padStart(2, "0");
@@ -2043,6 +2050,7 @@ function stopHold() {
 }
 function holdTick(now) {
   const h = wo.hold;
+  focusTick(now);
   const btn = $(`#woItems .wo-ex[data-i="${h.i}"] [data-wo-hold]`);
   if (btn) btn.textContent = holdLabel(h, h.j);
   const t = Math.floor((now - h.start) / 1000);
@@ -2053,13 +2061,14 @@ function holdTick(now) {
 // ---- 🔁 circuit: one set of each exercise in turn (a round), then the next round.
 // Set j of every exercise is round j + 1. Cardio sits outside the rounds.
 const circuitRounds = (w) => Math.max(0, ...w.items.filter((x) => !x.cardio).map((x) => x.sets.length));
-function circuitNext(w) {
-  const R = circuitRounds(w);
+// The next set to do after `from` ({ i, j }); ones skipped earlier come back at the end.
+function circuitNext(w, from = null) {
+  const R = circuitRounds(w), left = [];
   for (let j = 0; j < R; j++) for (let i = 0; i < w.items.length; i++) {
     const x = w.items[i];
-    if (!x.cardio && x.sets[j] && !x.sets[j].done) return { i, j };
+    if (!x.cardio && x.sets[j] && !x.sets[j].done) left.push({ i, j });
   }
-  return null;
+  return (from && left.find((p) => p.j > from.j || (p.j === from.j && p.i > from.i))) || left[0] || null;
 }
 // Between exercises of a round: just long enough to move (15 s); between rounds: 90 s.
 // Your −15s / +15s taps are remembered for each.
@@ -2070,30 +2079,37 @@ function recommendCircuitRest(kind) {
 }
 // Set j of exercise i was just ticked: rest before the next set, exercise or round.
 function afterSetDone(i, j) {
+  wo.lastTick = { i, j };
+  wo.cur = i;
+  wo.curJ = null;
   if (!wo.circuit) {
     if (wo.items[i].sets.every((t) => t.done)) exerciseDone(i);
     else startRest("set", i);
     return;
   }
-  const n = circuitNext(wo);
+  const n = circuitNext(wo, { i, j });
   if (!n) {
-    wo.restStart = wo.restEnd = wo.restKind = null;
-    restAlert(null);
+    endRest();
+    const left = nextExercise(wo, -1); // cardio after the rounds
+    if (left >= 0) wo.cur = left;
     saveDraft();
     return toast(`🔁 Circuit done: ${circuitRounds(wo)} rounds 💪`);
   }
-  if (woView() === "one") wo.cur = n.i;
+  wo.cur = n.i;
+  wo.curJ = n.j;
   const secs = startRest(n.j > j ? "round" : "move", i, n);
   if (n.j > j) toast(`✓ Round ${j + 1} done · round ${n.j + 1} in ${clock(secs * 1000)}`);
 }
 
-// An exercise's last set (or the cardio) is done: rest until the next exercise, and in
-// one-at-a-time view show it, so it can be set up during the rest.
+// An exercise's last set (or the cardio) is done: rest until the next exercise, which the
+// focus screen shows already, so it can be set up during the rest.
 function exerciseDone(i) {
+  if (wo.items[i].cardio) wo.lastTick = { i };
   let n = nextExercise(wo, i);
   if (n < 0) n = nextExercise(wo, -1); // one skipped earlier
   const next = wo.items[n];
-  if (next && woView() === "one") wo.cur = n;
+  wo.cur = next ? n : i;
+  wo.curJ = null;
   const secs = startRest("ex", i);
   toast(`✓ ${wo.items[i].name} done${next ? ` · next: ${next.name || "another exercise"} in ${clock(secs * 1000)}` : ""}`);
 }
@@ -2112,7 +2128,7 @@ function startRest(kind, i, next = null) {
   restAlert(wo.restEnd);
   liveTick();
   // In the browser, the heads-up when away needs notifications on: say so if they're off.
-  if (!inAndroidApp()) pushEndpoint().then((e) => { $("#woRestPush").hidden = !!e; });
+  if (!inAndroidApp()) pushEndpoint().then((e) => { $("#woRestPush").hidden = !!e; renderFocus(); });
   return secs;
 }
 
@@ -2124,13 +2140,14 @@ function startRest(kind, i, next = null) {
 const REST_WARN_MS = 10000;
 function restAlertText() {
   const w = wo && !wo.id ? wo : readDraft();
-  const c = w?.circuit ? circuitNext(w) : null;
+  const r = w?.circuit && w.restNext;
+  const c = r && w.items[r.i]?.sets[r.j] && !w.items[r.i].sets[r.j].done ? r : w?.circuit ? circuitNext(w) : null;
   if (c) {
     const x = w.items[c.i], s = x.sets[c.j];
     const what = s.reps !== "" ? ` · ${s.kg !== "" ? `${s.kg} kg × ` : ""}${s.reps}${isHold(x.name) ? " s" : ""}` : "";
     return `Next: ${x.name || "exercise"}, round ${c.j + 1}${what}`;
   }
-  for (const x of w?.items ?? []) {
+  for (const x of w ? [w.items[w.cur ?? 0], ...w.items].filter(Boolean) : []) {
     if (x.cardio) { if (x.name && !x.done) return `Next: ${x.name}`; continue; }
     const j = x.sets.findIndex((s) => !s.done);
     if (x.name && j >= 0) {
@@ -2185,14 +2202,14 @@ function liveTick() {
     toast("⏱ 10 seconds left");
   }
   if (open) {
-    $("#woStartTimer").hidden = !!wo.startedAt;
+    $("#woStartTimer").textContent = wo.startedAt ? "🎯 One at a time" : "▶ Start workout";
     $("#woClock").hidden = !wo.startedAt;
     if (wo.startedAt) $("#woClock b").textContent = clock(now - wo.startedAt);
     const resting = wo.restEnd && wo.restEnd > now;
     $("#woRest").hidden = !resting;
     if (resting) {
       $("#woRestLeft").textContent = clock(wo.restEnd - now);
-      const n = wo.restKind === "ex" ? nextExercise(wo, -1) : -1;
+      const n = wo.restKind === "ex" && !exDone(wo.items[wo.cur ?? 0]) ? wo.cur ?? 0 : -1;
       $("#woRestWhy").textContent = wo.restWhy || "";
       const c = wo.restNext && wo.items[wo.restNext.i];
       $("#woRestWhat").textContent = (wo.restKind === "move" || wo.restKind === "round") && c
@@ -2201,6 +2218,7 @@ function liveTick() {
       $("#woRest .wo-rest-bar span").style.width = `${Math.max(0, Math.min(100, ((wo.restEnd - now) / (wo.restEnd - wo.restStart)) * 100))}%`;
     }
     if (wo.hold) holdTick(now);
+    else focusTick(now);
     if (!num(wo.minutes) && wo.startedAt && now % 60000 < 1000) updateWoHint();
   }
   if (screen === "workouts" && doc) {
@@ -2253,8 +2271,14 @@ async function keepAwake(on) {
   } catch { /* not allowed right now */ }
 }
 
-$("#woStartTimer").addEventListener("click", () => { unlockSound(); startTimer(); });
-$("#woRest").addEventListener("click", (e) => {
+$("#woStartTimer").addEventListener("click", () => {
+  unlockSound();
+  wo.focus = true;
+  if (wo.startedAt) saveDraft();
+  else startTimer();
+  renderWoItems();
+});
+$("#woDlg").addEventListener("click", (e) => { // the rest's buttons, in the list and on the focus screen
   const b = e.target.closest("[data-wo-rest]");
   if (!b || !wo) return;
   if (b.dataset.woRest === "skip") wo.restStart = wo.restEnd = wo.restKind = null;
@@ -2275,14 +2299,284 @@ $("#woRest").addEventListener("click", (e) => {
   saveDraft();
   restAlert(wo.restEnd);
   liveTick();
+  renderFocus();
 });
-$("#woForm").addEventListener("click", (e) => {
-  const b = e.target.closest("[data-wo-go]");
+
+// ---- 🎯 the focus screen (▶ Start workout): one exercise at a time, full screen, with its
+// sets (or the circuit's rounds) as a ring, what's next at the top, and the rest as a
+// countdown in the same ring. ☰ goes back to the whole list (wo.focus in the draft).
+// wo.cur is the exercise shown; in a circuit wo.curJ is the round it's shown for.
+const focusOn = () => !!wo && !wo.id && !!wo.startedAt && !!wo.focus;
+const resting = (now = Date.now()) => !!wo.restEnd && wo.restEnd > now;
+function focusPos() {
+  if (wo.hold) return { i: wo.hold.i, j: wo.hold.j };
+  const i = Math.max(0, Math.min(wo.items.length - 1, wo.cur ?? 0));
+  const x = wo.items[i];
+  if (x.cardio) return { i, j: -1 };
+  const at = wo.circuit ? x.sets[wo.curJ] : null;
+  return { i, j: at && !at.done ? wo.curJ : x.sets.findIndex((s) => !s.done) };
+}
+function upNext({ i, j }) {
+  if (wo.circuit) {
+    const c = circuitNext(wo, wo.items[i].cardio ? null : { i, j });
+    if (c && !(c.i === i && c.j === j)) return c;
+  }
+  let n = nextExercise(wo, i);
+  if (n < 0) n = nextExercise(wo, -1);
+  return n < 0 || n === i ? null : { i: n };
+}
+
+// The ring: an arc per set, yellow to teal once done, a dot where you are; or one arc for a countdown.
+function setsRing(n, done, cur) {
+  const gap = n > 1 ? Math.min(10, 150 / n) : 0;
+  const pt = (deg) => `${(100 + 90 * Math.sin((deg * Math.PI) / 180)).toFixed(2)} ${(100 - 90 * Math.cos((deg * Math.PI) / 180)).toFixed(2)}`;
+  const color = (k) => `hsl(${n > 1 ? 45 + (115 * k) / (n - 1) : 150} 58% 48%)`;
+  let out = "";
+  for (let k = 0; k < n; k++) {
+    const a = (360 / n) * k + gap / 2, b = (360 / n) * (k + 1) - gap / 2 - (n > 1 ? 0 : 0.01);
+    out += `<path d="M ${pt(a)} A 90 90 0 ${b - a > 180 ? 1 : 0} 1 ${pt(b)}" class="${k === cur ? "now" : ""}"${done(k) ? ` style="stroke:${color(k)}"` : ""} />`;
+    if (k === cur) out += `<circle cx="${pt(a).split(" ")[0]}" cy="${pt(a).split(" ")[1]}" r="5" class="dot" />`;
+  }
+  return out;
+}
+const timeRing = `<defs><linearGradient id="fxGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="hsl(45 75% 52%)" /><stop offset="1" stop-color="hsl(165 55% 45%)" /></linearGradient></defs>
+  <circle cx="100" cy="100" r="90" class="track" /><circle cx="100" cy="100" r="90" class="time" id="fxTime" pathLength="100" stroke-dasharray="100 100" transform="rotate(-90 100 100)" />`;
+const fxRing = (svg, label, big, of, sub) => `<div class="fx-ring"><svg viewBox="0 0 200 200" aria-hidden="true">${svg}</svg>
+    <div class="fx-ring-in"><span class="fx-label">${label}</span><span class="fx-big"><b id="fxBig">${big}</b>${of ? `<small>${of}</small>` : ""}</span><span class="fx-sub" id="fxSub">${sub}</span></div></div>`;
+
+// Last time felt easy or hard: offer a bit more or less than then.
+function fxTip(x, j) {
+  const last = x.name.trim() ? lastTime(x.name) : null;
+  const ls = last?.sets[j] ?? last?.sets.at(-1);
+  if (!ls || !["easy", "hard"].includes(last.feel)) return null;
+  const k = num(ls.kg) > 0 ? "kg" : "reps";
+  const was = num(ls[k]);
+  if (!(was > 0) || num(setVal(x, j, k)) !== was) return null; // already changed
+  const by = k === "kg" ? (was < 10 ? 1 : 2.5) : isHold(x.name) ? 5 : 2;
+  const to = Math.round((last.feel === "easy" ? was + by : was - by) * 100) / 100;
+  if (!(to > 0)) return null;
+  return { k, to, text: k === "kg" ? kgTxt(to) : isHold(x.name) ? secsTxt(to) : `${to} reps`, feel: last.feel };
+}
+// A changed weight carries on to the sets still to do that had the same one.
+function setFocusVal(x, j, k, v, spread = k === "kg") {
+  const old = setVal(x, j, k);
+  const same = spread ? x.sets.filter((s, m) => m > j && !s.done && setVal(x, m, k) === old) : [];
+  for (const s of [x.sets[j], ...same]) s[k] = v;
+}
+
+let fxKey = ""; // what the screen was drawn for, so the tick redraws it only when that changes
+function renderFocus() {
+  const on = focusOn(), box = $("#woFocus");
+  $("#woDlg").classList.toggle("focus", on);
+  if (!on) { box.innerHTML = ""; return; }
+  const had = box.contains(document.activeElement) ? document.activeElement.dataset.fx : null;
+  const rest = resting();
+  fxKey = String(rest);
+  const pos = focusPos(), { i, j } = pos;
+  const x = wo.items[i];
+  const allDone = wo.items.every(exDone);
+  const next = allDone ? null : upNext(pos);
+  const rounds = circuitRounds(wo);
+  const round = wo.circuit && !x.cardio && j >= 0;
+  const hold = !x.cardio && isHold(x.name);
+  const holding = !!wo.hold;
+  const tick = wo.lastTick && wo.items[wo.lastTick.i];
+  const undo = tick && !holding ? `<button type="button" class="link-btn" data-fx="undo">↩ Undo last ${tick.cardio ? "exercise" : "set"}</button>` : "";
+  const part = (y) => exDone(y) ? 1 : y.cardio ? 0 : round ? (y.sets[j] ? +!!y.sets[j].done : 1) : y.sets.filter((s) => s.done).length / (y.sets.length || 1);
+
+  const head = `<header class="fx-head">
+      <button type="button" class="fx-round" data-fx="close" title="Close (the workout carries on)" aria-label="Close, the workout carries on">‹</button>
+      <div><b>${esc(wo.name || "Workout")}</b><span>${allDone ? "All done" : `${round ? `🔁 Round ${j + 1} of ${rounds} · ` : "Exercise "}${i + 1} of ${wo.items.length}`}</span></div>
+      <span class="fx-clock" title="Time since you started">⏱ <b id="fxClock">${clock(Date.now() - wo.startedAt)}</b></span>
+    </header>
+    <div class="fx-now"><b>${allDone ? "" : esc(x.name || "New exercise")}</b>${allDone ? "" : `<span>${next ? `Next <b>${next.j > j && round ? `Round ${next.j + 1}: ` : ""}${esc(wo.items[next.i].name || "New exercise")}</b>` : "Last one 💪"}</span>`}</div>
+    <div class="fx-bars">${wo.items.map((y, k) => `<button type="button" data-fx="go:${k}" ${k === i && !allDone ? `aria-current="step"` : ""} ${holding ? "disabled" : ""} title="${esc(y.name || "New exercise")}" aria-label="${esc(y.name || "New exercise")}${exDone(y) ? ", done" : ""}"><i><u style="width:${part(y) * 100}%"></u></i></button>`).join("")}</div>`;
+  const restRing = () => fxRing(timeRing, "REST", "", "", "");
+  const restRow = `<div class="fx-main">
+        <button type="button" class="fx-round" data-wo-rest="-15" data-fx="less" aria-label="15 seconds less">−15</button>
+        <button type="button" class="fx-go" data-wo-rest="skip" data-fx="main">${x.cardio ? "▶ Start now" : round ? "▶ Start now" : `▶ Start set ${j + 1} now`}</button>
+        <button type="button" class="fx-round" data-wo-rest="15" data-fx="more" aria-label="15 seconds more">+15</button>
+      </div>`;
+  const pushOff = rest && !$("#woRestPush").hidden ? `<button type="button" class="link-btn" data-wo-rest="push" title="Get a heads-up 10 seconds before your rest ends when you leave the app">🔔 Turn on alerts</button>` : "";
+
+  let html;
+  if (allDone) {
+    const lastOne = tick && !tick.cardio ? tick : null;
+    html = `<div class="fx-body end">
+        ${rest ? restRing() : fxRing(setsRing(wo.items.length, () => true, -1), "DONE", wo.items.length, "", `exercise${wo.items.length === 1 ? "" : "s"} 💪`)}
+        <h2>Workout done</h2>
+        <ul class="fx-sum">${wo.items.map((y, k) => `<li data-i="${k}"><div><b>${FEELS[y.feel] ? `${FEELS[y.feel].emoji} ` : ""}${esc(y.name)}</b><span class="muted">${esc(itemText(y))}</span></div>${y.feel ? "" : feelButtons(y)}</li>`).join("")}</ul>
+      </div>
+      <div class="fx-sheet">
+        <div class="fx-two">${lastOne ? `<button type="button" class="btn ghost" data-fx="addSet">＋ ${wo.circuit ? "Round" : "Set"}</button>` : ""}<button type="button" class="btn ghost" data-fx="addEx">＋ Exercise</button></div>
+        <div class="fx-main"><button type="button" class="fx-round" data-fx="list" title="All exercises" aria-label="All exercises">☰</button><button type="button" class="fx-go" data-fx="finish">✓ Finish workout</button></div>
+        <div class="fx-links">${undo}${rest ? `<button type="button" class="link-btn" data-wo-rest="skip">Skip rest</button>` : ""}${pushOff}</div>
+      </div>`;
+  } else {
+    const last = x.name.trim() ? lastTime(x.name) : null;
+    const best = x.cardio ? null : bestSet(exerciseHistory().get(exKey(x.name))?.entries.filter((e) => e.workout.id !== wo.id).flatMap((e) => e.sets) ?? []);
+    const ls = last?.sets[j] ?? last?.sets.at(-1);
+    const kcal = woEstimate();
+    const n = x.sets.length, doneN = x.sets.filter((s) => s.done).length;
+    const ring = rest ? restRing()
+      : holding ? fxRing(timeRing, "HOLD", "", "", "")
+      : x.cardio ? fxRing(setsRing(1, () => !!x.done, -1), "CARDIO", num(x.cardio.minutes) > 0 ? num(x.cardio.minutes) : "–", "min", x.done ? "✓ Done" : "")
+      : j < 0 ? fxRing(setsRing(n, () => true, -1), wo.circuit ? "ROUNDS" : "SETS", n, "", "✓ All done")
+      : fxRing(setsRing(n, (k) => !!x.sets[k].done, j), round ? "ROUND" : "SET", j + 1, `/${n}`, doneN === n - 1 ? round ? "Last round" : "Last set" : `${n - doneN} to go`);
+    const target = j >= 0 ? setTxt({ reps: setVal(x, j, "reps") || "–", kg: num(setVal(x, j, "kg")) || "" }, hold) : "";
+    const sub = x.cardio || j < 0 || !setVal(x, j, "reps") ? "" : `${rest ? `${round ? "Round" : "Set"} ${j + 1}: ` : ""}${target}`;
+    const stat = (icon, big, small) => `<div><span aria-hidden="true">${icon}</span><p><b>${esc(big)}</b><small>${small}</small></p></div>`;
+    const tip = j >= 0 && !holding ? fxTip(x, j) : null;
+    const ask = x.cardio && !x.done ? null : tick && tick !== x && exDone(tick) && !tick.feel ? tick : x.feel || !exDone(x) ? null : x;
+    const step = (k, label, by, mode) => `<div class="fx-step">
+          <button type="button" class="fx-round" data-fx="step:${k}:${-by}" aria-label="Less ${label.toLowerCase()}">−</button>
+          <label><input data-fx="val:${k}" value="${esc(setVal(x, j, k))}" inputmode="${mode}" placeholder="${k === "kg" ? "0" : "–"}" aria-label="${label}" /><span>${label}</span></label>
+          <button type="button" class="fx-round dark" data-fx="step:${k}:${by}" aria-label="More ${label.toLowerCase()}">+</button>
+        </div>`;
+    const main = holding ? `<button type="button" class="fx-go on" data-fx="stop">■ Stop</button>`
+      : exDone(x) ? (next ? `<button type="button" class="fx-go" data-fx="skip">Next: ${esc(wo.items[next.i].name || "exercise")} ›</button>` : "")
+      : x.cardio ? `<button type="button" class="fx-go" data-fx="cardio">✓ Done</button>`
+      : hold ? `<button type="button" class="fx-go" data-fx="hold">▶ Start hold</button>`
+      : `<button type="button" class="fx-go" data-fx="done">✓ Complete set</button>`;
+    html = `<div class="fx-body${x.cardio ? " short" : ""}">
+        ${ring}
+        ${x.name && !wo.naming ? `<h2>${esc(x.name)}</h2>` : `<input class="fx-name" data-fx="name" value="${esc(x.name)}" list="woNames" maxlength="60" placeholder="Name this exercise" aria-label="Exercise name" />`}
+        ${sub ? `<p class="fx-target">${esc(sub)}</p>` : ""}
+        ${rest && wo.restWhy ? `<p class="muted small">${esc(wo.restWhy)}</p>` : ""}
+        ${settingsLine(x.note, x.baseKg)}${commentLine(last?.comment)}
+        ${rest && ask ? "" : `<div class="fx-stats">
+          ${stat("🕘", last ? (x.cardio || !ls ? shortText(last) : setTxt(ls, hold)) : "–", "last time")}
+          ${x.cardio ? "" : stat("🏆", best ? setTxt(best, hold) : "–", "best set")}
+          ${stat("🔥", kcal != null ? fmt(kcal) : "–", "kcal so far")}
+        </div>`}
+      </div>
+      <div class="fx-sheet">
+        ${ask ? `<div class="fx-ask" data-i="${wo.items.indexOf(ask)}">${feelButtons(ask, ask.name || "it")}</div>`
+          : tip ? `<div class="fx-tip"><span>✨ Felt ${tip.feel} last time. Try ${tip.text}?</span><button type="button" data-fx="tip">Use ${tip.text}</button></div>` : ""}
+        ${x.cardio ? cardioFields(x, i) : j >= 0 && !holding ? `<div class="fx-two">${step("reps", hold ? "Seconds" : "Reps", hold ? 5 : 1, "numeric")}${step("kg", "Weight (kg)", 2.5, "decimal")}</div>` : ""}
+        ${rest && !exDone(x) ? restRow : `<div class="fx-main">
+          <button type="button" class="fx-round" data-fx="list" title="All exercises" aria-label="All exercises">☰</button>
+          ${main}
+          <button type="button" class="fx-round" data-fx="skip" title="Skip to the next one" aria-label="Skip to the next one" ${next && !holding ? "" : "disabled"}>⏭</button>
+        </div>`}
+        <div class="fx-links">${undo}${holding || rest || x.cardio ? "" : `<button type="button" class="link-btn" data-fx="addSet">＋ ${wo.circuit ? "Round" : "Set"}</button>`}${hold && !holding && !rest && j >= 0 ? `<button type="button" class="link-btn" data-fx="done">✓ Done without the timer</button>` : ""}${rest ? `<button type="button" class="link-btn" data-fx="list">☰ All exercises</button>` : next || holding ? "" : `<button type="button" class="link-btn" data-fx="addEx">＋ Exercise</button>`}${!x.name && !x.cardio && !rest ? `<button type="button" class="link-btn" data-fx="toCardio">🏃 Treadmill / cardio</button>` : ""}${pushOff}</div>
+      </div>`;
+  }
+  box.innerHTML = head + html;
+  focusTick(Date.now());
+  if (had) box.querySelector(`[data-fx="${had}"]`)?.focus({ preventScroll: true });
+}
+
+// Every second (4 times a second in a hold): the clock and the countdown.
+function focusTick(now) {
+  if (!focusOn() || !$("#fxClock")) return;
+  const rest = resting(now);
+  if (fxKey !== String(rest)) return renderFocus(); // a rest started or ended
+  $("#fxClock").textContent = clock(now - wo.startedAt);
+  const arc = $("#fxTime");
+  if (!arc) return;
+  let part;
+  if (wo.hold) {
+    const ms = now - wo.hold.start, goal = wo.hold.goal * 1000;
+    $("#fxBig").textContent = ms < 0 ? Math.ceil(-ms / 1000) : clock(Math.floor(ms / 1000) * 1000);
+    $("#fxSub").textContent = ms < 0 ? "Get ready…" : !goal ? "" : ms >= goal ? "✓ Goal reached" : `goal ${secsTxt(wo.hold.goal)}`;
+    part = ms < 0 ? 0 : goal ? ms / goal : 1;
+  } else if (rest) {
+    const all = wo.restEnd - wo.restStart;
+    $("#fxBig").textContent = clock(wo.restEnd - now);
+    $("#fxSub").textContent = `of ${clock(all)}`;
+    part = (wo.restEnd - now) / all;
+  } else return;
+  arc.setAttribute("stroke-dasharray", `${Math.max(0, Math.min(1, part)) * 100} 100`);
+}
+
+$("#woFocus").addEventListener("input", (e) => {
+  const { fx, c } = e.target.dataset;
+  const { i, j } = focusPos();
+  const x = wo.items[i];
+  if (c) {
+    x.cardio[c] = e.target.value.trim();
+    $("#woFocus [data-calc]").textContent = cardioCalc(x.cardio);
+    if (c === "minutes") $("#fxBig").textContent = num(x.cardio.minutes) > 0 ? num(x.cardio.minutes) : "–";
+  } else if (fx === "name") { x.name = e.target.value; wo.naming = true; }
+  else if (fx?.startsWith("val:")) setFocusVal(x, j, fx.slice(4), e.target.value.trim());
+  saveDraft();
+});
+$("#woFocus").addEventListener("change", (e) => {
+  if (e.target.dataset.fx !== "name") return;
+  const x = wo.items[focusPos().i];
+  delete wo.naming;
+  takeSettings(x);
+  saveDraft();
+  // Redrawn a moment later, so a tap that left the box still lands on its button.
+  setTimeout(() => { if (focusOn()) renderWoItems(); }, 300);
+});
+$("#woFocus").addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.matches("input")) e.target.blur(); });
+$("#woFocus").addEventListener("click", (e) => {
+  const b = e.target.closest("button");
   if (!b || !wo) return;
-  wo.cur = Math.max(0, Math.min(wo.items.length - 1, (wo.cur ?? 0) + Number(b.dataset.woGo)));
+  if (b.dataset.woFeel) {
+    wo.items[Number(b.closest("[data-i]").dataset.i)].feel = b.dataset.woFeel;
+    saveDraft();
+    return renderWoItems();
+  }
+  const [what, a, by] = (b.dataset.woRest ? "" : b.dataset.fx ?? "").split(":");
+  const pos = focusPos(), { i, j } = pos;
+  const x = wo.items[i];
+  if (what === "close") return $("#woDlg").close();
+  if (what === "done") { if (!completeSet(i, j)) return; }
+  else if (what === "cardio") { if (!completeCardio(i)) return; }
+  else if (what === "hold") { if (!startHold(i, j)) return; }
+  else if (what === "stop") stopHold();
+  else if (what === "step") {
+    const v = Math.max(a === "kg" ? 0 : 1, Math.round(((num(setVal(x, j, a)) || 0) + Number(by)) * 100) / 100);
+    setFocusVal(x, j, a, String(v));
+  } else if (what === "tip") {
+    const tip = fxTip(x, j);
+    if (tip) setFocusVal(x, j, tip.k, String(tip.to), true);
+  } else if (what === "go") { wo.cur = Number(a); wo.curJ = null; }
+  else if (what === "skip") {
+    const n = upNext(pos);
+    if (!n) return;
+    wo.cur = n.i;
+    wo.curJ = n.j ?? null;
+  } else if (what === "undo") {
+    const t = wo.lastTick, y = wo.items[t.i];
+    if (y.cardio) y.done = false;
+    else if (y.sets[t.j]) y.sets[t.j].done = false;
+    endRest();
+    wo.cur = t.i;
+    wo.curJ = t.j ?? null;
+    wo.lastTick = null;
+  } else if (what === "addSet") {
+    if (wo.circuit) return $("#woAddRound").click();
+    const k = wo.items.every(exDone) ? wo.lastTick.i : i;
+    const y = wo.items[k];
+    y.sets.push({ ...(y.sets.at(-1) ?? blankSet()), done: false });
+    wo.cur = k;
+    toast(`＋ Set ${y.sets.length} added`);
+  } else if (what === "toCardio") {
+    Object.assign(x, { name: "Treadmill", cardio: blankCardio(), sets: [] });
+    delete wo.naming;
+    takeSettings(x);
+  } else if (what === "addEx") {
+    wo.items.push({ name: "", sets: [blankSet()] });
+    wo.cur = wo.items.length - 1;
+    saveDraft();
+    renderWoItems();
+    return $("#woFocus .fx-name")?.focus();
+  } else if (what === "list" || what === "finish") {
+    wo.focus = false;
+    if (what === "finish") endRest();
+    saveDraft();
+    renderWoItems();
+    updateWoHint();
+    liveTick();
+    $("#woDlg").scrollTop = what === "finish" ? $("#woDlg").scrollHeight : 0; // the minutes, heart rate and Save are at the end
+    return;
+  } else return;
   saveDraft();
   renderWoItems();
-  $("#woNav").scrollIntoView({ block: "nearest" });
 });
 $("#woMore").addEventListener("click", () => { woShown += 20; render(); });
 $("#woHistClose").addEventListener("click", () => $("#woHistDlg").close());
@@ -2364,7 +2658,7 @@ document.addEventListener("click", (e) => {
     return renderWorkouts();
   }
   const wp = e.target.closest("[data-wo-plan]");
-  if (wp) return openWorkout({ repeat: PLANS.find((p) => p.id === wp.dataset.woPlan) });
+  if (wp) return openWorkout({ repeat: PLANS.find((p) => p.id === wp.dataset.woPlan), start: true });
   const wr = e.target.closest("[data-wo-repeat]");
   if (wr) return openWorkout({ repeat: doc.workouts.find((w) => w.id === wr.dataset.woRepeat) });
   const we = e.target.closest("[data-wo-edit]");

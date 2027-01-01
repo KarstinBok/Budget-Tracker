@@ -6,6 +6,15 @@
 
 export const FEATURES = [
   {
+    id: "workout-focus",
+    shot: "/new/img/workout-focus.jpg",
+    where: "🍔 Food → 🏋️ Workouts: ▶ Start on a plan, or ＋ Log a workout → ▶ Start workout",
+    date: "2027-01-01",
+    app: "🍔 Food & fitness",
+    title: "One exercise at a time, full screen",
+    why: "Tap ▶ Start workout and the screen shows just the exercise you're on: a ring for your sets, last time's numbers, − / + for reps and weight, and what's next at the top. Tap ✓ Complete set and the ring counts down your rest. Circuits work the same way, round by round. ⏭ skips, ↩ undoes the last set and ☰ shows the whole list.",
+  },
+  {
     id: "workout-calendar",
     shot: "/new/img/workout-calendar.jpg",
     where: "🍔 Food → 🏋️ Workouts, and the 🏋️ Workouts tab on the Habits calendar",

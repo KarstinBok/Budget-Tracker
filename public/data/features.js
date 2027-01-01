@@ -890,7 +890,7 @@ export default {
       "id": "fitness-workout-live",
       "name": "Live workout and timers",
       "category": "Frontend — UI & Interactions",
-      "description": "A workout timer, ✓ per set, a rest timer with recommended rest (longer for heavy compound sets), one exercise at a time, a ▶ hold timer for planks, and 🔁 circuit mode (a set of each exercise per round).",
+      "description": "A workout timer, ✓ per set, a rest timer with recommended rest (longer for heavy compound sets), a ▶ hold timer for planks, and 🔁 circuit mode (a set of each exercise per round). ▶ Start workout (or ▶ Start on a plan) opens a full-screen focus view: one exercise at a time with its sets or rounds as a ring (the countdown while resting or holding), what's next, last time and best set, − / + for reps and weight, a nudge up or down from how it felt last time, undo and skip; ☰ goes back to the whole list.",
       "audience": "user",
       "status": "live",
       "layer": "frontend",
@@ -898,7 +898,7 @@ export default {
         "public/fitness/fitness.js"
       ],
       "addedOn": "2026-12-07",
-      "notes": "Recommended rest 2026-12-09; hold timer and circuit 2026-12-10."
+      "notes": "Recommended rest 2026-12-09; hold timer and circuit 2026-12-10. The full-screen focus view replaced the One at a time list on 2027-01-01."
     },
     {
       "id": "insurance-mark-paid",
@@ -3428,6 +3428,10 @@ export default {
     }
   ],
   "changelog": [
+    {
+      "date": "2027-01-01",
+      "summary": "🎯 Workouts: ▶ Start workout opens a full-screen view of the exercise (or circuit round) you're on, with a ring for sets and rest and what's next."
+    },
     {
       "date": "2027-01-01",
       "summary": "🎯 Calories left over from earlier in the week no longer raise your goal: it stays at your usual one. Going over still lowers it if you even out your week."

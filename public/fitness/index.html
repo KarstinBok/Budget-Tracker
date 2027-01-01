@@ -116,7 +116,7 @@
 
     <section class="panel" data-only="workouts">
       <h2>Workout plans</h2>
-      <p class="muted small">Tap ▶ Start and the plan's exercises, sets and reps are filled in. Tick each set as you go; close it any time and tap ▶ Carry on workout to pick up where you left off.</p>
+      <p class="muted small">Tap ▶ Start and go: one exercise at a time, with its sets and reps filled in and what's next at the top. ☰ shows the whole list; close it any time and tap ▶ Carry on workout to pick up where you left off.</p>
       <ul class="wo-list" id="woPlans"></ul>
     </section>
 
@@ -353,15 +353,13 @@
 
   <!-- Log or edit a gym workout: exercises, each with sets of reps × kg -->
   <dialog id="woDlg" class="wide-dlg">
+    <!-- ▶ Start workout: one exercise at a time, filled in by renderFocus -->
+    <section id="woFocus" class="fx" aria-label="Workout in progress"></section>
     <form id="woForm" autocomplete="off">
       <h2 id="woTitle">Log a workout</h2>
       <div class="wo-live" id="woLive">
-        <button type="button" class="btn" id="woStartTimer">▶ Start timer</button>
+        <button type="button" class="btn" id="woStartTimer">▶ Start workout</button>
         <span class="wo-clock" id="woClock" hidden title="Time since you started">⏱ <b>0:00</b></span>
-        <div class="seg wo-view" role="radiogroup" aria-label="Show exercises">
-          <label><input type="radio" name="woView" value="all" /><span>All</span></label>
-          <label><input type="radio" name="woView" value="one" /><span>One at a time</span></label>
-        </div>
       </div>
       <div class="row">
         <label>Date <input type="date" name="date" required /></label>
@@ -369,7 +367,6 @@
       </div>
       <label class="wo-circuit-toggle"><input type="checkbox" name="circuit" /> <span>🔁 <b>Circuit</b>: one set of each exercise in turn, then repeat the round</span></label>
       <p class="wo-round" id="woRound" hidden></p>
-      <div class="wo-nav" id="woNav" hidden></div>
       <div class="wo-items" id="woItems"></div>
       <div class="wo-add-row">
         <button type="button" class="btn ghost wo-add-ex" id="woAddEx">＋ Add exercise</button>
