@@ -305,7 +305,7 @@ Version 1.0.0 · Last updated 2027-01-01 · 220 features
   Files: `server/lib/shared-doc.mjs` · Services: Cloudflare R2, Cloudflare Workers · Added: 2026-10-25
 - **Telegram bot webhook** (`live`, user, backend) — POST /api/telegram receives bot messages (checked against the webhook secret), logs meal photos and descriptions (carrying on after the answer while Gemini works) and handles ↩️ Undo; GET connects the webhook using the saved token.
   Files: `server/functions/telegram-webhook.mjs`, `server/functions/telegram-meal.mjs`, `server/lib/keep-going.mjs`, `server/lib/telegram.mjs` · Services: Telegram Bot API, Cloudflare Workers · Env: `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`, `TELEGRAM_USERS` · Added: 2026-11-28
-- **Weekly calorie budget and make-up** (`live`, user, fullstack) — Tracks each Monday–Sunday week against 7 × the daily goal; for people who chose it, lowers the next days' goal (down to the floor) to make up for going over, and raises it after eating under, spread over the rest of the week (each Monday starts fresh), with a plain-language reminder.
+- **Weekly calorie budget and make-up** (`live`, user, fullstack) — Tracks each Monday–Sunday week against 7 × the daily goal; for people who chose it, lowers the next days' goal (down to the floor) to make up for going over, spread over the rest of the week (each Monday starts fresh), with a plain-language reminder. Eating under never raises the goal.
   Files: `public/calc.js` · Added: 2026-11-08
 
 ## Backend — MCP / Agent Tools
@@ -515,6 +515,7 @@ Version 1.0.0 · Last updated 2027-01-01 · 220 features
   Files: `server/functions/trip.mjs`
 
 ## Changelog
+- 2027-01-01 — 🎯 Calories left over from earlier in the week no longer raise your goal: it stays at your usual one. Going over still lowers it if you even out your week.
 - 2027-01-01 — 📅 Habits calendar: the All tab is now a check-in sheet with every habit side by side, a week or a whole month on one screen.
 - 2026-12-28 — 📱 iPhone: the bottom bar no longer floats in the middle of the page after a quick add with the keyboard open.
 - 2026-12-27 — 🌾 Fibre in the food diary: a daily bar next to protein, carbs and fat with a 25 g goal (change it in Goals), a fibre field when adding or editing food, and fibre in Claude's food tools.

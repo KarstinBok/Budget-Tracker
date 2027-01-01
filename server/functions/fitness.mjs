@@ -28,7 +28,7 @@ function defaultProfile() {
     activity: "light", kcalTarget: null, macros: { p: 30, c: 40, f: 30 },
     addExercise: true, // add exercise calories back to the day's goal
     overAlert: false, // push a reminder to this person's phones when they go over for the day
-    makeUp: false, // even out the week (Mon-Sun): lower the rest of it after going over, raise it after eating under
+    makeUp: false, // even out the week (Mon-Sun): lower the rest of it after going over (never raised after eating under)
     waterMl: null, // daily water goal in ml (2,000 when not set)
     fiberG: null, // daily fibre goal in g (25 when not set)
     waterCups: [], // this person's own one-tap water buttons: [{ id, name, ml }]

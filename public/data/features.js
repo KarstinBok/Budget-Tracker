@@ -1994,7 +1994,7 @@ export default {
       "id": "logic-week-balance",
       "name": "Weekly calorie budget and make-up",
       "category": "Backend — API & Server Logic",
-      "description": "Tracks each Monday–Sunday week against 7 × the daily goal; for people who chose it, lowers the next days' goal (down to the floor) to make up for going over, and raises it after eating under, spread over the rest of the week (each Monday starts fresh), with a plain-language reminder.",
+      "description": "Tracks each Monday–Sunday week against 7 × the daily goal; for people who chose it, lowers the next days' goal (down to the floor) to make up for going over, spread over the rest of the week (each Monday starts fresh), with a plain-language reminder. Eating under never raises the goal.",
       "audience": "user",
       "status": "live",
       "layer": "fullstack",
@@ -3428,6 +3428,10 @@ export default {
     }
   ],
   "changelog": [
+    {
+      "date": "2027-01-01",
+      "summary": "🎯 Calories left over from earlier in the week no longer raise your goal: it stays at your usual one. Going over still lowers it if you even out your week."
+    },
     {
       "date": "2027-01-01",
       "summary": "📅 Habits calendar: the All tab is now a check-in sheet with every habit side by side, a week or a whole month on one screen."
