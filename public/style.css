@@ -2120,7 +2120,6 @@ span.wo-ic { width: auto; }
 .wo-hist-body:empty { display: none; }
 .fx-title { display: flex; align-items: center; justify-content: center; gap: 12px; max-width: 100%; text-align: left; }
 .fx-title .mb { width: auto; height: 84px; }
-.fx-title small { color: var(--muted); font-size: 0.82rem; }
 
 /* ---------- modules (modules-client.js) ---------- */
 /* With a module missing, the bottom bar shares its width between what's left. */
@@ -2179,9 +2178,9 @@ li.ex-row[data-wo-hist] { cursor: pointer; }
 .moving .fx-big small { font-size: 0.9rem; }
 .moving .fx-sub { grid-column: 1 / -1; justify-self: center; min-height: 0; line-height: 1.2; font-size: clamp(0.62rem, 4.6cqh, 0.85rem); }
 .fx-body .mv-cue { margin: 0 0 2px; font-size: 1.1rem; }
-.short .moving ~ .fx-title .mb, .short .moving ~ .fx-title small { display: none; } /* cardio: the boxes need the room */
+.short .moving ~ .fx-title .mb { display: none; } /* cardio: the boxes need the room */
 /* A short phone: the person gets the room (the muscles show on them anyway). */
 @media (max-height: 740px) {
-  .moving ~ .fx-title .mb, .moving ~ .fx-title small { display: none; }
+  .moving ~ .fx-title .mb { display: none; }
   .moving ~ .fx-title h2 { font-size: 1.25rem; }
 }

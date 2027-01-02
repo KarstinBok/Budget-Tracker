@@ -525,6 +525,7 @@ Version 1.0.0 · Last updated 2027-01-02 · 225 features
   Files: `server/functions/trip.mjs`
 
 ## Changelog
+- 2027-01-02 — 🏋️ Workouts: a tidier workout screen, without the muscle names and the plan's target under the exercise (your own machine settings still show).
 - 2027-01-02 — 🏋️ Workouts: an animated person shows how to do each exercise in the plans, in the middle of the workout screen and when you tap an exercise.
 - 2027-01-02 — 🧩 Modules: the app is split into modules that can be included or left out per installation (MODULES setting), listed in Settings.
 - 2027-01-02 — 🏋️ Workouts is its own module and page (/workouts/), out of Food & fitness, which is now Food & weight. It is in the bottom bars and quick add; the Overview's bottom bar no longer repeats 🏠 Home, which is at its top left.

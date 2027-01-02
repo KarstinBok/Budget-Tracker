@@ -1227,10 +1227,10 @@ function renderFocus() {
     html = `<div class="fx-body${x.cardio ? " short" : ""}">
         ${ring}
         ${move ? `<p class="mv-cue" data-cue aria-hidden="true"></p>` : ""}
-        ${x.name && !wo.naming ? `<div class="fx-title">${bodyMap(x.name)}<div><h2>${esc(x.name)}</h2><small>${esc(muscleText(x.name))}</small></div></div>` : `<input class="fx-name" data-fx="name" value="${esc(x.name)}" list="woNames" maxlength="60" placeholder="Name this exercise" aria-label="Exercise name" />`}
+        ${x.name && !wo.naming ? `<div class="fx-title">${bodyMap(x.name)}<h2>${esc(x.name)}</h2></div>` : `<input class="fx-name" data-fx="name" value="${esc(x.name)}" list="woNames" maxlength="60" placeholder="Name this exercise" aria-label="Exercise name" />`}
         ${sub && !move ? `<p class="fx-target">${esc(sub)}</p>` : ""}
         ${rest && wo.restWhy ? `<p class="muted small">${esc(wo.restWhy)}</p>` : ""}
-        ${settingsLine(x.note, x.baseKg)}${commentLine(last?.comment)}
+        ${settingsLine(PLAN_NOTES.has(x.note) ? "" : x.note, x.baseKg)}${commentLine(last?.comment)}
         ${rest && ask ? "" : `<div class="fx-stats">
           ${stat("🕘", last ? (x.cardio || !ls ? shortText(last) : setTxt(ls, hold)) : "–", "last time")}
           ${x.cardio ? "" : stat("🏆", best ? setTxt(best, hold) : "–", "best set")}

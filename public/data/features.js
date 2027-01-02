@@ -3518,6 +3518,10 @@ export default {
   "changelog": [
     {
       "date": "2027-01-02",
+      "summary": "🏋️ Workouts: a tidier workout screen, without the muscle names and the plan's target under the exercise (your own machine settings still show)."
+    },
+    {
+      "date": "2027-01-02",
       "summary": "🏋️ Workouts: an animated person shows how to do each exercise in the plans, in the middle of the workout screen and when you tap an exercise."
     },
     {
