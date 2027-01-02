@@ -2037,9 +2037,9 @@ span.wo-ic { width: auto; }
 /* The ring takes the height that's left, so everything fits one screen. */
 .fx-body > .fx-ring { position: relative; flex: 1 1 0; min-height: 124px; max-height: 260px; aspect-ratio: 1; margin-bottom: 4px; }
 .fx-body.end > .fx-ring { flex: none; height: 170px; }
-.fx-ring svg { display: block; width: 100%; height: 100%; }
-.fx-ring path, .fx-ring .track, .fx-ring .time { fill: none; stroke: color-mix(in srgb, var(--text) 13%, transparent); stroke-width: 7; stroke-linecap: round; }
-.fx-ring path.now { stroke: color-mix(in srgb, var(--text) 34%, transparent); }
+.fx-ring > svg { display: block; width: 100%; height: 100%; }
+.fx-ring > svg path, .fx-ring .track, .fx-ring .time { fill: none; stroke: color-mix(in srgb, var(--text) 13%, transparent); stroke-width: 7; stroke-linecap: round; }
+.fx-ring > svg path.now { stroke: color-mix(in srgb, var(--text) 34%, transparent); }
 .fx-ring .time { stroke: url(#fxGrad); }
 .fx-ring .dot { fill: var(--text); }
 .fx-ring-in { container-type: size; position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
@@ -2132,3 +2132,56 @@ span.wo-ic { width: auto; }
 .module-list small { display: block; color: var(--muted); }
 .module-list .off { opacity: 0.65; }
 .module-icon { font-size: 1.4rem; }
+
+/* ---------- 🕺 how an exercise is done: the animated person (public/workouts/moves.js) ---------- */
+:root { --mv-body: #57514a; --mv-far: #a59d93; --mv-gear: #8d857b; --mv-prop: #ddd5c9; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --mv-body: #d9d1c7; --mv-far: #7d756b; --mv-gear: #958c81; --mv-prop: #3d372f; } }
+:root[data-theme="dark"] { --mv-body: #d9d1c7; --mv-far: #7d756b; --mv-gear: #958c81; --mv-prop: #3d372f; }
+.mv { display: block; padding: 0; border: 0; background: none; cursor: pointer; }
+.mv svg { display: block; width: 100%; height: 100%; }
+.mv.paused { opacity: 0.55; }
+.mv path { fill: none; stroke: var(--mv-body); stroke-linecap: round; stroke-linejoin: round; }
+.mv .mv-thigh { stroke-width: 11; }
+.mv .mv-shin { stroke-width: 8.5; }
+.mv .mv-foot { stroke-width: 6; }
+.mv .mv-arm { stroke-width: 7.5; }
+.mv .mv-fore { stroke-width: 6.5; }
+.mv .mv-neck { stroke-width: 6; }
+.mv .mv-torso { stroke-width: 15; }
+.mv .mv-trunk { fill: var(--mv-body); stroke-width: 9; }
+.mv .mv-head { fill: var(--mv-body); }
+.mv .mv-far path { stroke: var(--mv-far); }
+.mv path.on { stroke: var(--mb-main); }
+.mv .mv-trunk.on { fill: var(--mb-main); }
+.mv .mv-far path.on { stroke: var(--mb-help); }
+.mv .mv-edge { stroke: var(--mv-bg, var(--surface)); }
+.mv .mv-floor { stroke: var(--border); stroke-width: 2; }
+.mv .mv-prop { fill: var(--mv-prop); stroke: none; }
+.mv .mv-gear { stroke: var(--mv-gear); stroke-width: 3; }
+.mv .mv-pad { stroke: var(--mv-prop); stroke-width: 7; }
+.mv .mv-rail { stroke: var(--mv-gear); stroke-width: 1.5; }
+.mv .mv-bar { stroke: var(--mv-gear); stroke-width: 4; }
+.mv .mv-bell { stroke: var(--mv-gear); stroke-width: 3; }
+.mv .mv-bell.end { stroke-width: 5; }
+.mv .mv-plate { fill: color-mix(in srgb, var(--mv-gear) 70%, transparent); stroke: var(--mv-gear); stroke-width: 2; }
+.mv .mv-hub { fill: var(--surface); }
+.mv .mv-ball, .mv .mv-pad-dot { fill: var(--mv-gear); }
+.mv-cue { margin: 2px 0 0; min-height: 1.4em; font-weight: 600; color: var(--good); }
+.wo-hist-move { text-align: center; }
+.wo-hist-move .mv { height: 210px; aspect-ratio: 168 / 146; margin: 0 auto; }
+li.ex-row[data-wo-hist] { cursor: pointer; }
+/* In the ring: the person in the middle, with the set under them; what to do goes below the ring. */
+.fx-body > .fx-ring.moving { max-height: 340px; margin-bottom: 0; }
+.fx-ring .mv { --mv-bg: var(--bg); position: absolute; z-index: 1; left: 11%; top: 7%; width: 78%; height: 67.8%; }
+.moving .fx-ring-in { display: grid; grid-template-columns: auto auto; align-content: start; justify-content: center; align-items: baseline; gap: 0 6px; padding-top: 75%; }
+.moving .fx-label { font-size: clamp(0.6rem, 4.4cqh, 0.72rem); }
+.moving .fx-big b { font-size: clamp(1rem, 9cqh, 1.8rem); font-weight: 600; }
+.moving .fx-big small { font-size: 0.9rem; }
+.moving .fx-sub { grid-column: 1 / -1; justify-self: center; min-height: 0; line-height: 1.2; font-size: clamp(0.62rem, 4.6cqh, 0.85rem); }
+.fx-body .mv-cue { margin: 0 0 2px; font-size: 1.1rem; }
+.short .moving ~ .fx-title .mb, .short .moving ~ .fx-title small { display: none; } /* cardio: the boxes need the room */
+/* A short phone: the person gets the room (the muscles show on them anyway). */
+@media (max-height: 740px) {
+  .moving ~ .fx-title .mb, .moving ~ .fx-title small { display: none; }
+  .moving ~ .fx-title h2 { font-size: 1.25rem; }
+}

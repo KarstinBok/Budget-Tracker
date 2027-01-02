@@ -12,6 +12,7 @@ import {
 import { hrKcal, latestWeightOf, typeEmojis, typeIcon, WORKOUT_TYPES, workoutDay } from "/calc.js";
 import { fmt, monthAdd, num, r0, r1, shiftDay } from "/fitness/helpers.js";
 import { bodyMap, muscleText, musclesOf } from "/workouts/muscles.js";
+import { hasMove, moveAnim } from "/workouts/moves.js";
 import { PLANS } from "/workouts/plans.js";
 
 let doc = null;
@@ -214,7 +215,8 @@ const planWorkout = (p) => ({ ...p, items: p.items.map((x) => {
   return { ...x, note: own && !PLAN_NOTES.has(own) ? own : x.note, baseKg: lastBaseKg(x.name) };
 }) });
 // An exercise's row, with the muscles it works beside it.
-const exRow = (x, text) => `<li class="ex-row">${bodyMap(x.name) || `<span class="mb"></span>`}<span>${esc(x.name)}<small>${esc(muscleText(x.name))}</small></span><span>${esc(text)}</span></li>`;
+// Tap it to see how it's done, and its history.
+const exRow = (x, text) => `<li class="ex-row" data-wo-hist="${esc(exKey(x.name))}" data-name="${esc(x.name)}" role="button" tabindex="0">${bodyMap(x.name) || `<span class="mb"></span>`}<span>${esc(x.name)}<small>${esc(muscleText(x.name))}</small></span><span>${esc(text)}</span></li>`;
 function renderPlans() {
   const cur = chosenPlan();
   $("#woPlanPick").innerHTML = PLANS.map((p) => `<label class="plan-tile"><input type="radio" name="plan" value="${esc(p.id)}" ${p === cur ? "checked" : ""} />
@@ -314,13 +316,14 @@ function renderWorkouts() {
   }).join("") || `<li class="muted">The exercises you log show here with your best set.</li>`;
 }
 
-function openHistory(key) {
-  const x = exerciseHistory().get(key);
+function openHistory(key, name) {
+  const x = exerciseHistory().get(key) ?? (name ? { name, entries: [] } : null); // from a plan, maybe not done yet
   if (!x) return;
   const best = bestSet(x.entries.flatMap((e) => e.sets));
   $("#woHistTitle").textContent = x.name;
+  $("#woHistMove").innerHTML = hasMove(x.name) ? `${moveAnim(x.name, musclesOf(x.name)?.main)}<p class="mv-cue" data-cue aria-hidden="true"></p>` : "";
   $("#woHistBody").innerHTML = musclesOf(x.name) ? `${bodyMap(x.name, { full: true })}<span>${esc(muscleText(x.name))}</span>` : "";
-  $("#woHistSub").textContent = `${who} · done ${x.entries.length} time${x.entries.length === 1 ? "" : "s"}${best ? ` · best ${setTxt(best, isHold(x.name))}` : ""}`;
+  $("#woHistSub").textContent = !x.entries.length ? `${who} · not done yet` : `${who} · done ${x.entries.length} time${x.entries.length === 1 ? "" : "s"}${best ? ` · best ${setTxt(best, isHold(x.name))}` : ""}`;
   $("#woHistList").innerHTML = x.entries.map((e) => `<li class="wo-card">
       <div class="wo-card-head"><div><b>${fmtDay(e.workout.date)}</b><span class="item-meta">${esc(e.workout.name || "Workout")}</span>${settingsLine(e.note, e.baseKg)}${feelLine(e.feel)}${commentLine(e.comment)}${e.workout.note ? `<span class="wo-settings">🗒 ${esc(e.workout.note)}</span>` : ""}</div></div>
       <ul>${e.cardio ? `<li><span>${esc(cardioText(e.cardio))}</span></li>` : e.sets.map((s, i) => `<li><span>Set ${i + 1}</span><span>${esc(setTxt(s, isHold(x.name)))}</span></li>`).join("")}</ul>
@@ -1121,7 +1124,8 @@ function setsRing(n, done, cur) {
 }
 const timeRing = `<defs><linearGradient id="fxGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="hsl(45 75% 52%)" /><stop offset="1" stop-color="hsl(165 55% 45%)" /></linearGradient></defs>
   <circle cx="100" cy="100" r="90" class="track" /><circle cx="100" cy="100" r="90" class="time" id="fxTime" pathLength="100" stroke-dasharray="100 100" transform="rotate(-90 100 100)" />`;
-const fxRing = (svg, label, big, of, sub) => `<div class="fx-ring"><svg viewBox="0 0 200 200" aria-hidden="true">${svg}</svg>
+// With `move`, the animated person is in the middle and the numbers go under them.
+const fxRing = (svg, label, big, of, sub, move = "") => `<div class="fx-ring${move ? " moving" : ""}"><svg viewBox="0 0 200 200" aria-hidden="true">${svg}</svg>${move}
     <div class="fx-ring-in"><span class="fx-label">${label}</span><span class="fx-big"><b id="fxBig">${big}</b>${of ? `<small>${of}</small>` : ""}</span><span class="fx-sub" id="fxSub">${sub}</span></div></div>`;
 
 // Last time felt easy or hard: offer a bit more or less than then.
@@ -1198,11 +1202,13 @@ function renderFocus() {
     const ls = last?.sets[j] ?? last?.sets.at(-1);
     const kcal = woEstimate();
     const n = x.sets.length, doneN = x.sets.filter((s) => s.done).length;
+    // How it's done, in the middle of the ring (the rest keeps its big countdown).
+    const move = rest || exDone(x) || wo.naming ? "" : moveAnim(x.name, musclesOf(x.name)?.main, { hold: holding });
     const ring = rest ? restRing()
-      : holding ? fxRing(timeRing, "HOLD", "", "", "")
-      : x.cardio ? fxRing(setsRing(1, () => !!x.done, -1), "CARDIO", num(x.cardio.minutes) > 0 ? num(x.cardio.minutes) : "–", "min", x.done ? "✓ Done" : "")
+      : holding ? fxRing(timeRing, "HOLD", "", "", "", move)
+      : x.cardio ? fxRing(setsRing(1, () => !!x.done, -1), "CARDIO", num(x.cardio.minutes) > 0 ? num(x.cardio.minutes) : "–", "min", x.done ? "✓ Done" : "", move)
       : j < 0 ? fxRing(setsRing(n, () => true, -1), wo.circuit ? "ROUNDS" : "SETS", n, "", "✓ All done")
-      : fxRing(setsRing(n, (k) => !!x.sets[k].done, j), round ? "ROUND" : "SET", j + 1, `/${n}`, doneN === n - 1 ? round ? "Last round" : "Last set" : `${n - doneN} to go`);
+      : fxRing(setsRing(n, (k) => !!x.sets[k].done, j), round ? "ROUND" : "SET", j + 1, `/${n}`, doneN === n - 1 ? round ? "Last round" : "Last set" : `${n - doneN} to go`, move);
     const target = j >= 0 ? setTxt({ reps: setVal(x, j, "reps") || "–", kg: num(setVal(x, j, "kg")) || "" }, hold) : "";
     const sub = x.cardio || j < 0 || !setVal(x, j, "reps") ? "" : `${rest ? `${round ? "Round" : "Set"} ${j + 1}: ` : ""}${target}`;
     const stat = (icon, big, small) => `<div><span aria-hidden="true">${icon}</span><p><b>${esc(big)}</b><small>${small}</small></p></div>`;
@@ -1220,8 +1226,9 @@ function renderFocus() {
       : `<button type="button" class="fx-go" data-fx="done">✓ Complete set</button>`;
     html = `<div class="fx-body${x.cardio ? " short" : ""}">
         ${ring}
+        ${move ? `<p class="mv-cue" data-cue aria-hidden="true"></p>` : ""}
         ${x.name && !wo.naming ? `<div class="fx-title">${bodyMap(x.name)}<div><h2>${esc(x.name)}</h2><small>${esc(muscleText(x.name))}</small></div></div>` : `<input class="fx-name" data-fx="name" value="${esc(x.name)}" list="woNames" maxlength="60" placeholder="Name this exercise" aria-label="Exercise name" />`}
-        ${sub ? `<p class="fx-target">${esc(sub)}</p>` : ""}
+        ${sub && !move ? `<p class="fx-target">${esc(sub)}</p>` : ""}
         ${rest && wo.restWhy ? `<p class="muted small">${esc(wo.restWhy)}</p>` : ""}
         ${settingsLine(x.note, x.baseKg)}${commentLine(last?.comment)}
         ${rest && ask ? "" : `<div class="fx-stats">
@@ -1411,7 +1418,7 @@ document.addEventListener("click", (e) => {
     return;
   }
   const wh = e.target.closest("[data-wo-hist]");
-  if (wh) return openHistory(wh.dataset.woHist);
+  if (wh) return openHistory(wh.dataset.woHist, wh.dataset.name);
 });
 document.addEventListener("keydown", (e) => {
   if (e.key !== "Enter" && e.key !== " ") return;

@@ -6,6 +6,15 @@
 
 export const FEATURES = [
   {
+    id: "workout-moves",
+    shot: "/new/img/workout-moves.jpg",
+    where: "🏋️ Workouts: ▶ Start on a plan, or tap an exercise",
+    date: "2027-01-02",
+    app: "🏋️ Workouts",
+    title: "Follow along: an animation of every exercise in the plans",
+    why: "In the middle of the workout screen, a little person now does the exercise with you, with the working muscles in green and what to do at each moment underneath (“Sit back and down”, “Push up through your heels”). Tap it to pause. Holds like the plank stay in position while the timer counts. To look one up before you start, tap it in a plan or under Your exercises.",
+  },
+  {
     id: "workouts-module",
     shot: "/new/img/workouts-module.jpg",
     where: "🏋️ Workouts in the bottom bar",

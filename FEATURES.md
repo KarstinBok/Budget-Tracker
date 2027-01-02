@@ -1,5 +1,5 @@
 # Life Kalicc — Feature Log
-Version 1.0.0 · Last updated 2027-01-02 · 224 features
+Version 1.0.0 · Last updated 2027-01-02 · 225 features
 
 <!-- Generated from public/data/features.js by `npm run features:md`. Don't edit by hand. -->
 
@@ -19,7 +19,7 @@ Version 1.0.0 · Last updated 2027-01-02 · 224 features
 | Category | Count | Live | Partial/Planned |
 |---|---|---|---|
 | Frontend — Pages & Navigation | 16 | 16 | 0 |
-| Frontend — UI & Interactions | 81 | 81 | 0 |
+| Frontend — UI & Interactions | 82 | 82 | 0 |
 | Frontend — State & Client Storage | 6 | 6 | 0 |
 | Authentication & Authorisation | 3 | 3 | 0 |
 | Backend — API & Server Logic | 28 | 28 | 0 |
@@ -36,7 +36,7 @@ Version 1.0.0 · Last updated 2027-01-02 · 224 features
 | Infrastructure & Deployment | 10 | 9 | 1 |
 | Developer Tooling & Testing | 3 | 3 | 0 |
 | Planned / Partial | 4 | 0 | 4 |
-| **Total** | **224** | **219** | **5** |
+| **Total** | **225** | **220** | **5** |
 
 ## Frontend — Pages & Navigation
 - **✨ What's new** (`live`, user, frontend) — /new/: the latest features, newest first, each with a screenshot or a ▶ walkthrough, filter chips per app and Mark all as read. The ✨ button on Home and Overview shows a dot until they've been seen.
@@ -111,6 +111,8 @@ Version 1.0.0 · Last updated 2027-01-02 · 224 features
   Files: `public/fitness/fitness.js` · Added: 2026-11-07
 - **Edit, move or delete a logged food** (`live`, user, fullstack) — Tap a food to change its weight (the rest is worked out per 100 g) or its numbers, move it to another meal or delete it.
   Files: `public/fitness/fitness.js`, `server/functions/fitness.mjs` · Added: 2026-11-07
+- **Exercise animations** (`live`, user, frontend) — An animated person in the focus view's ring shows how to do the exercise, with the working limbs in green and a short instruction for each phase; tap to pause. Holds stay in position while the hold timer runs, and rests keep the big countdown. Tapping an exercise in a plan or under Your exercises shows it too. Covers every exercise in the ready-made plans, recognised by name; others show no animation. Starts paused when the phone is set to reduce motion.
+  Files: `public/workouts/moves.js`, `public/workouts/workouts.js`, `public/workouts/index.html` · Added: 2027-01-02
 - **Exercise logging** (`live`, user, fullstack) — Pick an activity and minutes; calories burned are estimated from MET values and the latest weight, or typed in. Tap an exercise to edit it. _Note: Editing (updateExercise) added 2026-11-26._
   Files: `public/fitness/fitness.js`, `server/functions/fitness.mjs` · Added: 2026-11-07
 - **Expenses CSV and JSON export** (`live`, user, frontend) — Downloads every expense as CSV, or the whole document as JSON.
@@ -523,6 +525,7 @@ Version 1.0.0 · Last updated 2027-01-02 · 224 features
   Files: `server/functions/trip.mjs`
 
 ## Changelog
+- 2027-01-02 — 🏋️ Workouts: an animated person shows how to do each exercise in the plans, in the middle of the workout screen and when you tap an exercise.
 - 2027-01-02 — 🧩 Modules: the app is split into modules that can be included or left out per installation (MODULES setting), listed in Settings.
 - 2027-01-02 — 🏋️ Workouts is its own module and page (/workouts/), out of Food & fitness, which is now Food & weight. It is in the bottom bars and quick add; the Overview's bottom bar no longer repeats 🏠 Home, which is at its top left.
 - 2027-01-02 — 📋 Workouts: choose from 8 workout plans; the choice is remembered.

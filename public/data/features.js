@@ -560,6 +560,21 @@ export default {
       "addedOn": "2026-11-07"
     },
     {
+      "id": "workout-moves",
+      "name": "Exercise animations",
+      "category": "Frontend — UI & Interactions",
+      "description": "An animated person in the focus view's ring shows how to do the exercise, with the working limbs in green and a short instruction for each phase; tap to pause. Holds stay in position while the hold timer runs, and rests keep the big countdown. Tapping an exercise in a plan or under Your exercises shows it too. Covers every exercise in the ready-made plans, recognised by name; others show no animation. Starts paused when the phone is set to reduce motion.",
+      "audience": "user",
+      "status": "live",
+      "layer": "frontend",
+      "files": [
+        "public/workouts/moves.js",
+        "public/workouts/workouts.js",
+        "public/workouts/index.html"
+      ],
+      "addedOn": "2027-01-02"
+    },
+    {
       "id": "fitness-exercise",
       "name": "Exercise logging",
       "category": "Frontend — UI & Interactions",
@@ -3501,6 +3516,10 @@ export default {
     }
   ],
   "changelog": [
+    {
+      "date": "2027-01-02",
+      "summary": "🏋️ Workouts: an animated person shows how to do each exercise in the plans, in the middle of the workout screen and when you tap an exercise."
+    },
     {
       "date": "2027-01-02",
       "summary": "🧩 Modules: the app is split into modules that can be included or left out per installation (MODULES setting), listed in Settings."
