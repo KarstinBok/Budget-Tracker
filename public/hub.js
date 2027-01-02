@@ -4,6 +4,7 @@
 // Categories and their items are defined in /life.js.
 
 import { $, esc, store, localToday, toast, fetchJson, setupIdentity, checkIdentity, fmtDay, setupAddMenu } from "/common.js";
+import { hasModule } from "/modules-client.js";
 import { dayTargets, exerciseAddsBack, settleUp } from "/calc.js";
 import { FEATURES } from "/new/features.js";
 import { mountInsights } from "/insights.js";
@@ -121,7 +122,7 @@ fetchJson("/api/daily").then(({ doc }) => {
 
 fetchJson("/api/fitness").then(({ doc }) => {
   const p = me();
-  if (!p || !doc.people.includes(p)) return;
+  if (!hasModule("food") || !p || !doc.people.includes(p)) return;
   const goal = dayTargets(doc, p, today).kcal;
   const eaten = sum(doc.foods.filter((f) => f.person === p && f.date === today), "kcal");
   const burned = exerciseAddsBack(doc, p) ? sum(doc.exercises.filter((x) => x.person === p && x.date === today), "kcal") : 0;
@@ -140,17 +141,18 @@ const GOALS = [
   { icon: "💍", name: "Wedding", cat: "events" },
   { icon: "✈️", name: "Next trip", cat: "travels" },
 ];
-$("#progress").innerHTML = GOALS.map((g) => `<a class="hub-goal" href="${categoryUrl(findCategory(g.cat))}">
+$("#progress").innerHTML = GOALS.filter((g) => findCategory(g.cat)).map((g) => `<a class="hub-goal" href="${categoryUrl(findCategory(g.cat))}">
   <span class="hub-goal-icon" aria-hidden="true">${g.icon}</span>
   <span class="hub-goal-text"><b>${g.name}</b><small>Not set up yet</small></span>
   <span class="hub-goal-bar"><i style="width:0"></i></span><span class="hub-goal-pct">—</span></a>`).join("");
 
 // ---------------------------------------------------------------- quick access
 
-const PINNED = [["insurance", "plans"], ["finances", "daily"], ["fitness", "food"], ["travels", "journal"], ["misc", "anime"], ["misc", "cookies"], ["misc", "goals"]];
+const PINNED = [["insurance", "plans"], ["finances", "daily"], ["fitness", "food"], ["fitness", "workouts"], ["travels", "journal"], ["misc", "anime"], ["misc", "cookies"], ["misc", "goals"]];
 $("#access").innerHTML = PINNED.map(([c, i]) => {
   const cat = findCategory(c);
-  const item = itemsOf(cat).find((x) => x.id === i);
+  const item = cat && itemsOf(cat).find((x) => x.id === i);
+  if (!item) return ""; // its module isn't included
   return `<a href="${itemUrl(cat, item)}"><span aria-hidden="true">${item.icon}</span>${esc(item.name)}</a>`;
 }).join("");
 mountInsights(document.getElementById("insights"));

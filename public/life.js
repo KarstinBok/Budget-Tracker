@@ -4,9 +4,13 @@
 // An item with `href` is a live app or page and opens it. An item without one hasn't got
 // data in the apps yet: its page shows an empty preview of how it will look, from `kind`
 // and `cols` (a table's columns, a list's fields, a checklist, a recipe or a board).
-// To add a page later, give the item an href; to add a new item, add a line here.
+// To add a page later, give the item an href; to add a new item, add a line here. An item of a
+// module (modules.js) shows only when it's included.
 
-export const CATEGORIES = [
+import { moduleOfPath } from "/modules.js";
+import { hasModule } from "/modules-client.js";
+
+const ALL = [
   {
     id: "finances", name: "Finances", icon: "💰", tint: "gold",
     blurb: "Income, monthly bills, banks and the HDB loan.",
@@ -34,11 +38,12 @@ export const CATEGORIES = [
     id: "fitness", name: "Health & fitness", icon: "💪", tint: "pink",
     blurb: "Food, weight, workouts and runs.",
     groups: [{ items: [
-      { id: "food", name: "Food & fitness", icon: "🥗", href: "/fitness/", note: "Calories, water, workouts" },
+      { id: "food", name: "Food & weight", icon: "🥗", href: "/fitness/", note: "Calories, macros and water" },
+      { id: "workouts", name: "Workouts", icon: "🏋️", href: "/workouts/", note: "Plans, sets and reps, muscles worked" },
       { id: "weight", name: "Weight & body tracker", icon: "⚖️", href: "/fitness/#progress", note: "Weight over time" },
       { id: "toilet", name: "Toilet log", icon: "🚽", href: "/toilet/", note: "Visits and Bristol types" },
-      { id: "runs", name: "Run log", icon: "🏃", kind: "table", cols: ["Date", "Who", "km", "Time", "Pace"] },
-      { id: "schedule", name: "Workout schedule", icon: "🗓️", kind: "table", cols: ["Day", "Karstin", "Lilin"] },
+      { id: "runs", name: "Run log", icon: "🏃", module: "workouts", kind: "table", cols: ["Date", "Who", "km", "Time", "Pace"] },
+      { id: "schedule", name: "Workout schedule", icon: "🗓️", module: "workouts", kind: "table", cols: ["Day", "Karstin", "Lilin"] },
     ] }],
   },
   {
@@ -106,6 +111,11 @@ export const CATEGORIES = [
     ] }],
   },
 ];
+
+const included = (item) => hasModule(item.module ?? (item.href ? moduleOfPath(item.href) : null));
+export const CATEGORIES = ALL
+  .map((c) => ({ ...c, groups: c.groups.map((g) => ({ ...g, items: g.items.filter(included) })).filter((g) => g.items.length) }))
+  .filter((c) => c.groups.length);
 
 export const itemsOf = (cat) => cat.groups.flatMap((g) => g.items);
 export const findCategory = (id) => CATEGORIES.find((c) => c.id === id) ?? null;

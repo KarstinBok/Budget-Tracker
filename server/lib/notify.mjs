@@ -101,7 +101,7 @@ const describers = {
       const w = doc.workouts.at(-1);
       const a = actorOf(doc, by, w.person);
       const names = list(w.items.map((x) => x.name));
-      return { a, text: `${a.label} logged a workout${w.name ? ` (${w.name})` : ""}: ${names}${a.person === w.person ? "" : ` for ${w.person}`}`, url: "/fitness/#workouts" };
+      return { a, text: `${a.label} logged a workout${w.name ? ` (${w.name})` : ""}: ${names}${a.person === w.person ? "" : ` for ${w.person}`}`, url: "/workouts/" };
     }
     if (body.op === "addWeight") {
       const w = doc.weights.at(-1);

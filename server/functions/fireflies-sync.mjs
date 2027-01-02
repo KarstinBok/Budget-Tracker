@@ -25,4 +25,4 @@ export default async (req, context) => {
   }
 };
 
-export const config = { path: "/api/fireflies-sync" };
+export const config = { module: "travel", path: "/api/fireflies-sync" };

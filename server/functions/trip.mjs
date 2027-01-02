@@ -452,4 +452,4 @@ export default createDocHandler({
   busyMessage: "The tracker is busy, please try again.",
 });
 
-export const config = { path: "/api/trip" };
+export const config = { module: "travel", path: "/api/trip" };

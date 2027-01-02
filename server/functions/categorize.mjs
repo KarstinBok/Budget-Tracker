@@ -44,4 +44,4 @@ export default async (req) => {
   }
 };
 
-export const config = { path: "/api/categorize" };
+export const config = { module: "travel", path: "/api/categorize" };

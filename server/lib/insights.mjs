@@ -10,6 +10,7 @@
 //   tone: "bad" | "warn" | "info" | "good", icon, title, text, href }
 
 import { liveStore } from "./shared-doc.mjs";
+import { hasModule } from "./modules.mjs";
 import { dayTargets, exerciseAddsBack, spendingItems, weighInsOf } from "../../public/calc.js";
 
 export const INSIGHTS_KEY = "insights-v1";
@@ -216,7 +217,7 @@ export function buildInsights({ daily, fit, now = Date.now() }) {
   const result = {};
   for (const p of people) {
     const list = [...(daily ? spendInsights(daily, p, day) : []), ...(fit ? fitnessInsights(fit, p, day, asOf) : [])];
-    result[p] = list.map((x, i) => ({ ...x, i })).sort((a, b) => TONE_ORDER[a.tone] - TONE_ORDER[b.tone] || a.i - b.i).map(({ i, ...x }) => x);
+    result[p] = list.filter((x) => hasModule(x.area === "spend" ? "expenses" : x.area === "exercise" ? ["food", "workouts"] : "food")).map((x, i) => ({ ...x, i })).sort((a, b) => TONE_ORDER[a.tone] - TONE_ORDER[b.tone] || a.i - b.i).map(({ i, ...x }) => x);
   }
   return { asOf, day, generatedAt: now, refreshedAt: refreshAt(asOf), people: result };
 }

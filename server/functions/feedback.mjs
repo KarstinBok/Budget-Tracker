@@ -8,7 +8,7 @@ import { createDocHandler, fail, str } from "../lib/shared-doc.mjs";
 
 export const FEEDBACK_KEY = "feedback-v1";
 const KINDS = ["problem", "idea", "other"];
-const AREAS = ["home", "expenses", "fitness", "toilet", "insurance", "japan", "settings", "other"];
+const AREAS = ["home", "expenses", "fitness", "workouts", "toilet", "insurance", "japan", "settings", "other"];
 const STATUSES = ["open", "planned", "done", "wontdo"];
 const MAX_ITEMS = 2000;
 

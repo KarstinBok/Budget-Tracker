@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, interactive-widget=resizes-content" />
+  <title>Workouts</title>
+  <meta name="description" content="Workout plans, sets and reps, timers and muscles worked." />
+  <link rel="manifest" href="/daily/manifest.webmanifest" />
+  <meta name="apple-mobile-web-app-title" content="Life Kalicc" />
+  <meta name="theme-color" content="#bc002d" />
+  <link rel="icon" type="image/png" href="/icons/favicon-64.png?v=5" />
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=5" />
+  <link rel="stylesheet" href="/style.css" />
+  <script src="/theme.js"></script>
+</head>
+<body class="daily fitness workouts">
+  <header class="topbar">
+    <div class="brand">
+      <span class="sun" aria-hidden="true"></span>
+      <div>
+        <h1>Workouts</h1>
+        <p class="muted" id="subtitle">Plans, sets and reps, and the muscles you work</p>
+      </div>
+    </div>
+    <div class="top-actions">
+      <span id="sync" class="sync" title="Sync status"><i></i><span>Connecting…</span></span>
+      <a class="btn ghost" href="/" title="All our apps" aria-label="Home">🏠</a>
+      <button id="whoBtn" class="chip" type="button" title="Change your name">👤 <span id="whoName">You</span></button>
+    </div>
+  </header>
+
+  <main>
+    <div class="seg person-filter" id="personPick" role="radiogroup" aria-label="Whose workouts"></div>
+
+    <!-- 🏋️ Workouts -->
+    <section class="panel wo-start">
+      <div>
+        <h2>🏋️ Workouts</h2>
+        <p class="muted small" id="woSummary"></p>
+      </div>
+      <button type="button" class="btn" id="startWorkout">＋ Log a workout</button>
+    </section>
+    <p class="muted small wo-draft-note" id="woDraftNote" hidden></p>
+
+    <section class="panel">
+      <h2>Choose a plan</h2>
+      <p class="muted small">Pick one, then tap ▶ Start: it takes you through one exercise at a time, with its sets and reps filled in. ☰ shows the whole list; close it any time and tap ▶ Carry on workout to pick up where you left off.</p>
+      <div class="plan-pick" id="woPlanPick" role="radiogroup" aria-label="Workout plan"></div>
+      <div class="wo-card" id="woPlan"></div>
+      <p class="muted small mb-key"><i class="mb-main"></i> main muscles <i class="mb-help"></i> also working</p>
+    </section>
+
+    <section class="panel" aria-labelledby="woCalTitle">
+      <div class="cal-head">
+        <button type="button" class="icon-btn" id="woCalPrev" aria-label="Previous month">‹</button>
+        <h2 id="woCalTitle">Calendar</h2>
+        <button type="button" class="icon-btn" id="woCalNext" aria-label="Next month">›</button>
+      </div>
+      <p class="muted small" id="woCalSummary"></p>
+      <div class="cal-grid wo-cal" id="woCalGrid"></div>
+      <p class="muted small cal-key" id="woCalKey"></p>
+      <ul class="wo-list" id="woCalDay" hidden></ul>
+    </section>
+
+    <section class="panel">
+      <h2>Recent workouts</h2>
+      <ul class="wo-list" id="woList"></ul>
+      <button type="button" class="btn ghost wo-more" id="woMore" hidden>Show more</button>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <div><h2>Your exercises</h2><p class="muted small">Your last and best set of each. Tap one to see its history.</p></div>
+      </div>
+      <ul class="items-list food-list" id="woExercises"></ul>
+    </section>
+
+    <section class="panel weigh-box">
+      <div><h2>⚖️ Your details</h2><p class="muted small" id="detailsLine"></p></div>
+      <button type="button" class="btn ghost" id="openDetails">✏️ Edit</button>
+    </section>
+  </main>
+
+  <button class="fab" type="button" data-start-workout aria-label="Log a workout">＋</button>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <!-- Log or edit a gym workout: exercises, each with sets of reps × kg -->
+  <dialog id="woDlg" class="wide-dlg">
+    <!-- ▶ Start workout: one exercise at a time, filled in by renderFocus -->
+    <section id="woFocus" class="fx" aria-label="Workout in progress"></section>
+    <form id="woForm" autocomplete="off">
+      <h2 id="woTitle">Log a workout</h2>
+      <div class="wo-live" id="woLive">
+        <button type="button" class="btn" id="woStartTimer">▶ Start workout</button>
+        <span class="wo-clock" id="woClock" hidden title="Time since you started">⏱ <b>0:00</b></span>
+      </div>
+      <div class="row">
+        <label>Date <input type="date" name="date" required /></label>
+        <label>Workout <input name="name" maxlength="60" placeholder="e.g. Legs, Push day" /></label>
+      </div>
+      <label class="wo-circuit-toggle"><input type="checkbox" name="circuit" /> <span>🔁 <b>Circuit</b>: one set of each exercise in turn, then repeat the round</span></label>
+      <p class="wo-round" id="woRound" hidden></p>
+      <div class="wo-items" id="woItems"></div>
+      <div class="wo-add-row">
+        <button type="button" class="btn ghost wo-add-ex" id="woAddEx">＋ Add exercise</button>
+        <button type="button" class="btn ghost wo-add-ex" id="woAddCardio">🏃 Treadmill / cardio</button>
+        <button type="button" class="btn ghost wo-add-ex wo-add-round" id="woAddRound" hidden>🔁 ＋ Round (one more set of each)</button>
+      </div>
+      <datalist id="woNames"></datalist>
+      <div class="row">
+        <label>Minutes (optional) <input name="minutes" inputmode="numeric" placeholder="e.g. 60" /></label>
+        <label>Calories burned <input name="kcal" inputmode="numeric" placeholder="Worked out for you" /></label>
+      </div>
+      <div class="row">
+        <label>♥ Avg heart rate <input name="hrAvg" inputmode="numeric" placeholder="from your watch" /></label>
+        <label>♥ Max heart rate <input name="hrMax" inputmode="numeric" placeholder="optional" /></label>
+      </div>
+      <p class="convert" id="woHint"></p>
+      <label>Note (optional) <input name="note" maxlength="200" placeholder="e.g. Felt strong, new gym" /></label>
+      <p class="muted small" id="woDraftHint"></p>
+      <div class="dlg-actions">
+        <div class="wo-rest" id="woRest" hidden role="timer" aria-live="off">
+          <div class="wo-rest-bar"><span></span></div>
+          <span class="wo-rest-label"><span id="woRestWhat">😮‍💨 Rest</span> <b id="woRestLeft">1:30</b></span>
+          <button type="button" class="btn ghost" data-wo-rest="-15" aria-label="15 seconds less">−15s</button>
+          <button type="button" class="btn ghost" data-wo-rest="15" aria-label="15 seconds more">+15s</button>
+          <button type="button" class="btn ghost" data-wo-rest="skip">Skip</button>
+          <p class="muted small wo-rest-why" id="woRestWhy"></p>
+          <p class="muted small wo-rest-push" id="woRestPush" hidden>🔔 <button type="button" class="link-btn" data-wo-rest="push">Turn on notifications</button> to get a heads-up 10 seconds before your rest ends when you leave the app.</p>
+        </div>
+        <button class="btn ghost danger" type="button" id="woDiscard">Discard</button>
+        <button class="btn ghost" type="button" id="woCancel">Close</button>
+        <button class="btn" type="submit" id="woSave">Save workout</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- One exercise's history -->
+  <dialog id="woHistDlg" class="wide-dlg">
+    <h2 id="woHistTitle"></h2>
+    <p class="muted small" id="woHistSub"></p>
+    <div class="wo-hist-body" id="woHistBody"></div>
+    <ul class="wo-list" id="woHistList"></ul>
+    <div class="dlg-actions"><button class="btn" type="button" id="woHistClose">Close</button></div>
+  </dialog>
+
+  <dialog id="detailsDlg">
+    <form id="detailsForm">
+      <h2>⚖️ <span id="detailsWho"></span>'s details</h2>
+      <p class="muted small">Used to work out the calories you burn. Sex and year of birth are only needed for heart rate.</p>
+      <label>Weight (kg) <input name="kg" inputmode="decimal" /></label>
+      <div class="row">
+        <label>Sex <select name="sex"><option value="">Choose</option><option value="female">Female</option><option value="male">Male</option></select></label>
+        <label>Year of birth <input name="birthYear" inputmode="numeric" placeholder="e.g. 1995" /></label>
+      </div>
+      <div class="dlg-actions">
+        <button class="btn ghost" type="button" id="detailsCancel">Cancel</button>
+        <button class="btn" type="submit">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="nameDlg">
+    <form method="dialog" id="nameForm">
+      <h2>Who's this?</h2>
+      <p class="muted">Pick who uses this phone, so what you add goes under your name.</p>
+      <input id="nameInput" maxlength="30" placeholder="Your name" required autocomplete="nickname" />
+      <div class="dlg-actions"><button class="btn" value="ok">Continue</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="codeDlg">
+    <form method="dialog" id="codeForm">
+      <h2>Passcode</h2>
+      <p class="muted">This tracker is protected. Enter the passcode.</p>
+      <input id="codeInput" type="password" required autocomplete="current-password" />
+      <div class="dlg-actions"><button class="btn" value="ok">Unlock</button></div>
+    </form>
+  </dialog>
+
+  <script src="/workouts/workouts.js" type="module"></script>
+  <script src="/notify.js" type="module"></script>
+</body>
+</html>

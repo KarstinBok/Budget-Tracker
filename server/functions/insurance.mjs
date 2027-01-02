@@ -160,4 +160,4 @@ export default createDocHandler({
   busyMessage: "The insurance list is busy, please try again.",
 });
 
-export const config = { path: "/api/insurance" };
+export const config = { module: "insurance", path: "/api/insurance" };

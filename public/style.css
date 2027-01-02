@@ -1497,8 +1497,8 @@ input.fl-search { width: 100%; }
 .hub-access a span { font-size: 1.5rem; }
 .hub-access a:hover { background: var(--accent-soft); }
 
-.hub-nav { grid-template-columns: repeat(5, 1fr); }
-.hub-nav:has(.nav-fab-slot) { grid-template-columns: repeat(2, 1fr) 64px repeat(3, 1fr); }
+.hub-nav { grid-template-columns: repeat(6, 1fr); }
+.hub-nav:has(.nav-fab-slot) { grid-template-columns: repeat(3, 1fr) 64px repeat(3, 1fr); }
 .hub-nav a[aria-current="page"] { color: var(--text); font-weight: 600; }
 .hub-nav a[aria-current="page"] span { background: var(--accent-soft); }
 
@@ -2085,3 +2085,50 @@ span.wo-ic { width: auto; }
   .fx-body { overflow: visible; }
   .fx-sheet { max-height: none; }
 }
+
+/* ---------- 🏋️ Workouts module: choosing a plan, and the muscles each exercise works ---------- */
+.plan-pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(138px, 1fr)); gap: 8px; margin: 10px 0; }
+.plan-tile { position: relative; cursor: pointer; }
+.plan-tile input { position: absolute; opacity: 0; }
+.plan-tile > span { display: grid; gap: 1px; height: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+.plan-tile input:checked + span { border-color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
+.plan-tile input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+.plan-tile b { font-size: 0.92rem; }
+.plan-tile small { color: var(--muted); font-size: 0.76rem; }
+.plan-emoji { font-size: 1.3rem; line-height: 1.3; }
+
+:root { --mb-body: #c9c7c3; --mb-rest: #aeaba6; --mb-main: #16a34a; --mb-help: #86dfa5; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --mb-body: #3a3a3d; --mb-rest: #55555a; --mb-main: #4ade80; --mb-help: #2b7a49; } }
+:root[data-theme="dark"] { --mb-body: #3a3a3d; --mb-rest: #55555a; --mb-main: #4ade80; --mb-help: #2b7a49; }
+.mb { flex: none; display: inline-flex; justify-content: center; align-items: center; gap: 1px; width: 50px; height: 56px; }
+.mb svg { display: block; height: 100%; width: auto; min-width: 0; }
+.mb-full { width: auto; height: 170px; gap: 14px; }
+.mb .mb-body { fill: var(--mb-body); }
+.mb .mb-rest { fill: var(--mb-rest); }
+.mb .mb-main { fill: var(--mb-main); }
+.mb .mb-help { fill: var(--mb-help); }
+.mb-key i { display: inline-block; width: 10px; height: 10px; margin: 0 3px 0 8px; border-radius: 3px; }
+.mb-key i.mb-main { background: var(--mb-main); margin-left: 0; }
+.mb-key i.mb-help { background: var(--mb-help); }
+.wo-card li.ex-row { align-items: center; justify-content: flex-start; }
+.wo-card li.ex-row > span:nth-child(2) { flex: 1; min-width: 0; }
+.ex-row small { display: block; color: var(--muted); font-size: 0.76rem; }
+.wo-ex-body { flex: none; }
+.wo-ex-body:empty { display: none; }
+.wo-ex-sum .mb { width: 34px; height: 38px; }
+.wo-hist-body { display: grid; justify-items: center; gap: 8px; margin: 10px 0; color: var(--muted); font-size: 0.88rem; text-align: center; }
+.wo-hist-body:empty { display: none; }
+.fx-title { display: flex; align-items: center; justify-content: center; gap: 12px; max-width: 100%; text-align: left; }
+.fx-title .mb { width: auto; height: 84px; }
+.fx-title small { color: var(--muted); font-size: 0.82rem; }
+
+/* ---------- modules (modules-client.js) ---------- */
+/* With a module missing, the bottom bar shares its width between what's left. */
+.modules-partial .app-nav { display: flex; justify-content: space-around; }
+.modules-partial .app-nav > * { flex: 1 1 0; min-width: 0; }
+.module-list { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 8px; }
+.module-list li { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; }
+.module-list li > span:nth-child(2) { flex: 1; min-width: 0; }
+.module-list small { display: block; color: var(--muted); }
+.module-list .off { opacity: 0.65; }
+.module-icon { font-size: 1.4rem; }

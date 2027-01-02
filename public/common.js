@@ -2,6 +2,8 @@
 // formatting, the toast and sync indicator, who's using the page, and a live-synced
 // document that polls its API for changes made by others.
 
+import "/modules-client.js"; // hides what this installation doesn't include
+
 const DAY_MS = 86400000;
 const POLL_MS = 3000;
 const POLL_HIDDEN_MS = 20000;

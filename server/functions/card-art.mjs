@@ -61,4 +61,4 @@ export default async (req) => {
   return json({ error: "Method not allowed" }, 405);
 };
 
-export const config = { path: "/api/card-art" };
+export const config = { module: "expenses", path: "/api/card-art" };

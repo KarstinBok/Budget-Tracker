@@ -89,4 +89,4 @@ export default async (req, context) => {
   return json({ ok: true });
 };
 
-export const config = { path: "/api/telegram" };
+export const config = { module: "food", path: "/api/telegram" };

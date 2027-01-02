@@ -599,4 +599,4 @@ export default createDocHandler({
   busyMessage: "The tracker is busy, please try again.",
 });
 
-export const config = { path: "/api/daily" };
+export const config = { module: "expenses", path: "/api/daily" };

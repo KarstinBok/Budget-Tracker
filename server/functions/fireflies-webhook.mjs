@@ -39,4 +39,4 @@ export default async (req, context) => {
   return json({ ok: true, queued: id }, 202);
 };
 
-export const config = { path: "/api/fireflies-webhook" };
+export const config = { module: "travel", path: "/api/fireflies-webhook" };

@@ -14,6 +14,7 @@ import { json, str, updateDoc, liveStore } from "../lib/shared-doc.mjs";
 import { lookupFood, lookupUsda } from "../lib/food-lookup.mjs";
 import { geminiEnabled, geminiNutrition } from "../lib/gemini.mjs";
 import { notifyChange } from "../lib/notify.mjs";
+import { hasModule, missingMessage } from "../lib/modules.mjs";
 import { FITNESS_KEY, MEALS, applyOp, defaultDoc, normalize } from "./fitness.mjs";
 import { DAILY_KEY, applyOp as applyDailyOp, defaultDoc as defaultDailyDoc, normalize as normalizeDaily } from "./daily.mjs";
 import { dayTargets, fibreGoal, fibreMissing, hrKcal, weekBalance, weekNote } from "../../public/calc.js";
@@ -34,7 +35,7 @@ Use get_food_diary to answer questions about the day, goals and what's left. Use
 
 The same connector also logs the rest of their day:
 - Weight: log_weight. Exercise: log_exercise (estimate calories burned if not given); delete_exercise to fix a mistake.
-- Gym workouts (the app's 🏋️ Workouts tab): log_workout with each exercise and its sets (reps, and kg unless bodyweight). A screenshot from a workout app works too: read every exercise and set from it. Give minutes when known so the calories count in the diary. For any workout (strength and circuits too) send the watch's average and max heart rate (hr_avg, hr_max) when known: without kcal, the calories are then worked out from heart rate, age, sex and weight. Use the same exercise names as before (get_workouts lists them) so history and best sets line up. Each exercise can have a note for its machine settings (seat height, pin, pad position); get_workouts shows the latest settings for each exercise. A treadmill (or bike, rower) is an exercise with cardio (minutes, km, kmh, incline, hr_avg, hr_max, kcal) instead of sets; if kcal isn't given, estimate it (ACSM: walking VO2 = 0.1·v + 1.8·v·grade + 3.5, running 0.2·v + 0.9·v·grade + 3.5 ml/kg/min with v in m/min; kcal = VO2·kg/1000·5·minutes) and give the workout's minutes and kcal too. A machine's resistance when unloaded goes in base_kg (kg per set stays what was added). Each exercise can also have how it felt (feel: easy = go up next time, medium = stay, hard = go down) and a comment for other notes (e.g. "watch posture"); when asked what to lift today, use the last sets, feel and notes from get_workouts. get_workouts shows recent workouts, an exercise's history and best set (e.g. "what did I squat last time?"). To fix a workout, log_workout with its id; delete_workout to remove it.
+- Gym workouts (the 🏋️ Workouts app, ${SITE}/workouts/): log_workout with each exercise and its sets (reps, and kg unless bodyweight). A screenshot from a workout app works too: read every exercise and set from it. Give minutes when known so the calories count in the diary. For any workout (strength and circuits too) send the watch's average and max heart rate (hr_avg, hr_max) when known: without kcal, the calories are then worked out from heart rate, age, sex and weight. Use the same exercise names as before (get_workouts lists them) so history and best sets line up. Each exercise can have a note for its machine settings (seat height, pin, pad position); get_workouts shows the latest settings for each exercise. A treadmill (or bike, rower) is an exercise with cardio (minutes, km, kmh, incline, hr_avg, hr_max, kcal) instead of sets; if kcal isn't given, estimate it (ACSM: walking VO2 = 0.1·v + 1.8·v·grade + 3.5, running 0.2·v + 0.9·v·grade + 3.5 ml/kg/min with v in m/min; kcal = VO2·kg/1000·5·minutes) and give the workout's minutes and kcal too. A machine's resistance when unloaded goes in base_kg (kg per set stays what was added). Each exercise can also have how it felt (feel: easy = go up next time, medium = stay, hard = go down) and a comment for other notes (e.g. "watch posture"); when asked what to lift today, use the last sets, feel and notes from get_workouts. get_workouts shows recent workouts, an exercise's history and best set (e.g. "what did I squat last time?"). To fix a workout, log_workout with its id; delete_workout to remove it.
 - Water: log_water in ml (a glass is 250 ml, a bottle 500 ml unless they say otherwise). Other drinks (coffee, tea, juice, milk, soft drinks; not alcohol) go in log_food with drink_ml, which logs the drink and counts it toward water too, so don't also log_water for them; delete_water to fix a mistake. get_food_diary shows the day's water against the goal.
 - Toilet log (${SITE}/toilet/): log_poop with the Bristol stool type 1-7 (1 hard lumps, 2 lumpy sausage, 3 cracked sausage, 4 smooth soft sausage, 5 soft blobs, 6 mushy, 7 watery). If they don't say the type, ask, or use 4 for "normal". The time defaults to now. get_toilet_log and delete_poop to read and fix.
 - Everyday expenses in SGD (${SITE}/daily/): call get_expenses first for the categories and cards, then log_expense. Personal expenses belong to one person; shared ones are split (equally unless told otherwise) and record who paid. Pick the category that fits; set the card only when they say which card or account paid. A receipt photo works too: read the total, shop and date from it. delete_expense to fix a mistake.
@@ -45,7 +46,24 @@ const GEMINI_INSTRUCTIONS = `
 
 Nutrition comes from Gemini: after step 1 (and unless find_saved_foods had the food), call gemini_nutrition with each item and your estimated grams, and use its numbers for step 2 instead of looking them up yourself. Log them exactly as Gemini gave them (source "Gemini (Google Search)" plus its source and link), even if they differ from what you'd expect; you can mention the difference. Only if gemini_nutrition fails, fall back to lookup_usda, lookup_open_food_facts and web search, and say so. If the person gives the weights or numbers themselves, use theirs.`;
 
-const instructions = () => INSTRUCTIONS + (geminiEnabled() ? GEMINI_INSTRUCTIONS : "");
+// The module (public/modules.js) each tool belongs to; tools without one (weight) come with all.
+const TOOL_MODULE = {
+  get_food_diary: "food", log_food: "food", delete_food: "food", log_exercise: "food", delete_exercise: "food",
+  log_water: "food", delete_water: "food", find_saved_foods: "food", save_food: "food",
+  lookup_usda: "food", lookup_open_food_facts: "food", gemini_nutrition: "food",
+  log_workout: "workouts", get_workouts: "workouts", delete_workout: "workouts",
+  log_poop: "toilet", get_toilet_log: "toilet", delete_poop: "toilet",
+  get_expenses: "expenses", log_expense: "expenses", delete_expense: "expenses",
+};
+// The lines of INSTRUCTIONS about one module; left out when it isn't included.
+const LINE_MODULE = [["- Gym workouts", "workouts"], ["- Water:", "food"], ["- Toilet log", "toilet"], ["- Everyday expenses", "expenses"]];
+
+function instructions() {
+  const [food, rest] = INSTRUCTIONS.split("\n\n");
+  const lines = rest.split("\n").filter((l) => hasModule(LINE_MODULE.find(([start]) => l.startsWith(start))?.[1]));
+  if (!hasModule("food")) return [`Karstin and Lilin's shared app, at ${SITE}.`, ...lines.slice(1)].join("\n").replace(/ Exercise: log_exercise[^\n]*/, "");
+  return `${food}\n\n${lines.join("\n")}${geminiEnabled() ? GEMINI_INSTRUCTIONS : ""}`;
+}
 
 // ---------------------------------------------------------------- tools
 
@@ -370,7 +388,7 @@ const GEMINI_TOOL = {
   },
 };
 
-const tools = () => (geminiEnabled() ? [...TOOLS, GEMINI_TOOL] : TOOLS);
+const tools = () => (geminiEnabled() ? [...TOOLS, GEMINI_TOOL] : TOOLS).filter((t) => hasModule(TOOL_MODULE[t.name]));
 
 // ---------------------------------------------------------------- diary helpers
 
@@ -495,7 +513,7 @@ function workouts(doc, p, { exercise, limit } = {}) {
       const best = bestSet(x.entries.flatMap((e) => e.sets));
       return { name: x.name, settings: x.entries.find((e) => e.settings)?.settings, base_kg: x.entries.find((e) => e.base_kg != null)?.base_kg, times_done: x.entries.length, last: { date: x.entries[0].date, ...(x.entries[0].cardio ? { cardio: cardioOut(x.entries[0].cardio) } : { sets: setsOut(x.entries[0].sets) }), feel: x.entries[0].feel, notes: x.entries[0].notes, workout_note: x.entries[0].workout_note }, best_set: best && setsOut([best])[0] };
     }),
-    app: `${SITE}/fitness/#workouts`,
+    app: `${SITE}/workouts/`,
   };
 }
 
@@ -621,6 +639,7 @@ async function lookup(source, run) {
 }
 
 async function callTool(name, args = {}) {
+  if (!hasModule(TOOL_MODULE[name])) throw new ToolError(missingMessage(TOOL_MODULE[name]));
   switch (name) {
     case "get_food_diary": {
       const doc = await readDoc();
@@ -695,7 +714,7 @@ async function callTool(name, args = {}) {
       const doc = await change({ op: "saveWorkout", id: old?.id, person: p, date: d, name: args.name ?? old?.name ?? "", minutes, kcal, hrAvg: hrAvg ?? "", hrMax: hrMax ?? "", note: args.note ?? old?.note ?? "", circuit: args.circuit ?? old?.circuit ?? false, items });
       const saved = old ? doc.workouts.find((w) => w.id === old.id) : doc.workouts.at(-1);
       const kcal_from = !minutes ? undefined : args.kcal != null && args.kcal !== "" ? "given" : fromHr.kcal != null ? "heart rate" : "estimate (MET 5 for weights, plus cardio)";
-      return { saved: true, workout: workoutOut(saved), kcal_from, ...(fromHr.missing ? { note: `Set ${p}'s ${fromHr.missing} in the app's Goals to work out calories from heart rate.` } : {}), day: minutes ? diary(doc, p, d) : undefined, app: `${SITE}/fitness/#workouts` };
+      return { saved: true, workout: workoutOut(saved), kcal_from, ...(fromHr.missing ? { note: `Set ${p}'s ${fromHr.missing} in the app's Goals to work out calories from heart rate.` } : {}), day: minutes ? diary(doc, p, d) : undefined, app: `${SITE}/workouts/` };
     }
     case "get_workouts": {
       const doc = await readDoc();

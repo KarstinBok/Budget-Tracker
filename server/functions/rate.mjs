@@ -69,4 +69,4 @@ export default async () => {
   return json({ error: "No exchange rate available right now" }, 503);
 };
 
-export const config = { path: "/api/rate" };
+export const config = { module: "travel", path: "/api/rate" };

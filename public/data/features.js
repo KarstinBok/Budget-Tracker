@@ -27,7 +27,7 @@ export const CATEGORIES = [
 export default {
   "app": "Life Kalicc",
   "version": "1.0.0",
-  "lastUpdated": "2027-01-01",
+  "lastUpdated": "2027-01-02",
   "stack": {
     "framework": "Static HTML + vanilla JavaScript ES modules (no front-end build)",
     "language": "JavaScript (ES modules); Java for the Android wrapper",
@@ -129,17 +129,19 @@ export default {
     },
     {
       "id": "page-fitness",
-      "name": "Food & fitness page",
+      "name": "Food & weight page",
       "category": "Frontend — Pages & Navigation",
-      "description": "/fitness/: a calorie and macro diary per person with 📒 Diary, 🏋️ Workouts and 📈 Progress tabs (#diary, #workouts, #progress). The 🎯 Goals dialog opens from Settings.",
+      "description": "/fitness/: a calorie and macro diary per person with 📒 Diary and 📈 Progress tabs (#diary, #progress). The 🎯 Goals dialog opens from Settings.",
       "audience": "user",
       "status": "live",
       "layer": "frontend",
       "files": [
         "public/fitness/index.html",
-        "public/fitness/fitness.js"
+        "public/fitness/fitness.js",
+        "public/fitness/helpers.js"
       ],
-      "addedOn": "2026-11-07"
+      "addedOn": "2026-11-07",
+      "notes": "Workouts moved to /workouts/ on 2027-01-02; /fitness/#workouts goes there."
     },
     {
       "id": "page-home",
@@ -260,6 +262,20 @@ export default {
       "addedOn": "2026-10-25"
     },
     {
+      "id": "page-workouts",
+      "name": "Workouts page",
+      "category": "Frontend — Pages & Navigation",
+      "description": "/workouts/: the workouts module. Choose a plan or log a session, workout calendar, recent workouts, your exercises with best sets, and ⚖️ Your details (weight, sex, year of birth) for calories burned. Works without the food module.",
+      "audience": "user",
+      "status": "live",
+      "layer": "frontend",
+      "files": [
+        "public/workouts/workouts.js",
+        "public/workouts/index.html"
+      ],
+      "addedOn": "2027-01-02"
+    },
+    {
       "id": "ui-quick-add",
       "name": "＋ Quick add pills",
       "category": "Frontend — UI & Interactions",
@@ -335,8 +351,8 @@ export default {
       "status": "live",
       "layer": "fullstack",
       "files": [
-        "public/fitness/fitness.js",
-        "public/fitness/index.html",
+        "public/workouts/workouts.js",
+        "public/workouts/index.html",
         "server/functions/fitness.mjs"
       ],
       "addedOn": "2026-12-04"
@@ -374,14 +390,16 @@ export default {
     },
     {
       "id": "fitness-workout-plans",
-      "name": "📋 Ready-made workout plans",
+      "name": "📋 Workout plans to choose from",
       "category": "Frontend — UI & Interactions",
-      "description": "Start a plan (starting with Glutes & Legs) to fill in its exercises, sets and target reps as the workout in progress.",
+      "description": "Choose one of 8 ready-made plans (Glutes & Legs, Full Body at Home, Abs & Core, Full Body Gym, Push, Pull, Leg Day, Incline Walk & Core) on tiles; the choice is remembered per person on the phone. ▶ Start fills in its exercises, sets and targets as the workout in progress, with your own machine settings from last time.",
       "audience": "user",
       "status": "live",
       "layer": "frontend",
       "files": [
-        "public/fitness/fitness.js"
+        "public/workouts/plans.js",
+        "public/workouts/workouts.js",
+        "public/workouts/index.html"
       ],
       "addedOn": "2026-12-11"
     },
@@ -895,7 +913,8 @@ export default {
       "status": "live",
       "layer": "frontend",
       "files": [
-        "public/fitness/fitness.js"
+        "public/workouts/workouts.js",
+        "public/workouts/index.html"
       ],
       "addedOn": "2026-12-07",
       "notes": "Recommended rest 2026-12-09; hold timer and circuit 2026-12-10. The full-screen focus view replaced the One at a time list on 2027-01-01."
@@ -913,6 +932,21 @@ export default {
         "server/functions/insurance.mjs"
       ],
       "addedOn": "2026-11-09"
+    },
+    {
+      "id": "settings-modules",
+      "name": "Modules list",
+      "category": "Frontend — UI & Interactions",
+      "description": "🧩 In Settings, every module with what it does and whether this installation includes it. Opening a page of a missing module lands here.",
+      "audience": "user",
+      "status": "live",
+      "layer": "frontend",
+      "files": [
+        "public/settings/index.html",
+        "public/settings/settings.js",
+        "public/modules-client.js"
+      ],
+      "addedOn": "2027-01-02"
     },
     {
       "id": "daily-months",
@@ -942,6 +976,21 @@ export default {
       ],
       "addedOn": "2026-12-13",
       "notes": "Spreadsheet months are stored in the daily doc's history (importHistory) and month-end bank balances from statements in balances (setBank); savings and investment plan premiums the spreadsheet kept in Fixed are stored as plans and counted as saved."
+    },
+    {
+      "id": "workout-muscles",
+      "name": "Muscles worked figure",
+      "category": "Frontend — UI & Interactions",
+      "description": "A mini front/back body beside each exercise (plans, recent workouts, your exercises, the workout form, the focus view and an exercise's history) with its main muscles bright and helping muscles pale, worked out from the exercise's name. Names it does not recognise show no figure.",
+      "audience": "user",
+      "status": "live",
+      "layer": "frontend",
+      "files": [
+        "public/workouts/muscles.js",
+        "public/workouts/workouts.js",
+        "public/workouts/index.html"
+      ],
+      "addedOn": "2027-01-02"
     },
     {
       "id": "ui-no-zoom",
@@ -1154,7 +1203,8 @@ export default {
       "status": "live",
       "layer": "fullstack",
       "files": [
-        "public/fitness/fitness.js",
+        "public/workouts/workouts.js",
+        "public/workouts/index.html",
         "server/functions/fitness.mjs"
       ],
       "addedOn": "2026-12-07"
@@ -1359,12 +1409,13 @@ export default {
       "id": "fitness-workout-calendar",
       "name": "Workout calendar",
       "category": "Frontend — UI & Interactions",
-      "description": "📅 On the Workouts screen, a month calendar where each day shows the kinds of exercise done instead of a tick, as drawn icons (public/icons/workout/: upper body, glutes & legs, abs & core, run, walk / treadmill, cycling, rowing, swim, yoga, racket sports, ball games, climbing), worked out from each exercise's name and cardio speed, each kind in its own colour; diary exercise that isn't a workout (e.g. from Strava) counts too. Tap a day for its workouts.",
+      "description": "📅 On the Workouts page, a month calendar where each day shows the kinds of exercise done instead of a tick, as drawn icons (public/icons/workout/: upper body, glutes & legs, abs & core, run, walk / treadmill, cycling, rowing, swim, yoga, racket sports, ball games, climbing), worked out from each exercise's name and cardio speed, each kind in its own colour; diary exercise that isn't a workout (e.g. from Strava) counts too. Tap a day for its workouts.",
       "audience": "user",
       "status": "live",
       "layer": "frontend",
       "files": [
-        "public/fitness/fitness.js",
+        "public/workouts/workouts.js",
+        "public/workouts/index.html",
         "public/calc.js",
         "public/icons/workout/upper.png"
       ],
@@ -1379,9 +1430,9 @@ export default {
       "status": "live",
       "layer": "fullstack",
       "files": [
+        "public/workouts/workouts.js",
+        "public/workouts/index.html",
         "public/calc.js",
-        "public/fitness/fitness.js",
-        "public/fitness/index.html",
         "server/functions/fitness.mjs",
         "server/functions/mcp.mjs"
       ],
@@ -1396,7 +1447,8 @@ export default {
       "status": "live",
       "layer": "fullstack",
       "files": [
-        "public/fitness/fitness.js",
+        "public/workouts/workouts.js",
+        "public/workouts/index.html",
         "server/functions/fitness.mjs",
         "server/lib/shared-doc.mjs"
       ],
@@ -1907,6 +1959,27 @@ export default {
         "FIREFLIES_API_KEY"
       ],
       "addedOn": "2026-10-25"
+    },
+    {
+      "id": "modules",
+      "name": "Modules",
+      "category": "Backend — API & Server Logic",
+      "description": "The app is split into modules (expenses, food, workouts, toilet, insurance, travel). The MODULES setting on the Worker says which an installation has (\"all\" or a list). Links and pages of missing modules are hidden; their API routes, operations and connector tools are refused by the server. GET /api/modules lists the included ones. No buying or payment yet: the setting is changed by hand.",
+      "audience": "admin",
+      "status": "live",
+      "layer": "fullstack",
+      "files": [
+        "public/modules.js",
+        "public/modules-client.js",
+        "server/lib/modules.mjs",
+        "server/functions/modules.mjs",
+        "server/worker.mjs",
+        "wrangler.jsonc"
+      ],
+      "addedOn": "2027-01-02",
+      "envVars": [
+        "MODULES"
+      ]
     },
     {
       "id": "logic-pasted-notes",
@@ -3428,6 +3501,22 @@ export default {
     }
   ],
   "changelog": [
+    {
+      "date": "2027-01-02",
+      "summary": "🧩 Modules: the app is split into modules that can be included or left out per installation (MODULES setting), listed in Settings."
+    },
+    {
+      "date": "2027-01-02",
+      "summary": "🏋️ Workouts is its own module and page (/workouts/), out of Food & fitness, which is now Food & weight. It is in the bottom bars and quick add; the Overview's bottom bar no longer repeats 🏠 Home, which is at its top left."
+    },
+    {
+      "date": "2027-01-02",
+      "summary": "📋 Workouts: choose from 8 workout plans; the choice is remembered."
+    },
+    {
+      "date": "2027-01-02",
+      "summary": "💪 Workouts: a mini body figure beside each exercise shows the muscles it works."
+    },
     {
       "date": "2027-01-01",
       "summary": "🎯 Workouts: ▶ Start workout opens a full-screen view of the exercise (or circuit round) you're on, with a ring for sets and rest and what's next."

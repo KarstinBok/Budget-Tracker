@@ -1,6 +1,6 @@
 # Life Kalicc
 
-Karstin and Lilin's shared apps (expenses, food & fitness, toilet log, insurance, Japan trip
+Karstin and Lilin's shared apps (expenses, food & weight, workouts, toilet log, insurance, Japan trip
 budget and journal). Static front end in `public/` (plain HTML, CSS and ES modules, no build
 step), served by a Cloudflare Worker (`server/worker.mjs`, `wrangler.jsonc`) with API handlers
 in `server/functions/`, data in Cloudflare R2 (`server/lib/store.mjs`). Pushes to `main` deploy
@@ -10,6 +10,8 @@ through `.github/workflows/cloudflare.yml`. See README.md.
 - Workers Free plan: 10 ms of CPU per request. Avoid extra `JSON.stringify`/`JSON.parse` of the
   big documents (daily, fitness) in a request; there are no background functions (see
   `server/lib/keep-going.mjs`, the cron jobs in `server/worker.mjs` and the rest-timer alarm).
+- The app is split into modules (`public/modules.js`): what an installation has is `MODULES` in
+  `wrangler.jsonc`. A new page or API belongs to one; follow the steps at the top of that file.
 - There are no tests, linter or type checker; check changes in the browser.
 
 ## Feature Log

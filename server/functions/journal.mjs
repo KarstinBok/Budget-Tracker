@@ -132,4 +132,4 @@ export default createDocHandler({
   busyMessage: "The journal is busy, please try again.",
 });
 
-export const config = { path: "/api/journal" };
+export const config = { module: "travel", path: "/api/journal" };

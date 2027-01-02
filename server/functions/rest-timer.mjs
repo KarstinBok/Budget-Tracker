@@ -51,8 +51,8 @@ export async function sendRestAlert(endpoint, id) {
   await pushTo(endpoint, {
     title: alert.title || "⏱ 10 seconds left",
     body: alert.text || "Rest is nearly over. Get ready for your next set!",
-    url: "/fitness/#workouts", tag: "rest-timer", renotify: true,
+    url: "/workouts/", tag: "rest-timer", renotify: true,
   });
 }
 
-export const config = { path: "/api/rest-timer" };
+export const config = { module: "workouts", path: "/api/rest-timer" };

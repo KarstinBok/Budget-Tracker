@@ -3,7 +3,8 @@
 // see "assets" in wrangler.jsonc.
 //
 // Each handler in server/functions/ exports `default (req, context) => Response` and
-// `config.path`, e.g. "/api/trip" or "/mcp/:key"; the routes below are built from those.
+// `config.path`, e.g. "/api/trip" or "/mcp/:key"; the routes below are built from those. With
+// `config.module` (an id or a list, public/modules.js) it only answers when one is included.
 
 import * as backups from "./functions/backups.mjs";
 import * as cardArt from "./functions/card-art.mjs";
@@ -18,6 +19,7 @@ import * as insights from "./functions/insights.mjs";
 import * as insurance from "./functions/insurance.mjs";
 import * as journal from "./functions/journal.mjs";
 import * as mcp from "./functions/mcp.mjs";
+import * as modules from "./functions/modules.mjs";
 import * as notifications from "./functions/notifications.mjs";
 import * as rate from "./functions/rate.mjs";
 import * as restTimer from "./functions/rest-timer.mjs";
@@ -28,16 +30,19 @@ import migrate from "./functions/migrate.mjs";
 import { snapshotAll } from "./lib/backups.mjs";
 import { firefliesConfigured, processPending } from "./lib/fireflies.mjs";
 import { refreshInsights } from "./lib/insights.mjs";
+import { hasModule, missingMessage } from "./lib/modules.mjs";
+import { json } from "./lib/shared-doc.mjs";
 
 export { RestTimer } from "./lib/rest-timer-alarm.mjs";
 
 const handlers = [backups, cardArt, categorize, daily, feedbackPhoto, feedback, firefliesSync, firefliesWebhook,
-  fitness, insights, insurance, journal, mcp, notifications, rate, restTimer, strava, telegram, trip];
+  fitness, insights, insurance, journal, mcp, modules, notifications, rate, restTimer, strava, telegram, trip];
 
 // "/mcp/:key" -> /^\/mcp\/(?<key>[^/]+)\/?$/ (config.path can also be a list of paths)
 const routes = handlers.flatMap((mod) => [mod.config.path].flat().map((path) => ({
   pattern: new RegExp(`^${path.replace(/:(\w+)/g, "(?<$1>[^/]+)")}/?$`),
   handle: mod.default,
+  module: mod.config.module,
 })));
 routes.push({ pattern: /^\/api\/migrate\/?$/, handle: migrate });
 
@@ -47,9 +52,10 @@ const INSIGHTS_CRON = "0 23 * * *"; // 7 am Singapore time
 export default {
   async fetch(req, env, ctx) {
     const { pathname } = new URL(req.url);
-    for (const { pattern, handle } of routes) {
+    for (const { pattern, handle, module } of routes) {
       const m = pattern.exec(pathname);
       if (!m) continue;
+      if (!hasModule(module)) return json({ error: missingMessage(module) }, 403);
       try {
         return await handle(req, { params: m.groups ?? {}, waitUntil: (p) => ctx.waitUntil(p) });
       } catch (err) {
@@ -71,7 +77,7 @@ export default {
     } else if (event.cron === INSIGHTS_CRON) {
       const snap = await refreshInsights();
       console.log(`Insights for ${snap.day} built for ${Object.keys(snap.people).join(", ")}`);
-    } else if (firefliesConfigured()) {
+    } else if (firefliesConfigured() && hasModule("travel")) {
       await processPending({ timeLimit: 10 * 60_000 });
     }
   },

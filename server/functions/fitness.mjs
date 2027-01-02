@@ -14,6 +14,7 @@
 
 import { randomUUID } from "node:crypto";
 import { createDocHandler, fail, str } from "../lib/shared-doc.mjs";
+import { hasModule, missingMessage } from "../lib/modules.mjs";
 
 export const FITNESS_KEY = "fitness-v1";
 export const MEALS = ["breakfast", "lunch", "snacks", "dinner"];
@@ -535,13 +536,26 @@ export function applyOp(doc, body, by) {
   }
 }
 
+// The food, workouts and toilet modules share this document, so a workout's calories reach the
+// diary. Each operation needs its own module; the rest (weight, goals) come with any of them.
+const OP_MODULE = {
+  ...Object.fromEntries(["addFoods", "updateFood", "deleteFood", "addExercise", "updateExercise", "deleteExercise", "addWater", "deleteWater",
+    "addWaterCup", "removeWaterCup", "addFavourite", "removeFavourite", "hideRecent", "saveLibraryFood", "deleteLibraryFood"].map((op) => [op, "food"])),
+  saveWorkout: "workouts", saveWorkoutDraft: "workouts", deleteWorkout: "workouts",
+  addBowel: "toilet", deleteBowel: "toilet",
+};
+
 export default createDocHandler({
   key: FITNESS_KEY,
   defaultDoc,
   normalize,
-  applyOp,
+  applyOp(doc, body, by) {
+    const need = Object.hasOwn(OP_MODULE, body.op) ? OP_MODULE[body.op] : null;
+    if (!hasModule(need)) fail(missingMessage(need), 403);
+    return applyOp(doc, body, by);
+  },
   busyMessage: "The diary is busy, please try again.",
   quietOps: ["saveWorkoutDraft"],
 });
 
-export const config = { path: "/api/fitness" };
+export const config = { module: ["food", "workouts", "toilet"], path: "/api/fitness" };

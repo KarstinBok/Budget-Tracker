@@ -79,4 +79,4 @@ export default async (req, context) => {
   return json({ error: "Not found" }, 404);
 };
 
-export const config = { path: ["/api/strava/connect", "/api/strava/callback", "/api/strava/sync", "/api/strava/disconnect", "/api/strava/webhook"] };
+export const config = { module: "food", path: ["/api/strava/connect", "/api/strava/callback", "/api/strava/sync", "/api/strava/disconnect", "/api/strava/webhook"] };

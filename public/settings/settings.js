@@ -1,7 +1,8 @@
 // ⚙️ Settings (/settings/): who's using this phone, light or dark mode, feedback and the app
-// map. The 🧩 feature log is in feature-log.js.
+// map. The 📜 feature log is in feature-log.js.
 
 import { $, esc, myName, setMyName, personOf, toast, fetchJson, postJson, timeAgo } from "/common.js";
+import { moduleList } from "/modules-client.js";
 
 const PEOPLE = ["Karstin", "Lilin"];
 
@@ -21,6 +22,12 @@ $("#themePick").addEventListener("change", (e) => window.appTheme?.set(e.target.
 
 renderWho();
 
+// 🧩 What this installation includes (MODULES on the Worker, public/modules.js).
+$("#moduleList").innerHTML = moduleList().sort((a, b) => b.included - a.included).map((m) => `<li class="${m.included ? "" : "off"}">
+    <span class="module-icon" aria-hidden="true">${m.icon}</span><span><b>${esc(m.name)}</b><small>${esc(m.about)}</small></span>
+    ${m.included ? `<a class="btn ghost small-btn" href="${m.href}">Open</a>` : `<span class="hub-tag">Not included</span>`}</li>`).join("");
+if (location.hash === "#modules") $("#modules").scrollIntoView();
+
 // The message from the 🎯 Goals dialog just used ("Goals saved").
 try {
   const msg = sessionStorage.getItem("home.toast");
@@ -30,7 +37,7 @@ try {
 // ---------------------------------------------------------------- 💬 feedback
 
 const KIND = { problem: "🐞 Problem", idea: "💡 Idea", other: "💬 Other" };
-const AREA = { home: "🏠 Home", expenses: "💸 Expenses", fitness: "🍔 Food & fitness", toilet: "🚽 Toilet log", insurance: "🛡️ Insurance", japan: "🗾 Japan trip", settings: "⚙️ Settings", other: "Other" };
+const AREA = { home: "🏠 Home", expenses: "💸 Expenses", fitness: "🍔 Food & weight", workouts: "🏋️ Workouts", toilet: "🚽 Toilet log", insurance: "🛡️ Insurance", japan: "🗾 Japan trip", settings: "⚙️ Settings", other: "Other" };
 const STATUS = { open: "Open", planned: "Planned", done: "✅ Done", wontdo: "Won't do" };
 let feedback = [];
 

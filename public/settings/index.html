@@ -44,7 +44,13 @@
       <p class="muted small">Auto follows your phone's setting.</p>
     </section>
 
-    <section class="panel">
+    <section class="panel" id="modules">
+      <h2>🧩 Modules</h2>
+      <p class="muted small">The parts of the app you have. Each one works on its own, and more can be added later.</p>
+      <ul class="module-list" id="moduleList"></ul>
+    </section>
+
+    <section class="panel" data-module="food">
       <h2>🎯 Goals</h2>
       <p class="muted small">Your weight goal, daily calories, macros and water, for the person picked above.</p>
       <a class="btn ghost" href="/fitness/?add=goals&amp;from=settings">🎯 Edit goals</a>
@@ -61,7 +67,7 @@
         </div>
         <label class="field">Which part
           <select name="area">
-            <option value="home">🏠 Home</option><option value="expenses">💸 Expenses</option><option value="fitness">🍔 Food &amp; fitness</option>
+            <option value="home">🏠 Home</option><option value="expenses">💸 Expenses</option><option value="fitness">🍔 Food &amp; weight</option><option value="workouts">🏋️ Workouts</option>
             <option value="toilet">🚽 Toilet log</option><option value="insurance">🛡️ Insurance</option><option value="japan">🗾 Japan trip</option>
             <option value="settings">⚙️ Settings</option><option value="other">Other</option>
           </select>
@@ -87,7 +93,7 @@
       <ul class="flow-map">
         <li class="fm-root"><span class="fm-node">🏠 Home</span><small>Opens when you start the app</small>
           <ul>
-            <li><span class="fm-node">💸 Expenses</span><small>Home → bottom bar</small>
+            <li data-module="expenses"><span class="fm-node">💸 Expenses</span><small>Home → bottom bar</small>
               <ul>
                 <li><span class="fm-leaf">👤 Personal · 🤝 Shared</span><small>tabs at the top</small></li>
                 <li><span class="fm-leaf">🧾 Spending</span><small>bottom bar: day-by-day list</small></li>
@@ -97,27 +103,34 @@
                 <li><span class="fm-leaf">＋ Add expense / 💰 income</span><small>round ＋ button, then Expense or Income at the top</small></li>
               </ul>
             </li>
-            <li><span class="fm-node">🍔 Food &amp; fitness</span><small>Home → bottom bar</small>
+            <li data-module="food"><span class="fm-node">🍔 Food &amp; weight</span><small>Home → bottom bar</small>
               <ul>
                 <li><span class="fm-leaf">📒 Diary</span><small>tab: meals, exercise, weight</small></li>
                 <li><span class="fm-leaf">📈 Progress</span><small>tab: calendar, weight and calorie charts</small></li>
                 <li><span class="fm-leaf">＋ Add food</span><small>round ＋ button (or ＋ under a meal)</small></li>
               </ul>
             </li>
-            <li><span class="fm-node">🚽 Toilet log</span><small>Home → bottom bar</small>
+            <li data-module="workouts"><span class="fm-node">🏋️ Workouts</span><small>Home → bottom bar</small>
+              <ul>
+                <li><span class="fm-leaf">📋 Choose a plan</span><small>pick one, then ▶ Start</small></li>
+                <li><span class="fm-leaf">📅 Calendar · recent workouts · your exercises</span><small>further down</small></li>
+                <li><span class="fm-leaf">＋ Log a workout</span><small>round ＋ button</small></li>
+              </ul>
+            </li>
+            <li data-module="toilet"><span class="fm-node">🚽 Toilet log</span><small>Home → bottom bar</small>
               <ul><li><span class="fm-leaf">＋ Log a poop</span><small>round ＋ button</small></li></ul>
             </li>
-            <li><span class="fm-node">🛡️ Insurance</span><small>Home → bottom bar</small>
+            <li data-module="insurance"><span class="fm-node">🛡️ Insurance</span><small>Home → bottom bar</small>
               <ul><li><span class="fm-leaf">＋ Add plan</span><small>round ＋ button; tap a plan to edit</small></li></ul>
             </li>
-            <li><span class="fm-node">🗾 Japan trip</span><small>Home → bottom bar</small>
+            <li data-module="travel"><span class="fm-node">🗾 Japan trip</span><small>Home → bottom bar</small>
               <ul>
                 <li><span class="fm-leaf">📒 Journal</span><small>button at the top</small></li>
                 <li><span class="fm-leaf">⚙️ Trip settings</span><small>button at the top</small></li>
               </ul>
             </li>
             <li><span class="fm-node">✨ What's new</span><small>Home → ✨ at the top right: the latest features, each with a ▶ walkthrough on the real screens</small></li>
-            <li><span class="fm-node">⚙️ Settings</span><small>Home → bottom bar (this page): who's using the phone, appearance, 🎯 goals, 💬 feedback, 🧩 feature log</small></li>
+            <li><span class="fm-node">⚙️ Settings</span><small>Home → bottom bar (this page): who's using the phone, appearance, 🎯 goals, 🧩 modules, 💬 feedback, 📜 feature log</small></li>
           </ul>
         </li>
       </ul>
@@ -125,7 +138,7 @@
     </section>
 
     <section class="panel feature-log" aria-labelledby="flTitle">
-      <h2 id="flTitle">🧩 Feature log</h2>
+      <h2 id="flTitle">📜 Feature log</h2>
       <p class="muted small" id="flMeta"></p>
       <p class="muted small">Everything the app does, from the buttons you see to the servers behind them. Tap a category to open it.</p>
       <input id="flSearch" class="search fl-search" type="search" placeholder="Search features" aria-label="Search features" autocomplete="off" />

@@ -1,5 +1,5 @@
 # Life Kalicc — Feature Log
-Version 1.0.0 · Last updated 2027-01-01 · 220 features
+Version 1.0.0 · Last updated 2027-01-02 · 224 features
 
 <!-- Generated from public/data/features.js by `npm run features:md`. Don't edit by hand. -->
 
@@ -18,11 +18,11 @@ Version 1.0.0 · Last updated 2027-01-01 · 220 features
 ## Summary
 | Category | Count | Live | Partial/Planned |
 |---|---|---|---|
-| Frontend — Pages & Navigation | 15 | 15 | 0 |
-| Frontend — UI & Interactions | 79 | 79 | 0 |
+| Frontend — Pages & Navigation | 16 | 16 | 0 |
+| Frontend — UI & Interactions | 81 | 81 | 0 |
 | Frontend — State & Client Storage | 6 | 6 | 0 |
 | Authentication & Authorisation | 3 | 3 | 0 |
-| Backend — API & Server Logic | 27 | 27 | 0 |
+| Backend — API & Server Logic | 28 | 28 | 0 |
 | Backend — MCP / Agent Tools | 23 | 23 | 0 |
 | Data & Database | 6 | 6 | 0 |
 | Integrations & Third-party Services | 5 | 5 | 0 |
@@ -36,7 +36,7 @@ Version 1.0.0 · Last updated 2027-01-01 · 220 features
 | Infrastructure & Deployment | 10 | 9 | 1 |
 | Developer Tooling & Testing | 3 | 3 | 0 |
 | Planned / Partial | 4 | 0 | 4 |
-| **Total** | **220** | **215** | **5** |
+| **Total** | **224** | **219** | **5** |
 
 ## Frontend — Pages & Navigation
 - **✨ What's new** (`live`, user, frontend) — /new/: the latest features, newest first, each with a screenshot or a ▶ walkthrough, filter chips per app and Mark all as read. The ✨ button on Home and Overview shows a dot until they've been seen.
@@ -51,8 +51,8 @@ Version 1.0.0 · Last updated 2027-01-01 · 220 features
   Files: `public/category/index.html`, `public/category/category.js`, `public/life.js` · Added: 2026-12-09
 - **Everyday expenses page** (`live`, user, frontend) — /daily/: day-to-day SGD spending with 👤 Personal and 🤝 Shared screens (#personal, #shared) and a bottom bar of views: 🧾 Spending, 💰 Income, 📊 Overview, 📈 Invest and 💳 Cards, plus ⚙️ Settings.
   Files: `public/daily/index.html`, `public/daily/daily.js` · Added: 2026-11-06
-- **Food & fitness page** (`live`, user, frontend) — /fitness/: a calorie and macro diary per person with 📒 Diary, 🏋️ Workouts and 📈 Progress tabs (#diary, #workouts, #progress). The 🎯 Goals dialog opens from Settings.
-  Files: `public/fitness/index.html`, `public/fitness/fitness.js` · Added: 2026-11-07
+- **Food & weight page** (`live`, user, frontend) — /fitness/: a calorie and macro diary per person with 📒 Diary and 📈 Progress tabs (#diary, #progress). The 🎯 Goals dialog opens from Settings. _Note: Workouts moved to /workouts/ on 2027-01-02; /fitness/#workouts goes there._
+  Files: `public/fitness/index.html`, `public/fitness/fitness.js`, `public/fitness/helpers.js` · Added: 2026-11-07
 - **Home page by category** (`live`, user, frontend) — /home/: our life by category (Finances, Insurance, Health & fitness, Travels, Big events, Yearly, Personal, Interests) with ✨ daily insights, ＋ quick add, 📅 Upcoming, ⚠️ Needs attention, 📈 Our progress and ⭐ Quick access. Reached from 🏠 on the Overview. _Note: Until 2026-12-09 the home page was the day-to-day dashboard, now 📊 Overview._
   Files: `public/home/index.html`, `public/hub.js`, `public/life.js` · Added: 2026-12-09
 - **Insurance page** (`live`, user, frontend) — /insurance/: Karstin and Lilin's insurance plans, what they cost, when they're due and what they cover.
@@ -69,6 +69,8 @@ Version 1.0.0 · Last updated 2027-01-01 · 220 features
   Files: `public/toilet/index.html`, `public/toilet/toilet.js` · Added: 2026-11-09
 - **Trip journal page** (`live`, user, frontend) — /journal.html: write-ups of what happened on the trip with lessons learned, linked from the Japan page (📒 Journal).
   Files: `public/journal.html`, `public/journal.js` · Added: 2026-10-25
+- **Workouts page** (`live`, user, frontend) — /workouts/: the workouts module. Choose a plan or log a session, workout calendar, recent workouts, your exercises with best sets, and ⚖️ Your details (weight, sex, year of birth) for calories burned. Works without the food module.
+  Files: `public/workouts/workouts.js`, `public/workouts/index.html` · Added: 2027-01-02
 
 ## Frontend — UI & Interactions
 - **＋ Quick add pills** (`live`, user, frontend) — The round ＋ in the bottom bar of Home, Overview and Expenses fans out pill buttons: Expense (with a Shared switch), Food, Food photo (opens Claude), Weight, Exercise, Income, Record a payment and Poop. _Note: Fan-out pills since 2026-12-10._
@@ -80,13 +82,13 @@ Version 1.0.0 · Last updated 2027-01-01 · 220 features
 - **✨ Daily insights** (`live`, user, frontend) — At the top of Home, plain-language notes about yesterday for the phone's person (tab for the other): spending against the usual day and its biggest category, this month's pace, calories against goal with a streak, weight change, water and exercise.
   Files: `public/insights.js`, `public/home/index.html` · Added: 2026-12-10
 - **🏋️ Gym workouts** (`live`, user, fullstack) — A gym log per person: name a workout and add exercises with sets of kg × reps (bodyweight allowed); last time's sets in grey with Same as last time while a card is empty, best sets, repeat or edit past workouts, a note for machine settings and resistance unloaded, how it felt (Easy/Medium/Hard) and notes. A finished exercise folds down to one line (name, sets and how it felt; the feel buttons stay until one is picked) and opens again with a tap.
-  Files: `public/fitness/fitness.js`, `public/fitness/index.html`, `server/functions/fitness.mjs` · Added: 2026-12-04
+  Files: `public/workouts/workouts.js`, `public/workouts/index.html`, `server/functions/fitness.mjs` · Added: 2026-12-04
 - **💧 Water** (`live`, user, fullstack) — Log drinks against a daily water goal (2,000 ml unless set in Goals) with a bar for the day; save your own one-tap amounts as buttons (up to 12 each) and delete drinks. 🥤 Add a drink (also a Quick add pill) logs coffee, tea, juice… to the food diary with its calories and counts its ml toward water; recent drinks are one tap, and a drink's water can be changed when editing it. _Note: Custom buttons since 2026-12-07. Drinks count as water since 2026-12-16._
   Files: `public/fitness/fitness.js`, `public/fitness/index.html`, `server/functions/fitness.mjs` · Added: 2026-12-03
 - **📈 Investment tracker** (`live`, user, fullstack) — Money put into investments, savings and paying off debt, by kind (stocks & ETFs, robo-advisor, fixed deposit/T-bills/SSB, CPF/SRS, crypto, …), where and whose; it all counts toward the 🌱 long-term goal.
   Files: `public/daily/daily.js`, `public/daily/index.html`, `server/functions/daily.mjs` · Added: 2026-12-08
-- **📋 Ready-made workout plans** (`live`, user, frontend) — Start a plan (starting with Glutes & Legs) to fill in its exercises, sets and target reps as the workout in progress.
-  Files: `public/fitness/fitness.js` · Added: 2026-12-11
+- **📋 Workout plans to choose from** (`live`, user, frontend) — Choose one of 8 ready-made plans (Glutes & Legs, Full Body at Home, Abs & Core, Full Body Gym, Push, Pull, Leg Day, Incline Walk & Core) on tiles; the choice is remembered per person on the phone. ▶ Start fills in its exercises, sets and targets as the workout in progress, with your own machine settings from last time.
+  Files: `public/workouts/plans.js`, `public/workouts/workouts.js`, `public/workouts/index.html` · Added: 2026-12-11
 - **Add / edit / delete an expense** (`live`, user, fullstack) — Dialog with category buttons, an amount that accepts forms like "$12.5" or "S$ 12", date, note and Paid with. Tapping an expense edits or deletes it. The last category used is preselected.
   Files: `public/daily/daily.js`, `public/daily/index.html`, `server/functions/daily.mjs` · Added: 2026-11-06
 - **Add food** (`live`, user, frontend) — 🕒 Recent, 📖 Recipes and ✏️ Manual tabs. Every food is kept per 100 g (or 100 ml): tap it, enter the grams eaten (or the pieces, for crackers in a pack and other foods eaten by the piece) and its calories, protein, carbs and fat are worked out; ＋ logs the same amount as last time. Manual takes numbers per 100 g or for the amount eaten. It logs to the meal that fits the time of day and the dialog stays open. _Note: One-tap logging without a Log food button since 2026-11-10; amounts worked out per 100 g since 2026-12-22 (public/fitness/per100.js). Foods logged without a weight go by portion until one is entered. By the piece since 2026-12-22: a piece's weight (pieceG) comes from the amount first logged, e.g. "1 pack (7 pieces)" of 31 g, or from the pieces counted in that portion once._
@@ -158,13 +160,17 @@ Version 1.0.0 · Last updated 2027-01-01 · 220 features
 - **Live / saving / offline indicator** (`live`, user, frontend) — A badge showing Live, Saving…, Reconnecting…, Offline or Not saved for the synced document.
   Files: `public/common.js` · Added: 2026-10-24
 - **Live workout and timers** (`live`, user, frontend) — A workout timer, ✓ per set, a rest timer with recommended rest (longer for heavy compound sets), a ▶ hold timer for planks, and 🔁 circuit mode (a set of each exercise per round). ▶ Start workout (or ▶ Start on a plan) opens a full-screen focus view: one exercise at a time with its sets or rounds as a ring (the countdown while resting or holding), what's next, last time and best set, − / + for reps and weight, a nudge up or down from how it felt last time, undo and skip; ☰ goes back to the whole list. _Note: Recommended rest 2026-12-09; hold timer and circuit 2026-12-10. The full-screen focus view replaced the One at a time list on 2027-01-01._
-  Files: `public/fitness/fitness.js` · Added: 2026-12-07
+  Files: `public/workouts/workouts.js`, `public/workouts/index.html` · Added: 2026-12-07
 - **Mark a premium paid** (`live`, user, fullstack) — Moves the plan's next payment date on by its frequency and keeps the last 60 payments.
   Files: `public/insurance/insurance.js`, `server/functions/insurance.mjs` · Added: 2026-11-09
+- **Modules list** (`live`, user, frontend) — 🧩 In Settings, every module with what it does and whether this installation includes it. Opening a page of a missing module lands here.
+  Files: `public/settings/index.html`, `public/settings/settings.js`, `public/modules-client.js` · Added: 2027-01-02
 - **Month by month** (`live`, user, frontend) — 📅 Months lists every month's total, average per day, count and ▲▼ against the monthly average; tapping one opens it.
   Files: `public/daily/daily.js` · Added: 2026-11-07
 - **Monthly history and 60/40 check** (`live`, user, fullstack) — 📜 On 💰 Income: a table per year of each month's take-home income, fixed expenses and insurance, everyday spending, saved and invested, surplus and bank balance, with a check against the targets (spend at most 60% of income, save or invest at least 40%) and a summary of the last 12 months. Months before the app come from our spreadsheet; later ones are worked out from the app. _Note: Spreadsheet months are stored in the daily doc's history (importHistory) and month-end bank balances from statements in balances (setBank); savings and investment plan premiums the spreadsheet kept in Fixed are stored as plans and counted as saved._
   Files: `public/daily/daily.js`, `public/daily/index.html`, `server/functions/daily.mjs` · Added: 2026-12-13
+- **Muscles worked figure** (`live`, user, frontend) — A mini front/back body beside each exercise (plans, recent workouts, your exercises, the workout form, the focus view and an exercise's history) with its main muscles bright and helping muscles pale, worked out from the exercise's name. Names it does not recognise show no figure.
+  Files: `public/workouts/muscles.js`, `public/workouts/workouts.js`, `public/workouts/index.html` · Added: 2027-01-02
 - **No pinch zoom** (`live`, user, frontend) — Pinch and gesture zoom are blocked (user-scalable=no plus gesture/touchmove handlers for iPhone Safari) so the app feels native. _Note: Trade-off: people who rely on zoom can't use it._
   Files: `public/theme.js` · Added: 2026-11-12
 - **Overview cards and month browsing** (`live`, user, frontend) — Spent this month, average per day, top category and change from last month, with ‹ › to browse months.
@@ -194,7 +200,7 @@ Version 1.0.0 · Last updated 2027-01-01 · 220 features
 - **Transcript upload** (`live`, user, fullstack) — 📄 Upload a transcript as .txt, .srt, .docx (unzipped in the browser) or .pdf; Claude drafts the entry for checking before saving.
   Files: `public/journal.js`, `server/functions/categorize.mjs` · Services: Anthropic Claude API · Env: `ANTHROPIC_API_KEY` · Added: 2026-10-25
 - **Treadmill / cardio entries** (`live`, user, fullstack) — A cardio exercise records minutes, distance, speed, incline, heart rate and kcal instead of sets; calories count toward the workout.
-  Files: `public/fitness/fitness.js`, `server/functions/fitness.mjs` · Added: 2026-12-07
+  Files: `public/workouts/workouts.js`, `public/workouts/index.html`, `server/functions/fitness.mjs` · Added: 2026-12-07
 - **Trip settings** (`live`, user, fullstack) — Trip name, dates, budget in S$, live or manual exchange rate, categories (add, rename, reorder, remove) and cards (owner, limit, shared limit, billed amount).
   Files: `public/app.js`, `public/japan/index.html`, `server/functions/trip.mjs` · Added: 2026-10-26
 - **Trip: add and edit expenses** (`live`, user, fullstack) — Enter a price in ¥ or S$ with the other currency shown as you type, a date and category (new expenses start on Food); ✏️ edits an expense. On phones it's a round ＋ button.
@@ -223,12 +229,12 @@ Version 1.0.0 · Last updated 2027-01-01 · 220 features
   Files: `public/daily/daily.js`, `server/functions/daily.mjs` · Added: 2026-11-07
 - **Who's using this phone** (`live`, user, frontend) — Settings picker that sets which person this device saves things under.
   Files: `public/settings/settings.js`, `public/settings/index.html` · Added: 2026-11-10
-- **Workout calendar** (`live`, user, frontend) — 📅 On the Workouts screen, a month calendar where each day shows the kinds of exercise done instead of a tick, as drawn icons (public/icons/workout/: upper body, glutes & legs, abs & core, run, walk / treadmill, cycling, rowing, swim, yoga, racket sports, ball games, climbing), worked out from each exercise's name and cardio speed, each kind in its own colour; diary exercise that isn't a workout (e.g. from Strava) counts too. Tap a day for its workouts.
-  Files: `public/fitness/fitness.js`, `public/calc.js`, `public/icons/workout/upper.png` · Added: 2026-12-18
+- **Workout calendar** (`live`, user, frontend) — 📅 On the Workouts page, a month calendar where each day shows the kinds of exercise done instead of a tick, as drawn icons (public/icons/workout/: upper body, glutes & legs, abs & core, run, walk / treadmill, cycling, rowing, swim, yoga, racket sports, ball games, climbing), worked out from each exercise's name and cardio speed, each kind in its own colour; diary exercise that isn't a workout (e.g. from Strava) counts too. Tap a day for its workouts.
+  Files: `public/workouts/workouts.js`, `public/workouts/index.html`, `public/calc.js`, `public/icons/workout/upper.png` · Added: 2026-12-18
 - **Workout heart rate calories** (`live`, user, fullstack) — Any workout (strength and circuits too) records the watch's average and max heart rate; calories are then worked out from heart rate, age, sex and weight (Keytel formula) instead of a flat MET estimate, in the app and through the Claude connector.
-  Files: `public/calc.js`, `public/fitness/fitness.js`, `public/fitness/index.html`, `server/functions/fitness.mjs`, `server/functions/mcp.mjs` · Added: 2026-12-15
+  Files: `public/workouts/workouts.js`, `public/workouts/index.html`, `public/calc.js`, `server/functions/fitness.mjs`, `server/functions/mcp.mjs` · Added: 2026-12-15
 - **Workout in progress synced** (`live`, user, fullstack) — The workout in progress is kept on the phone and synced through the server (newest wins), so it carries on on another device; these saves skip backups and 🔔.
-  Files: `public/fitness/fitness.js`, `server/functions/fitness.mjs`, `server/lib/shared-doc.mjs` · Added: 2026-12-10
+  Files: `public/workouts/workouts.js`, `public/workouts/index.html`, `server/functions/fitness.mjs`, `server/lib/shared-doc.mjs` · Added: 2026-12-10
 
 ## Frontend — State & Client Storage
 - **Cached exchange rate** (`live`, user, frontend) — The last live ¥/S$ rate is kept on the device for a quick start before /api/rate answers.
@@ -295,6 +301,8 @@ Version 1.0.0 · Last updated 2027-01-01 · 220 features
   Files: `server/functions/daily.mjs` · Added: 2026-11-07
 - **Fireflies import list** (`live`, internal, backend) — Recordings to import wait on a list: the webhook and Check Fireflies add to it and start straight away, and a cron job every 10 minutes works through the rest, retrying ones whose text isn't ready yet (after 1, 3, 10, 30 and 120 min).
   Files: `server/lib/fireflies.mjs`, `server/worker.mjs` · Services: Cloudflare Cron Triggers, Fireflies · Env: `FIREFLIES_API_KEY` · Added: 2026-10-25
+- **Modules** (`live`, admin, fullstack) — The app is split into modules (expenses, food, workouts, toilet, insurance, travel). The MODULES setting on the Worker says which an installation has ("all" or a list). Links and pages of missing modules are hidden; their API routes, operations and connector tools are refused by the server. GET /api/modules lists the included ones. No buying or payment yet: the setting is changed by hand.
+  Files: `public/modules.js`, `public/modules-client.js`, `server/lib/modules.mjs`, `server/functions/modules.mjs`, `server/worker.mjs`, `wrangler.jsonc` · Env: `MODULES` · Added: 2027-01-02
 - **Pasted Fireflies notes become lessons** (`live`, user, backend) — Timestamped points pasted into a journal write-up (e.g. "Pack one clothing set (00:01)") become lessons, sorted into Avoid, Tip or Do again by their wording, without AI. Older entries are sorted on load.
   Files: `server/lib/notes.mjs`, `server/functions/journal.mjs` · Added: 2026-10-28
 - **Premium schedule maths** (`live`, internal, backend) — addMonths() keeps the payment day (or the month's last day); paymentOf() works out one payment from monthly or yearly cost and the frequency.
@@ -515,6 +523,10 @@ Version 1.0.0 · Last updated 2027-01-01 · 220 features
   Files: `server/functions/trip.mjs`
 
 ## Changelog
+- 2027-01-02 — 🧩 Modules: the app is split into modules that can be included or left out per installation (MODULES setting), listed in Settings.
+- 2027-01-02 — 🏋️ Workouts is its own module and page (/workouts/), out of Food & fitness, which is now Food & weight. It is in the bottom bars and quick add; the Overview's bottom bar no longer repeats 🏠 Home, which is at its top left.
+- 2027-01-02 — 📋 Workouts: choose from 8 workout plans; the choice is remembered.
+- 2027-01-02 — 💪 Workouts: a mini body figure beside each exercise shows the muscles it works.
 - 2027-01-01 — 🎯 Workouts: ▶ Start workout opens a full-screen view of the exercise (or circuit round) you're on, with a ring for sets and rest and what's next.
 - 2027-01-01 — 🎯 Calories left over from earlier in the week no longer raise your goal: it stays at your usual one. Going over still lowers it if you even out your week.
 - 2027-01-01 — 📅 Habits calendar: the All tab is now a check-in sheet with every habit side by side, a week or a whole month on one screen.
