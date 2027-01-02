@@ -81,7 +81,7 @@ Version 1.0.0 · Last updated 2027-01-02 · 225 features
   Files: `public/tour/tour.js`, `public/tour/tours.js`, `public/tour/tour.css` · Added: 2026-11-25
 - **✨ Daily insights** (`live`, user, frontend) — At the top of Home, plain-language notes about yesterday for the phone's person (tab for the other): spending against the usual day and its biggest category, this month's pace, calories against goal with a streak, weight change, water and exercise.
   Files: `public/insights.js`, `public/home/index.html` · Added: 2026-12-10
-- **🏋️ Gym workouts** (`live`, user, fullstack) — A gym log per person: name a workout and add exercises with sets of kg × reps (bodyweight allowed); last time's sets in grey with Same as last time while a card is empty, best sets, repeat or edit past workouts, a note for machine settings and resistance unloaded, how it felt (Easy/Medium/Hard) and notes. A finished exercise folds down to one line (name, sets and how it felt; the feel buttons stay until one is picked) and opens again with a tap.
+- **🏋️ Gym workouts** (`live`, user, fullstack) — A gym log per person: name a workout and add exercises with sets of kg × reps (bodyweight allowed); last time's sets in grey with Same as last time while a card is empty, best sets, repeat or edit past workouts (each shows its name and sets; ＋ Details opens the date, minutes, calories and heart rate), a note for machine settings and resistance unloaded, how it felt (Easy/Medium/Hard) and notes. A finished exercise folds down to one line (name, sets and how it felt; the feel buttons stay until one is picked) and opens again with a tap.
   Files: `public/workouts/workouts.js`, `public/workouts/index.html`, `server/functions/fitness.mjs` · Added: 2026-12-04
 - **💧 Water** (`live`, user, fullstack) — Log drinks against a daily water goal (2,000 ml unless set in Goals) with a bar for the day; save your own one-tap amounts as buttons (up to 12 each) and delete drinks. 🥤 Add a drink (also a Quick add pill) logs coffee, tea, juice… to the food diary with its calories and counts its ml toward water; recent drinks are one tap, and a drink's water can be changed when editing it. _Note: Custom buttons since 2026-12-07. Drinks count as water since 2026-12-16._
   Files: `public/fitness/fitness.js`, `public/fitness/index.html`, `server/functions/fitness.mjs` · Added: 2026-12-03
@@ -525,6 +525,7 @@ Version 1.0.0 · Last updated 2027-01-02 · 225 features
   Files: `server/functions/trip.mjs`
 
 ## Changelog
+- 2027-01-02 — 🏋️ Workouts: past workouts show just the name and exercises; the date, minutes, calories and heart rate moved into ＋ Details.
 - 2027-01-02 — 🏋️ Workouts: a tidier workout screen, without the muscle names and the plan's target under the exercise (your own machine settings still show).
 - 2027-01-02 — 🏋️ Workouts: an animated person shows how to do each exercise in the plans, in the middle of the workout screen and when you tap an exercise.
 - 2027-01-02 — 🧩 Modules: the app is split into modules that can be included or left out per installation (MODULES setting), listed in Settings.

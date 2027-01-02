@@ -346,7 +346,7 @@ export default {
       "id": "fitness-workouts",
       "name": "🏋️ Gym workouts",
       "category": "Frontend — UI & Interactions",
-      "description": "A gym log per person: name a workout and add exercises with sets of kg × reps (bodyweight allowed); last time's sets in grey with Same as last time while a card is empty, best sets, repeat or edit past workouts, a note for machine settings and resistance unloaded, how it felt (Easy/Medium/Hard) and notes. A finished exercise folds down to one line (name, sets and how it felt; the feel buttons stay until one is picked) and opens again with a tap.",
+      "description": "A gym log per person: name a workout and add exercises with sets of kg × reps (bodyweight allowed); last time's sets in grey with Same as last time while a card is empty, best sets, repeat or edit past workouts (each shows its name and sets; ＋ Details opens the date, minutes, calories and heart rate), a note for machine settings and resistance unloaded, how it felt (Easy/Medium/Hard) and notes. A finished exercise folds down to one line (name, sets and how it felt; the feel buttons stay until one is picked) and opens again with a tap.",
       "audience": "user",
       "status": "live",
       "layer": "fullstack",
@@ -3516,6 +3516,10 @@ export default {
     }
   ],
   "changelog": [
+    {
+      "date": "2027-01-02",
+      "summary": "🏋️ Workouts: past workouts show just the name and exercises; the date, minutes, calories and heart rate moved into ＋ Details."
+    },
     {
       "date": "2027-01-02",
       "summary": "🏋️ Workouts: a tidier workout screen, without the muscle names and the plan's target under the exercise (your own machine settings still show)."

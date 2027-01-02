@@ -159,14 +159,13 @@ function cardioText(c) {
 }
 // The short version for a workout card: cardio as time and distance only.
 const shortText = (x) => x.cardio ? [num(x.cardio.minutes) > 0 && `${num(x.cardio.minutes)} min`, cardioKm(x.cardio) > 0 && `${cardioKm(x.cardio)} km`].filter(Boolean).join(" · ") || "cardio" : setsText(x.sets, isHold(x.name));
-// Recent workouts show the main summary; ＋ Details opens settings, feel, notes and the full cardio.
+// Recent workouts show the main summary; ＋ Details opens the date, time, calories and heart rate, settings, feel, notes and the full cardio.
 const woOpen = new Set();
 function woCardBody(w) {
-  const full = `<ul>${w.items.map((x) => `<li class="ex-row">${bodyMap(x.name) || `<span class="mb"></span>`}<span>${esc(x.name)}${settingsLine(x.note, x.baseKg)}${feelLine(x.feel)}${commentLine(x.comment)}</span><span>${esc(itemText(x))}</span></li>`).join("")}</ul>
+  const full = `<p class="muted small">${w.circuit ? "🔁 Circuit · " : ""}${fmtDay(w.date)}${w.minutes ? ` · ${w.minutes} min · ${fmt(w.kcal)} kcal` : ""}${w.hrAvg ? ` · ♥ ${w.hrAvg}${w.hrMax ? `/${w.hrMax}` : ""} bpm` : ""} · by ${esc(w.by)}</p>
+      <ul>${w.items.map((x) => `<li class="ex-row">${bodyMap(x.name) || `<span class="mb"></span>`}<span>${esc(x.name)}${settingsLine(x.note, x.baseKg)}${feelLine(x.feel)}${commentLine(x.comment)}</span><span>${esc(itemText(x))}</span></li>`).join("")}</ul>
       ${w.note ? `<p class="muted small">${esc(w.note)}</p>` : ""}`;
   const short = `<ul>${w.items.map((x) => `<li class="ex-row">${bodyMap(x.name) || `<span class="mb"></span>`}<span>${esc(x.name)}</span><span>${esc(shortText(x))}</span></li>`).join("")}</ul>`;
-  const more = w.note || w.items.some((x) => x.note || num(x.baseKg) > 0 || x.feel || x.comment || (x.cardio && itemText(x) !== shortText(x)));
-  if (!more) return short;
   const open = woOpen.has(w.id);
   return `${open ? full : short}<button type="button" class="link-btn wo-more" data-wo-more="${esc(w.id)}" aria-expanded="${open}">${open ? "− Less" : "＋ Details"}</button>`;
 }
@@ -231,7 +230,7 @@ $("#woPlanPick").addEventListener("change", (e) => { store.set(planKey(), e.targ
 
 const woCard = (w) => `<li class="wo-card">
       <div class="wo-card-head">
-        <div><b>${esc(w.name || "Workout")}</b><span class="item-meta">${w.circuit ? "🔁 Circuit · " : ""}${fmtDay(w.date)}${w.minutes ? ` · ${w.minutes} min · ${fmt(w.kcal)} kcal` : ""}${w.hrAvg ? ` · ♥ ${w.hrAvg}${w.hrMax ? `/${w.hrMax}` : ""} bpm` : ""} · by ${esc(w.by)}</span></div>
+        <div><b>${esc(w.name || "Workout")}</b></div>
         <button type="button" class="icon-btn" data-wo-repeat="${esc(w.id)}" title="Do this workout again" aria-label="Do ${esc(w.name || "this workout")} again">🔁</button>
         <button type="button" class="icon-btn" data-wo-edit="${esc(w.id)}" title="Edit" aria-label="Edit workout">✏️</button>
         <button type="button" class="icon-btn" data-wo-del="${esc(w.id)}" title="Delete" aria-label="Delete workout">🗑</button>
